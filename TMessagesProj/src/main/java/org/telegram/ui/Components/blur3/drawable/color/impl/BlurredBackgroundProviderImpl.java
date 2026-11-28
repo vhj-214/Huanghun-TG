@@ -12,6 +12,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.blur3.HuanghunLiquidGlass;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder;
 
@@ -67,8 +68,7 @@ public class BlurredBackgroundProviderImpl {
     private static BlurredBackgroundProvider mainNavigationTransparentGlass(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> 0x00000000)
-            .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(
-                    Theme.getColor(Theme.key_windowBackgroundWhite, r), isDark ? 0.12f : 0.08f))
+            .setLiquidGlassTintColor((r, isDark) -> HuanghunLiquidGlass.tintColor(0xFFFFFFFF, isDark))
             .setStrokeColorTop(0x62FFFFFF, 0x3CFFFFFF)
             .setStrokeColorBottom(0x26000000, 0x24000000)
             // These transparent overlays should not cast a panel-like shadow
@@ -86,8 +86,7 @@ public class BlurredBackgroundProviderImpl {
                 // field and folder tabs. An opaque theme fill here makes wallpaper
                 // visibility jump at every row edge; use the same transparent base/tint.
                 .setBackgroundColor((r, isDark) -> 0x00000000)
-                .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(
-                        Theme.getColor(Theme.key_windowBackgroundWhite, r), isDark ? 0.12f : 0.08f))
+                .setLiquidGlassTintColor((r, isDark) -> HuanghunLiquidGlass.tintColor(0xFFFFFFFF, isDark))
                 .setStrokeColorTop(0x78FFFFFF, 0x58FFFFFF)
                 .setStrokeColorBottom(0x35000000, 0x26FFFFFF)
                 .setShadowColor(0x35000000, 0x46000000)
@@ -99,10 +98,8 @@ public class BlurredBackgroundProviderImpl {
     /** Semi-transparent search rows that keep a glass tint even without a wallpaper source. */
     public static BlurredBackgroundProvider mainSearchResultsGlass(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> Theme.multAlpha(
-                        Theme.getColor(Theme.key_windowBackgroundWhite, r), isDark ? 0.18f : 0.10f))
-                .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(
-                        Theme.getColor(Theme.key_windowBackgroundWhite, r), isDark ? 0.12f : 0.08f))
+                .setBackgroundColor((r, isDark) -> HuanghunLiquidGlass.cardColor(0xFFFFFFFF, isDark))
+                .setLiquidGlassTintColor((r, isDark) -> HuanghunLiquidGlass.tintColor(0xFFFFFFFF, isDark))
                 .setStrokeColorTop(0x62FFFFFF, 0x3CFFFFFF)
                 .setStrokeColorBottom(0x26000000, 0x24000000)
                 .setShadowColor(0, 0)
@@ -129,10 +126,11 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 // Keep the chat wallpaper visible through the blur, while supplying a
                 // small theme-aware fallback tint so the panel never falls back to black.
-                .setBackgroundColor((r, isDark) -> Theme.multAlpha(
-                        Theme.getColor(Theme.key_windowBackgroundWhite, r), isDark ? 0.28f : 0.14f))
-                .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(
-                        Theme.getColor(Theme.key_windowBackgroundWhite, r), isDark ? 0.22f : 0.12f))
+                // 基色直接用不透明白：Theme.getColor(key_windowBackgroundWhite)
+                // 现在是半透明玻璃值，再对它 multAlpha 会二次衰减，
+                // 蛋化后着色几乎归零。
+                .setBackgroundColor((r, isDark) -> HuanghunLiquidGlass.cardColor(0xFFFFFFFF, isDark))
+                .setLiquidGlassTintColor((r, isDark) -> HuanghunLiquidGlass.tintColor(0xFFFFFFFF, isDark))
                 .setStrokeColorTop(0x42FFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0x1FFFFFFF, 0x18FFFFFF)
                 .setShadowColor(0, 0)
@@ -143,11 +141,9 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider emojiViewButton(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> {
-                    final float alpha = LiteMode.isLiquidGlassEnabled() ? 0.85f : 0.76f;
-                    final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                    return Theme.multAlpha(colorBg, alpha);
-                })
+                .setBackgroundColor((r, isDark) -> HuanghunLiquidGlass.surfaceColor(
+                        Theme.getColor(Theme.key_windowBackgroundWhite, r), isDark,
+                        checkBlurEnabled(resourcesProvider)))
                 .setStrokeColorTop(0xFFFFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
                 .setShadowColor(0x40000000, 0)
@@ -176,8 +172,10 @@ public class BlurredBackgroundProviderImpl {
             // Keep the captured background visible through the panel. The shader
             // supplies the refraction and reflection; this tint only establishes
             // the milky iOS glass body and adapts to dark mode.
+            // 基色用不透明值：这个 key 在 Theme 里已经被降到厚玻璃档，
+            // 再乘一次会二次衰减，菜单会淡到看不出边界。
             .setBackgroundColor((r, isDark) ->
-                Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground), isDark ? 0.52f : 0.38f))
+                Theme.multAlpha(isDark ? 0xFF1C1C1E : 0xFFFFFFFF, isDark ? 0.34f : 0.26f))
             .setStrokeColorTop(0x72FFFFFF, 0x5AFFFFFF)
             .setStrokeColorBottom(0x22000000, 0x28FFFFFF)
             .setShadowColor(0x52000000, 0x22000000)
@@ -188,11 +186,9 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider attachMenuSearch(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> {
-                    final float alpha = LiteMode.isLiquidGlassEnabled() ? 0.85f : 0.76f;
-                    final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                    return Theme.multAlpha(colorBg, alpha);
-                })
+                .setBackgroundColor((r, isDark) -> HuanghunLiquidGlass.surfaceColor(
+                        Theme.getColor(Theme.key_windowBackgroundWhite, r), isDark,
+                        checkBlurEnabled(resourcesProvider)))
                 .setStrokeColorTop(0x17000000, 0x17FFFFFF)
                 .setStrokeColorBottom(0x17000000, 0x17FFFFFF)
                 .setShadowColor(0x11000000, 0x04FFFFFF)
@@ -203,7 +199,7 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider searchFloatingDate(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> 0x33000000)
+                .setBackgroundColor((r, isDark) -> 0x26000000)
                 .setStrokeColorTop(0x17000000, 0x17FFFFFF)
                 .setStrokeColorBottom(0x17000000, 0x17FFFFFF)
                 .setShadowColor(0, 0)
@@ -213,15 +209,9 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider bottomPanelChatActivity(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> {
-                    if (!checkBlurEnabled(resourcesProvider)) {
-                        return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, r), 255);
-                    }
-
-                    final float alpha = LiteMode.isLiquidGlassEnabled() ? 0.85f : 0.76f;
-                    final int colorBg = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
-                    return Theme.multAlpha(colorBg, alpha);
-                })
+                .setBackgroundColor((r, isDark) -> HuanghunLiquidGlass.surfaceColor(
+                        Theme.getColor(Theme.key_chat_messagePanelBackground, r), isDark,
+                        checkBlurEnabled(resourcesProvider)))
                 .setStrokeColorTop(0xFFFFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
                 .setShadowColor(0x20000000, 0)
@@ -266,12 +256,9 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider attachMenuActionBar(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> {
-                    final float alpha = LiteMode.isLiquidGlassEnabled() ? 0.85f : 0.76f;
-                    final int colorBg = Theme.getColor(isDark ? Theme.key_windowBackgroundGray : Theme.key_dialogBackgroundGray, r);
-                    final int colorTarget = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                    return solveSrcColor(colorBg, colorTarget, alpha);
-                })
+                .setBackgroundColor((r, isDark) -> HuanghunLiquidGlass.surfaceColor(
+                        Theme.getColor(isDark ? Theme.key_windowBackgroundGray : Theme.key_dialogBackgroundGray, r),
+                        isDark, checkBlurEnabled(resourcesProvider)))
                 .setStrokeColorTop(0xFFFFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
                 .setShadowColor(0x20000000, 0)
@@ -322,11 +309,9 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider bulletin(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-            .setBackgroundColor((r, isDark) -> {
-                final float alpha = LiteMode.isLiquidGlassEnabled() ? 0.85f : 0.76f;
-                final int colorBg = Theme.getColor(Theme.key_undo_background, r);
-                return Theme.multAlpha(colorBg, alpha);
-            })
+            .setBackgroundColor((r, isDark) -> HuanghunLiquidGlass.surfaceColor(
+                    Theme.getColor(Theme.key_undo_background, r), isDark,
+                    checkBlurEnabled(resourcesProvider)))
             //.setStrokeColorTop(0xFFFFFFFF, 0x28FFFFFF)
             //.setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
             //.setShadowColor(0x20000000, 0)
@@ -341,12 +326,9 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider inputFieldShareAlert(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> {
-                    final float alpha = LiteMode.isLiquidGlassEnabled() ? 0.85f : 0.76f;
-                    final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                    final int colorTarget = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
-                    return solveSrcColor(colorBg, colorTarget, alpha);
-                })
+                .setBackgroundColor((r, isDark) -> HuanghunLiquidGlass.surfaceColor(
+                        Theme.getColor(Theme.key_windowBackgroundWhite, r), isDark,
+                        checkBlurEnabled(resourcesProvider)))
                 .setStrokeColorTop(0x28FFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0x14FFFFFF, 0x14FFFFFF)
                 .setShadowColor(0x20000000, 0)
@@ -371,7 +353,7 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider photoViewerMenu(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> 0x40000000)
+                .setBackgroundColor((r, isDark) -> 0x2E000000)
                 .setStrokeColorTop(0x28FFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0x14FFFFFF, 0x14FFFFFF)
                 .setStrokeWidth(dpf2(2 / 3f), dpf2(2 / 3f))
@@ -381,7 +363,8 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider premiumButton(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) ->
-                Theme.multAlpha(Theme.getColor(Theme.key_dialogBackground, r), 0.78f))
+                HuanghunLiquidGlass.surfaceColor(Theme.getColor(Theme.key_dialogBackground, r), isDark,
+                        checkBlurEnabled(resourcesProvider)))
             .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
             .setStrokeColorBottom(0, 0x20FFFFFF)
             .setShadowColor(0x30000000, 0x04FFFFFF)

@@ -2158,6 +2158,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         setBackground(null);
     }
 
+    /**
+     * Huanghun：这个标题栏是否已经拥有自己的玻璃 / 模糊层。
+     *
+     * <p>聊天页和主界面自己会 {@link #setupGlass} 或 {@link #setDrawBlurBackground}，
+     * 它们不需要也不应该再被 {@code BaseFragment} 铺一层壁纸切片 —— 那会造成
+     * 壁纸重复绘制、标题栏错位和滚动闪烁。设置类页面没有自己的玻璃层，
+     * 仍然由 BaseFragment 统一处理。</p>
+     */
+    public boolean hasOwnGlassSurface() {
+        return blurredBackground || glassDrawable != null;
+    }
+
     private boolean doNotDrawChild;
 
     public void setSkipDrawChild(boolean skip) {

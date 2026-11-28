@@ -1,5 +1,7 @@
 package com.Huanghun.protocol;
 
+import org.telegram.ui.ActionBar.Theme;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.database.Cursor;
@@ -659,10 +661,14 @@ public final class ProtocolLoginHelper {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         card.setPadding(AndroidUtilities.dp(6), AndroidUtilities.dp(8), AndroidUtilities.dp(6), AndroidUtilities.dp(8));
-        card.setBackground(createRoundedBackground(Color.rgb(247, 249, 253), AndroidUtilities.dp(14)));
+        card.setBackground(createRoundedBackground(
+                org.telegram.ui.Components.blur3.HuanghunLiquidGlass.cardColor(
+                        0xFFFFFFFF, Theme.isCurrentThemeDark()),
+                AndroidUtilities.dp(14)));
         TextView valueView = createTextView(activity, String.valueOf(value), 25, accentColor);
         valueView.setGravity(Gravity.CENTER);
-        TextView labelView = createTextView(activity, label, 13, Color.rgb(86, 100, 124));
+        TextView labelView = createTextView(activity, label, 13,
+                Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         labelView.setGravity(Gravity.CENTER);
         card.addView(valueView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         card.addView(labelView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -866,8 +872,12 @@ public final class ProtocolLoginHelper {
         if (batch.passwordErrorCount > 0) {
             detail += "\n有 " + batch.passwordErrorCount + " 个账号密码错误；这些账号单独标记为密码错误，其余账号仍继续处理。";
         }
-        TextView detailView = createTextView(activity, detail, 15, Color.rgb(53, 65, 86));
-        detailView.setBackground(createRoundedBackground(Color.rgb(241, 245, 252), AndroidUtilities.dp(14)));
+        TextView detailView = createTextView(activity, detail, 15,
+                Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        detailView.setBackground(createRoundedBackground(
+                org.telegram.ui.Components.blur3.HuanghunLiquidGlass.cardColor(
+                        0xFFFFFFFF, Theme.isCurrentThemeDark()),
+                AndroidUtilities.dp(14)));
         detailView.setPadding(AndroidUtilities.dp(15), AndroidUtilities.dp(13), AndroidUtilities.dp(15), AndroidUtilities.dp(13));
         LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         detailParams.topMargin = AndroidUtilities.dp(14);

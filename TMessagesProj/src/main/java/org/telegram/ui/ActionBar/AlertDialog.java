@@ -304,13 +304,24 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         progressViewStyle = progressStyle;
         backgroundColor = getThemedColor(Theme.key_dialogBackground);
         final boolean isDark = AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f;
+        // Huanghun iOS 液态水晶：弹窗原本只在深色主题启用模糊玻璃，浅色主题
+        // 是一块实心白板。开启液态玻璃后深浅色都走玻璃路径。
+        final boolean huanghunLiquidGlass = org.telegram.ui.Components.blur3.HuanghunLiquidGlass.isEnabled();
         blurredNativeBackground = supportsNativeBlur() && progressViewStyle == ALERT_TYPE_MESSAGE;
-        blurredBackground = (blurredNativeBackground || !supportsNativeBlur() && SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)) && isDark;
+        blurredBackground = huanghunLiquidGlass
+                || ((blurredNativeBackground || !supportsNativeBlur() && SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)) && isDark);
+        // 底板颜色本身已经在 Theme.getColor(key_dialogBackground) 里降到了
+        // 厚玻璃档（0.72 / 0.82），这里不再二次乘透明度 —— 两道衰减叠加会
+        // 让弹窗淡到看不清文字。下面只调 blurOpacity 控制最终观感。
 
         backgroundPaddings = new Rect();
         if (progressStyle != ALERT_TYPE_SPINNER || blurredBackground) {
             shadowDrawable = context.getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();
             blurOpacity = progressStyle == ALERT_TYPE_SPINNER ? 0.55f : (isDark ? 0.80f : 0.985f);
+            if (huanghunLiquidGlass && progressStyle != ALERT_TYPE_SPINNER) {
+                // 浅色模式原本 0.985 几乎等于实心。降到 0.50 才能看到水晶质感。
+                blurOpacity = isDark ? 0.62f : 0.50f;
+            }
             shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
             shadowDrawable.getPadding(backgroundPaddings);
         }

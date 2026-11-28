@@ -10838,6 +10838,63 @@ public class Theme {
         if (glassBubbleColor != Integer.MIN_VALUE) {
             return glassBubbleColor;
         }
+        // Huanghun iOS 液态水晶：页面根背景的两个 key 直接返回半透明玻璃体。
+        //
+        // 必须放在方法最前面。下面的“默认主题 → getDefaultColor(key)”分支会
+        // 提前 return，末尾那句 `color |= 0xff000000` 根本管不到它，结果全仓
+        // 411 处 `setBackgroundColor(getColor(key_windowBackgroundWhite|Gray))`
+        // 永远拿到实心纯白 / 纯灰，整页发白。这里是唯一能同时覆盖
+        // “默认主题 / 自定义主题 / fallback key”三条取色路径的出口。
+        //
+        // 只处理这两个“页面底”key。actionBarDefault 之类的 key 继续保持
+        // 不透明，标题栏的透明由 ActionBar 自己的玻璃层负责，否则图标、
+        // 选中态和分隔线也会一起发灰，反而更花。
+        try {
+            // 先做纯 int 比较再读开关：getColor 是绘制热路径，每帧会被调用
+            // 数百次，只有这 6 个 key 需要付一次 LiteMode 查询的开销。
+            final boolean liquidGlassKey = key == key_windowBackgroundWhite
+                    || key == key_windowBackgroundGray
+                    || key == key_dialogBackground
+                    || key == key_actionBarDefaultSubmenuBackground
+                    || key == key_chats_menuBackground
+                    || key == key_chat_emojiPanelBackground;
+            if (liquidGlassKey && org.telegram.messenger.LiteMode.isLiquidGlassEnabled()) {
+                // 页面根背景：最透明的一档，壁纸几乎完全透出。
+                if (key == key_windowBackgroundWhite || key == key_windowBackgroundGray) {
+                    final int base = key == key_windowBackgroundWhite ? 0xFFFFFFFF : 0xFFF1F1F3;
+                    if (isDefault != null) {
+                        isDefault[0] = true;
+                    }
+                    final boolean dark = isCurrentThemeDark();
+                    return multAlpha(base, dark ? 0.18f : 0.10f);
+                }
+                // 弹窗 / 底部弹层 / 菜单的面板底。全仓 102 处直接拿它铺底，
+                // 152 个文件引用，是“弹窗永远是白板”的最大来源。
+                // 这里用“厚玻璃”档（0.72 / 0.82）而不是页面底那一档：
+                // 面板里是密集的文字与输入框，太透会让内容糊在壁纸纹理上。
+                if (key == key_dialogBackground) {
+                    if (isDefault != null) {
+                        isDefault[0] = true;
+                    }
+                    final boolean dark = isCurrentThemeDark();
+                    return multAlpha(dark ? 0xFF1C1C1E : 0xFFFFFFFF, dark ? 0.82f : 0.72f);
+                }
+                // 长按消息 / 右上角的下拉菜单、侧边抽屉、表情面板：
+                // 这三个 key 都是大面积实心白，也是“界面里到处是白块”的来源之一。
+                // 尺寸小、内容密，用比弹窗再实一点点的 0.86 / 0.78 档。
+                if (key == key_actionBarDefaultSubmenuBackground
+                        || key == key_chats_menuBackground
+                        || key == key_chat_emojiPanelBackground) {
+                    if (isDefault != null) {
+                        isDefault[0] = true;
+                    }
+                    final boolean dark = isCurrentThemeDark();
+                    return multAlpha(dark ? 0xFF1C1C1E : 0xFFFFFFFF, dark ? 0.86f : 0.78f);
+                }
+            }
+        } catch (Throwable ignore) {
+            // 主题尚未初始化时保持原行为，避免任何启动期崩溃。
+        }
         if (!ignoreAnimation && animatingColors != null) {
             int index = animatingColors.indexOfKey(key);
             if (index >= 0) {

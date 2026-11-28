@@ -178,6 +178,12 @@ public class LiteMode {
     }
 
     private static void migrateLegacyGlassPreference() {
+        // Fast path: isLiquidGlassEnabled() is queried from Theme.getColor and from
+        // the blur providers on every draw pass. After the first run the migration
+        // is a no-op, so it must not take the monitor each time.
+        if (legacyGlassMigrationChecked) {
+            return;
+        }
         synchronized (LiteMode.class) {
             if (legacyGlassMigrationChecked) return;
             Context context = ApplicationLoader.applicationContext;

@@ -29,7 +29,12 @@ public class BlurredBackgroundProviderBuilder implements BlurredBackgroundProvid
     private ColorProvider backgroundColor;
     private ColorProvider liquidGlassTintColor;
     private float strokeWidthTop, strokeWidthBottom, shadowRadius, shadowDx, shadowDy;
-    private float backdropAlpha = 1f;
+    /**
+     * -1 表示调用方没有显式设置过值。此时 {@link #getBackdropAlpha()} 会
+     * 使用液态水晶的默认档位，而不是历史遗留的 1f。
+     */
+    private static final float UNSET_BACKDROP_ALPHA = -1f;
+    private float backdropAlpha = UNSET_BACKDROP_ALPHA;
 
     public BlurredBackgroundProviderBuilder setShadowColor(@ColorInt int light, @ColorInt int dark) {
         shadowColor = create(light, dark);
@@ -150,7 +155,21 @@ public class BlurredBackgroundProviderBuilder implements BlurredBackgroundProvid
 
     @Override
     public float getBackdropAlpha() {
-        return backdropAlpha;
+        if (backdropAlpha >= 0f) {
+            return backdropAlpha;
+        }
+        // Huanghun iOS 液态水晶：默认值不再是 1f。1f 会把模糊快照和乳白玻璃层
+        // 完整覆盖在壁纸之上，看起来就是一块实心磨砂白板 —— 这是全站
+        // “实心玻璃 / 白底面板”的结构性根源，影响这里 20 多个 provider 和
+        // 全仓近百个调用点。液态玻璃开启时统一降到 0.55 档，让清晰壁纸透出来，
+        // 只保留磨砂质感；关闭时保持原来的 1f，低端机行为完全不变。
+        try {
+            if (LiteMode.isLiquidGlassEnabled()) {
+                return org.telegram.ui.Components.blur3.HuanghunLiquidGlass.BACKDROP;
+            }
+        } catch (Throwable ignore) {
+        }
+        return 1f;
     }
 
     private static boolean useLiquidGlassMaterial() {

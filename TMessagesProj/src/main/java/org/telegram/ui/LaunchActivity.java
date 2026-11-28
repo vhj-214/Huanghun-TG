@@ -178,6 +178,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Cells.LanguageCell;
 import org.telegram.ui.Components.ActivityWindowEmptyBackgroundDrawable;
+import org.telegram.ui.Components.HuanghunWindowBackgroundDrawable;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AppIconBulletinLayout;
 import org.telegram.ui.Components.AttachBotIntroTopView;
@@ -402,6 +403,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     };
 
     private FlagSecureReason flagSecureReason;
+    /** Huanghun 液态水晶玻璃的窗口兜底层，详见 {@link HuanghunWindowBackgroundDrawable}。 */
+    private HuanghunWindowBackgroundDrawable huanghunWindowBackground;
     private final LiteMode.BatteryReceiver batteryReceiver = new LiteMode.BatteryReceiver();
     private WindowAnimatedInsetsProvider rootAnimatedInsetsListener;
 
@@ -471,7 +474,17 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         } catch (Throwable ignore) {
 
         }
-        getWindow().setBackgroundDrawable(new ActivityWindowEmptyBackgroundDrawable());
+        // Huanghun iOS 液态水晶：窗口背景铺当前壁纸快照，作为全站半透明玻璃的
+        // 兜底层。任何页面即使某一帧还没有自己的壁纸层，透过半透明玻璃看到的
+        // 也是壁纸；壁纸缺失时退回柔和玻璃渐变。这样就从结构上消除了窗口
+        // 黑底 / 默认白底，也不会再出现“黑边、闪白”。
+        try {
+            huanghunWindowBackground = new HuanghunWindowBackgroundDrawable();
+            getWindow().setBackgroundDrawable(huanghunWindowBackground);
+        } catch (Throwable error) {
+            org.telegram.messenger.FileLog.e(error);
+            getWindow().setBackgroundDrawable(new ActivityWindowEmptyBackgroundDrawable());
+        }
         getWindow().setFormat(PixelFormat.OPAQUE);
 
         flagSecureReason = new FlagSecureReason(getWindow(), () -> SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture);
@@ -7039,6 +7052,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         MediaController.getInstance().setBaseActivity(this, false);
         MediaController.getInstance().setFeedbackView(feedbackView, false);
 
+        // 释放窗口壁纸兜底层持有的位图与通知中心引用。
+        if (huanghunWindowBackground != null) {
+            try {
+                huanghunWindowBackground.release();
+            } catch (Throwable error) {
+                org.telegram.messenger.FileLog.e(error);
+            }
+            huanghunWindowBackground = null;
+        }
+
         try {
             for (int i = 0; i < visibleDialogs.size(); ++i) {
                 Dialog dialog = visibleDialogs.get(i);
@@ -9002,11 +9025,17 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public void setNavigationBarColor(int color) {
-        drawerLayoutContainer.setInternalNavigationBarColor(color);
+        // Huanghun iOS 液态水晶：导航栏不再画一条不透明的主题色底。
+        // 这里只把内部绘制色设成透明，让窗口壁纸兜底层透出来；
+        // 图标明暗仍然用调用方算好的 mode / brightness 判断（在 setNavigationBarColor
+        // 之外计算），所以透明底不会导致白色图标压在浅色壁纸上看不清。
+        final int drawColor = org.telegram.ui.Components.blur3.HuanghunLiquidGlass.isEnabled()
+                ? Color.TRANSPARENT : color;
+        drawerLayoutContainer.setInternalNavigationBarColor(drawColor);
 
         BottomSheetTabs bottomSheetTabs = getBottomSheetTabs();
         if (bottomSheetTabs != null) {
-            bottomSheetTabs.setNavigationBarColor(color);
+            bottomSheetTabs.setNavigationBarColor(drawColor);
         }
     }
 

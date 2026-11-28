@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Huanghun 液态水晶玻璃：浅色模式的窗口兜底背景。
+  冷启动到第一帧壁纸之间，窗口只能画这个 Drawable。用柔和的浅灰蓝渐变
+  代替原来的纯白，避免“闪白”，同时不会像纯白那样把玻璃界面打成白板。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="#F1F4F9"
+        android:endColor="#E8EDF5"
+        android:startColor="#F8FAFD"
+        android:type="linear" />
+</shape>

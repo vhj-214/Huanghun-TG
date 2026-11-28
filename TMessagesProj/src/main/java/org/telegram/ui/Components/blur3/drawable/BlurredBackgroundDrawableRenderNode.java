@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.blur3.drawable;
 
+import org.telegram.ui.Components.blur3.HuanghunLiquidGlass;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.graphics.Canvas;
@@ -163,12 +165,14 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
                     boundProps.liquidIntensity,
                     boundProps.liquidIndex,
                     backgroundColor,
-                    1.3f,  // Default highlight strength
-                    0.9f,  // Default edge dispersion
-                    0.42f, // Default frosted body
-                    1.2f,  // Default Fresnel edge reflection
-                    1.15f, // Default environment reflection
-                    0.12f  // Default micro-surface grain
+                    // 折射 / 高光参数统一由 HuanghunLiquidGlass 提供，
+                    // 不再在调用处散落硬编码。
+                    HuanghunLiquidGlass.SPECULAR,   // 边缘镜面高光
+                    HuanghunLiquidGlass.DISPERSION, // 边缘色散
+                    HuanghunLiquidGlass.FROST,      // 磨砂体厚度
+                    HuanghunLiquidGlass.FRESNEL,    // 菲涅尔边缘反射
+                    HuanghunLiquidGlass.REFLECTION, // 环境反射
+                    HuanghunLiquidGlass.GRAIN       // 微表面颗粒
                 );
             } catch (Throwable error) {
                 disableLiquidGlassEffect(error);

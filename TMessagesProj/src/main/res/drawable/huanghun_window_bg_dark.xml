@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Huanghun 液态水晶玻璃：深色模式的窗口兜底背景。
+  用极深的中性灰蓝渐变代替纯黑，避免玻璃界面边缘出现“黑边 / 黑底”，
+  也让冷启动那一帧和液态玻璃的中性色更接近。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="#12151B"
+        android:endColor="#1A1E25"
+        android:startColor="#0D1014"
+        android:type="linear" />
+</shape>

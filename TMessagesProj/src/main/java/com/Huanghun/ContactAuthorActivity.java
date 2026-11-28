@@ -41,10 +41,14 @@ public class ContactAuthorActivity extends BaseFragment {
         });
 
         FrameLayout container = new FrameLayout(context);
-        container.setBackgroundColor(Color.rgb(23, 24, 22));
+        // Huanghun 液态水晶：原来写死深黑绿底，WebView 加载前和两侧会露出
+        // 一块黑边。改成透明，让窗口壁纸兜底层透出来。页面正文的颜色由
+        // contact_author.html 自己的设计负责。
+        container.setBackgroundColor(Color.TRANSPARENT);
         fragmentView = container;
 
         webView = new WebView(context);
+        webView.setBackgroundColor(Color.TRANSPARENT);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

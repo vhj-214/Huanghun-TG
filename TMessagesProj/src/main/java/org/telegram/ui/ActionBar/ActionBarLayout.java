@@ -437,9 +437,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
             if (fragmentPanTranslationOffset != 0) {
-                int color = Theme.getColor(Theme.key_windowBackgroundWhite);
+                // Huanghun 液态水晶：侧滑返回时露出的这一条原来是纯白，
+                // 在透明玻璃界面上非常刺眼。改为透明，直接透出窗口壁纸兜底层。
+                int color = Color.TRANSPARENT;
                 if (backgroundColor != color) {
-                    backgroundPaint.setColor(backgroundColor = Theme.getColor(Theme.key_windowBackgroundWhite));
+                    backgroundPaint.setColor(backgroundColor = Color.TRANSPARENT);
                 }
                 canvas.drawRect(0, getMeasuredHeight() - fragmentPanTranslationOffset - 3, getMeasuredWidth(), getMeasuredHeight(), backgroundPaint);
             }
@@ -1418,7 +1420,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         lastFragment.setTitleOverlayTextIfActionBarAttached(titleOverlayText, titleOverlayTextId, overlayAction);
         lastFragment.attachSheets(containerViewBack);
         if (!lastFragment.hasOwnBackground && fragmentView.getBackground() == null) {
-            fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            // Huanghun 液态水晶：不再用不透明主题白铺页面底。窗口层已经铺了壁纸
+            // 兜底（HuanghunWindowBackgroundDrawable），这里保持透明即可，
+            // 页面自己的壁纸层与玻璃分组会叠在它上面。
+            fragmentView.setBackgroundColor(Color.TRANSPARENT);
         }
         lastFragment.onResume();
         if (themeAnimatorSet != null) {
@@ -2260,7 +2265,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
         currentActionBar = fragment.actionBar;
         if (!fragment.hasOwnBackground && fragmentView.getBackground() == null) {
-            fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            // Huanghun 液态水晶：不再用不透明主题白铺页面底。窗口层已经铺了壁纸
+            // 兜底（HuanghunWindowBackgroundDrawable），这里保持透明即可，
+            // 页面自己的壁纸层与玻璃分组会叠在它上面。
+            fragmentView.setBackgroundColor(Color.TRANSPARENT);
         }
 
         LayoutContainer temp = containerView;
@@ -2602,7 +2610,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             }
         }
         if (!fragment.hasOwnBackground && fragmentView.getBackground() == null) {
-            fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            // Huanghun 液态水晶：不再用不透明主题白铺页面底。窗口层已经铺了壁纸
+            // 兜底（HuanghunWindowBackgroundDrawable），这里保持透明即可，
+            // 页面自己的壁纸层与玻璃分组会叠在它上面。
+            fragmentView.setBackgroundColor(Color.TRANSPARENT);
         }
         containerView.addView(fragmentView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         containerView.setShouldHandleBottomInsets(fragment.getEdgeToEdgeSupportMode());
@@ -2637,7 +2648,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             }
         }
         if (!fragment.hasOwnBackground && fragmentView.getBackground() == null) {
-            fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            // Huanghun 液态水晶：不再用不透明主题白铺页面底。窗口层已经铺了壁纸
+            // 兜底（HuanghunWindowBackgroundDrawable），这里保持透明即可，
+            // 页面自己的壁纸层与玻璃分组会叠在它上面。
+            fragmentView.setBackgroundColor(Color.TRANSPARENT);
         }
         containerView.addView(fragmentView, Utilities.clamp(position, containerView.getChildCount(), 0), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         containerView.setShouldHandleBottomInsets(fragment.getEdgeToEdgeSupportMode());
@@ -2869,7 +2883,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             }
             currentActionBar = previousFragment.actionBar;
             if (!previousFragment.hasOwnBackground && fragmentView.getBackground() == null) {
-                fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                // Huanghun 液态水晶：不再用不透明主题白铺页面底。窗口层已经铺了壁纸
+            // 兜底（HuanghunWindowBackgroundDrawable），这里保持透明即可，
+            // 页面自己的壁纸层与玻璃分组会叠在它上面。
+            fragmentView.setBackgroundColor(Color.TRANSPARENT);
             }
 
             if (needAnimation) {
@@ -3043,7 +3060,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         previousFragment.onBecomeFullyVisible();
         currentActionBar = previousFragment.actionBar;
         if (!previousFragment.hasOwnBackground && fragmentView.getBackground() == null) {
-            fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            // Huanghun 液态水晶：不再用不透明主题白铺页面底。窗口层已经铺了壁纸
+            // 兜底（HuanghunWindowBackgroundDrawable），这里保持透明即可，
+            // 页面自己的壁纸层与玻璃分组会叠在它上面。
+            fragmentView.setBackgroundColor(Color.TRANSPARENT);
         }
     }
 

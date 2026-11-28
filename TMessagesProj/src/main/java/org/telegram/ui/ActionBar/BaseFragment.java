@@ -572,9 +572,7 @@ public abstract class BaseFragment {
         final String simpleName = name.substring(name.lastIndexOf('.') + 1);
         // This covers the complete Settings -> Chat through Power Saving
         // navigation chain, including child screens opened from those entries.
-        // Keep the list explicit enough not to turn unrelated chat, profile,
-        // or dialog fragments into wallpaper-backed settings pages.
-        if (!(simpleName.contains("Settings") || simpleName.contains("Privacy")
+        final boolean namedGlassPage = simpleName.contains("Settings") || simpleName.contains("Privacy")
                 || simpleName.contains("Stickers") || simpleName.contains("Theme")
                 || simpleName.contains("Sessions") || simpleName.contains("LanguageSelect")
                 || simpleName.contains("Passcode") || simpleName.contains("Passkeys")
@@ -587,7 +585,17 @@ public abstract class BaseFragment {
                 || simpleName.contains("WallpapersList") || simpleName.contains("PeerColor")
                 || simpleName.contains("Reactions") || simpleName.contains("PinnedReactions")
                 || simpleName.contains("Logout")
-                || simpleName.contains("HuanghunService") || simpleName.contains("HuanghunDeviceDetails"))) return;
+                || simpleName.contains("HuanghunService") || simpleName.contains("HuanghunDeviceDetails");
+        // Huanghun iOS 液态水晶：不再只靠类名白名单。
+        // 液态玻璃开关打开时，任何“还没有自己背景”（透明底）或仍是白底/灰底的
+        // 页面都纳入玻璃化；开关关闭时完全回到原来的白名单行为，便于回退。
+        if (!namedGlassPage
+                && !(org.telegram.ui.Components.blur3.HuanghunLiquidGlass.isEnabled()
+                        && needsLiquidGlassSurface(fragmentView))) return;
+        // 已经有自己玻璃标题栏的页面（聊天、主界面、话题、统计等）由各自的
+        // setupGlass / setDrawBlurBackground 处理。再在这里铺一层壁纸切片
+        // 只会重复绘制壁纸，表现为标题栏错位和滚动闪烁。
+        if (actionBar != null && actionBar.hasOwnGlassSurface()) return;
 
         setSettingsWallpaperObserverRegistered(true);
         // Never wait for the wallpaper worker on the UI thread. Keep the native
@@ -789,6 +797,55 @@ public abstract class BaseFragment {
         }
         return false;
     }
+
+    /**
+     * 页面根视图是否还是“白底 / 黑底”：背景是主题 surface 的不透明纯色。
+     *
+     * <p>这类页面正是需要换成 iOS 液态水晶玻璃的页面。判断只读背景，不改任何
+     * 状态；任何异常都按“不是纯色”处理，因此不会因为某个自定义 Drawable
+     * 抛错而影响页面打开。</p>
+     */
+    private boolean needsLiquidGlassSurface(@Nullable View view) {
+        if (view == null) {
+            return false;
+        }
+        final Drawable background;
+        try {
+            background = view.getBackground();
+        } catch (Throwable error) {
+            FileLog.e(error);
+            return false;
+        }
+        if (!(background instanceof ColorDrawable)) {
+            // 自绘背景（聊天壁纸、相册、画布）不碰，避免重复铺层和错位。
+            return false;
+        }
+        final int color;
+        try {
+            color = ((ColorDrawable) background).getColor();
+        } catch (Throwable error) {
+            FileLog.e(error);
+            return false;
+        }
+        // 透明底说明这个页面还没有自己的底 —— ActionBarLayout 现在给页面铺的
+        // 就是 Color.TRANSPARENT，这类页面正是需要壁纸的那一类。
+        // 半透明底则说明已经有玻璃层，保持原样。
+        if (Color.alpha(color) == 0) {
+            return true;
+        }
+        if (Color.alpha(color) < 254) {
+            return false;
+        }
+        // 仍然是白底 / 灰底的页面：正是用户看到“一整片白”的地方。
+        return sameRgb(color, Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()))
+                || sameRgb(color, Theme.getColor(Theme.key_windowBackgroundGray, getResourceProvider()));
+    }
+
+    private static boolean sameRgb(int a, int b) {
+        return Color.red(a) == Color.red(b)
+                && Color.green(a) == Color.green(b)
+                && Color.blue(a) == Color.blue(b);
+    }
     @Nullable
     private Drawable cloneWallpaperForView(@NonNull Drawable source, @NonNull View target) {
         Drawable.ConstantState constantState = source.getConstantState();
@@ -958,9 +1015,12 @@ public abstract class BaseFragment {
             return;
         }
         if (view != fragmentView && view.getBackground() instanceof ColorDrawable) {
-            int color = ((ColorDrawable) view.getBackground()).getColor();
-            if (color == Theme.getColor(Theme.key_windowBackgroundWhite)
-                    || color == Theme.getColor(Theme.key_windowBackgroundGray)) {
+            final int color = ((ColorDrawable) view.getBackground()).getColor();
+            // 液态水晶开启后，这两个根背景 key 返回的是半透明玻璃色，而 View 上
+            // 残留的仍然是旧的不透明纯白/纯灰。直接比较 ARGB 永远不相等，
+            // 白底就清不掉；按 RGB 比较才能把白底、灰底真的刷成透明。
+            if (sameRgb(color, Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()))
+                    || sameRgb(color, Theme.getColor(Theme.key_windowBackgroundGray, getResourceProvider()))) {
                 view.setBackgroundColor(Color.TRANSPARENT);
             }
         }

@@ -770,7 +770,9 @@ public class ThemeEditorView {
             containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);
 
             frameLayout = new FrameLayout(context);
-            frameLayout.setBackgroundColor(0xffffffff);
+            // Huanghun 液态水晶：搜索栏底板不再是纯白，改用主题根背景 key
+            // （已玻璃化为半透明），壁纸能透出来。
+            frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
             searchField = new SearchField(context);
             frameLayout.addView(searchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
@@ -852,7 +854,7 @@ public class ThemeEditorView {
             containerView.addView(shadow[1], frameLayoutParams);
 
             bottomSaveLayout = new FrameLayout(context);
-            bottomSaveLayout.setBackgroundColor(0xffffffff);
+            bottomSaveLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
             containerView.addView(bottomSaveLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.BOTTOM));
 
             TextView closeButton = new TextView(context);
@@ -884,7 +886,7 @@ public class ThemeEditorView {
 
             bottomLayout = new FrameLayout(context);
             bottomLayout.setVisibility(View.GONE);
-            bottomLayout.setBackgroundColor(0xffffffff);
+            bottomLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
             containerView.addView(bottomLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.BOTTOM));
 
             TextView cancelButton = new TextView(context);

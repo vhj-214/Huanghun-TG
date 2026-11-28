@@ -1192,7 +1192,18 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
         Rect padding = new Rect();
         shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
-        shadowDrawable.setColorFilter(new PorterDuffColorFilter(internalBackgroundColor = getThemedColor(Theme.key_dialogBackground), PorterDuff.Mode.MULTIPLY));
+        final int dialogBackground = getThemedColor(Theme.key_dialogBackground);
+        final boolean huanghunGlass = org.telegram.ui.Components.blur3.HuanghunLiquidGlass.isEnabled();
+        // Huanghun iOS 液态水晶：底部弹层底板从实心白/黑降到玻璃档。
+        // 颜色本身保持原样（PorterDuff.MULTIPLY 下调颜色会让底板失真、发紫），
+        // 只用 alpha 控制透明度，让背后的壁纸透出来。
+        // dialogBackground 在 Theme 里已经是厚玻璃档，这里直接用它，
+        // 避免两道透明度衰减叠加把底板压到看不见。
+        internalBackgroundColor = dialogBackground;
+        shadowDrawable.setColorFilter(new PorterDuffColorFilter(dialogBackground, PorterDuff.Mode.MULTIPLY));
+        if (huanghunGlass) {
+            shadowDrawable.setAlpha(160);
+        }
         shadowDrawable.getPadding(padding);
         backgroundPaddingLeft = padding.left;
         backgroundPaddingTop = padding.top;
