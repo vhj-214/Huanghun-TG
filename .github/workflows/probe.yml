@@ -1,0 +1,30 @@
+name: probe-artifact-download
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the unarchived APK artifact from the failed run
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: 15277148497
+          run-id: 46175664569
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apk
+      - name: Check bytes and digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP/apk" -type f -printf '%p %s bytes\n'
+          apk="$(find "$RUNNER_TEMP/apk" -type f -name '*.apk' | head -n1)"
+          test -n "$apk"
+          size="$(stat -c%s "$apk")"
+          sha="$(sha256sum "$apk" | cut -d' ' -f1)"
+          echo "size=$size sha256=$sha"
+          test "$size" = "215623438"
+          test "$sha" = "d0b6416b965f071f655f767d533a3bced37762dbbd4f1e1c12dec13b3925550e"
+          echo "PROBE_OK: 非压缩产物可下载，且 digest 就是 APK 本身的 SHA-256"
