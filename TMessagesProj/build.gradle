@@ -62,10 +62,17 @@ def nativeTarget = (project.findProperty('nativeTarget') ?: System.getenv('NATIV
 
 if (nativeTarget == 'SKIP') {
     tasks.configureEach { task ->
+        final String taskName = task.name.toLowerCase()
+        // Match test tasks by prefix/suffix instead of a bare "test" substring:
+        // "createStagingCompatibleScreenManifests" contains "crea-test-aging" and
+        // used to be disabled here, which made processStagingManifest fail with
+        // "Cannot find generated compatible screen manifests".
         if (
-            task.name.toLowerCase().contains('cmake') ||
-            task.name.toLowerCase().contains('jni') ||
-            task.name.toLowerCase().contains('test')
+            taskName.contains('cmake') ||
+            taskName.contains('jni') ||
+            taskName.startsWith('test') ||
+            taskName.contains('unittest') ||
+            taskName.contains('androidtest')
         ) {
             task.enabled = false
         }
@@ -86,7 +93,12 @@ android {
             enable = true
             reset()
             universalApk = false
-            if (nativeTarget == 'universal') {
+            if (nativeTarget == 'universal' || nativeTarget == 'SKIP') {
+                // -PnativeTarget=SKIP is the Java/Kotlin-only compile check. It still
+                // needs a valid ABI split set: an empty/invalid filter makes AGP's
+                // ProcessMultiApkApplicationManifest fail with "Cannot find generated
+                // compatible screen manifests". The native build itself is disabled
+                // by the SKIP block above, so no .so is produced either way.
                 universalApk = true
                 include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
             } else if (!nativeTarget.isBlank()) {
