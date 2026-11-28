@@ -22,7 +22,11 @@ class ApkArtifactContractTest(unittest.TestCase):
         inputs = upload['with']
         self.assertIs(inputs['archive'], False)
         self.assertEqual(inputs['if-no-files-found'], 'error')
-        self.assertEqual(inputs['path'], 'TMessagesProj/build/outputs/apk/staging/*-universal.apk')
+        # The glob is resolved per build target so a single-ABI build can be
+        # published without pretending to be the universal package.
+        self.assertEqual(
+            inputs['path'], 'TMessagesProj/build/outputs/apk/staging/${{ env.APK_GLOB }}'
+        )
         # Unarchived uploads use the real .apk filename, not a misleading label.
         self.assertNotIn('name', inputs)
         self.assertNotIn('compression-level', inputs)
@@ -67,9 +71,27 @@ class ApkArtifactContractTest(unittest.TestCase):
         self.assertIn('"${#apks[@]}" -ne 1', scripts)
         self.assertIn('--v1-signing-enabled true', scripts)
         self.assertIn('--v2-signing-enabled true', scripts)
-        self.assertIn('for abi in armeabi-v7a arm64-v8a x86 x86_64', scripts)
+        # 通用包仍要求四个 ABI 齐全，但列表由目标解析步骤给出。
+        self.assertIn('for abi in $EXPECTED_ABIS', scripts)
+        self.assertIn("abis='armeabi-v7a arm64-v8a x86 x86_64'", scripts)
         self.assertIn('unzip -t "$apk"', scripts)
         self.assertIn('52013a967b6f40d49ea4afa88d14e3149d14455d56d6eceebd3a4e89f26314c7', scripts)
+
+
+    def test_build_target_is_resolved_before_gradle_runs(self):
+        names = [step.get('name') for step in self.steps]
+        self.assertIn('Resolve build target', names)
+        resolve = next(step for step in self.steps if step.get('name') == 'Resolve build target')
+        script = resolve['run']
+        self.assertIn("NATIVE_TARGET=$target", script)
+        self.assertIn("APK_GLOB=$glob", script)
+        self.assertIn("EXPECTED_ABIS=$abis", script)
+        self.assertIn('arm64-v8a', script)
+        build_index = names.index('Build with Gradle')
+        self.assertLess(names.index('Resolve build target'), build_index)
+        build = self.steps[build_index]
+        self.assertNotIn('env', build)
+        self.assertEqual(build['run'], './gradlew :TMessagesProj:assembleStaging --no-daemon --parallel --build-cache')
 
 
 if __name__ == '__main__':

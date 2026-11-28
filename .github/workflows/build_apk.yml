@@ -3,6 +3,18 @@ on:
   push:
     branches: [ dev ]
   workflow_dispatch:
+    inputs:
+      native_target:
+        description: '构建目标：universal=4 ABI 通用包（约 60 分钟）；arm64-v8a=单 ABI（约 15-20 分钟）'
+        required: false
+        default: universal
+        type: choice
+        options:
+          - universal
+          - arm64-v8a
+          - armeabi-v7a
+          - x86
+          - x86_64
 
 permissions:
   contents: read
@@ -21,6 +33,29 @@ jobs:
         with:
           fetch-depth: 1
           submodules: recursive
+      - name: Resolve build target
+        shell: bash
+        run: |
+          target='${{ inputs.native_target }}'
+          target="${target:-universal}"
+          case "$target" in
+            universal)
+              glob='*-universal.apk'
+              abis='armeabi-v7a arm64-v8a x86 x86_64'
+              ;;
+            arm64-v8a|armeabi-v7a|x86|x86_64)
+              glob="*-${target}.apk"
+              abis="$target"
+              ;;
+            *)
+              echo "Unsupported native target: $target" >&2
+              exit 1
+              ;;
+          esac
+          echo "NATIVE_TARGET=$target" >> "$GITHUB_ENV"
+          echo "APK_GLOB=$glob" >> "$GITHUB_ENV"
+          echo "EXPECTED_ABIS=$abis" >> "$GITHUB_ENV"
+          echo "构建目标: $target | 产物匹配: $glob | 期望 ABI: $abis"
       - name: Check APK artifact download contract
         run: |
           python3 -m pip install --quiet PyYAML==6.0.2
@@ -51,16 +86,14 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
       - name: Build with Gradle
-        env:
-          NATIVE_TARGET: universal
         run: ./gradlew :TMessagesProj:assembleStaging --no-daemon --parallel --build-cache
       - name: Apply compatible APK signatures
         shell: bash
         run: |
           shopt -s nullglob
-          apks=(TMessagesProj/build/outputs/apk/staging/*-universal.apk)
+          apks=(TMessagesProj/build/outputs/apk/staging/$APK_GLOB)
           if [ "${#apks[@]}" -ne 1 ]; then
-            echo "Expected exactly one universal staging APK before signing, found ${#apks[@]}" >&2
+            echo "Expected exactly one staging APK matching $APK_GLOB before signing, found ${#apks[@]}" >&2
             exit 1
           fi
           apk="${apks[0]}"
@@ -75,13 +108,13 @@ jobs:
             --out "$signed_apk" \
             "$apk"
           mv "$signed_apk" "$apk"
-      - name: Verify directly installable universal APK
+      - name: Verify directly installable APK
         shell: bash
         run: |
           shopt -s nullglob
-          apks=(TMessagesProj/build/outputs/apk/staging/*-universal.apk)
+          apks=(TMessagesProj/build/outputs/apk/staging/$APK_GLOB)
           if [ "${#apks[@]}" -ne 1 ]; then
-            echo "Expected exactly one universal staging APK, found ${#apks[@]}" >&2
+            echo "Expected exactly one staging APK matching $APK_GLOB, found ${#apks[@]}" >&2
             find TMessagesProj/build/outputs/apk/staging -type f -name '*.apk' -print >&2
             exit 1
           fi
@@ -99,9 +132,9 @@ jobs:
             echo "APK versionCode must be at least 1263; refusing a downgrade: $package_info" >&2
             exit 1
           fi
-          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+          for abi in $EXPECTED_ABIS; do
             if ! unzip -Z1 "$apk" | grep "^lib/$abi/" >/dev/null; then
-              echo "Universal APK is missing native libraries for $abi: $apk" >&2
+              echo "APK is missing native libraries for $abi: $apk" >&2
               exit 1
             fi
           done
@@ -139,7 +172,7 @@ jobs:
         id: upload_apk
         uses: actions/upload-artifact@v7
         with:
-          path: TMessagesProj/build/outputs/apk/staging/*-universal.apk
+          path: TMessagesProj/build/outputs/apk/staging/${{ env.APK_GLOB }}
           if-no-files-found: error
           archive: false
       # Non-zipped artifacts have no /artifacts/{id}/zip endpoint (it answers
@@ -154,7 +187,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          apks=(TMessagesProj/build/outputs/apk/staging/*-universal.apk)
+          apks=(TMessagesProj/build/outputs/apk/staging/$APK_GLOB)
           if [ "${#apks[@]}" -ne 1 ]; then
             echo "Expected exactly one signed APK for verification, found ${#apks[@]}" >&2
             exit 1
@@ -190,7 +223,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          apks=(TMessagesProj/build/outputs/apk/staging/*-universal.apk)
+          apks=(TMessagesProj/build/outputs/apk/staging/$APK_GLOB)
           if [ "${#apks[@]}" -ne 1 ]; then
             echo 'Expected exactly one signed APK for download verification.' >&2
             exit 1
