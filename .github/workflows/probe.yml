@@ -1,5 +1,7 @@
 name: probe-artifact-download
 on:
+  push:
+    branches: [ci-probe]
   workflow_dispatch:
 permissions:
   contents: read
