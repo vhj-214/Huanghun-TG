@@ -129,3 +129,4 @@ jobs:
           path: |
             TMessagesProj/build/outputs/apk/staging/*-universal.apk
           if-no-files-found: error
+          compression-level: 0
