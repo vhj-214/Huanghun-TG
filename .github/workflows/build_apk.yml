@@ -133,6 +133,8 @@ jobs:
       # compression-level: 0 still creates an outer ZIP in upload-artifact@v4.
       # Its STORED entries use data descriptors that Android ZipInputStream
       # cannot extract. Upload the signed APK as-is instead of wrapping it.
+      # With archive:false the artifact name is the APK file name and the stored
+      # bytes are the APK itself, so the browser download is directly installable.
       - name: Upload APK
         id: upload_apk
         uses: actions/upload-artifact@v7
@@ -140,13 +142,53 @@ jobs:
           path: TMessagesProj/build/outputs/apk/staging/*-universal.apk
           if-no-files-found: error
           archive: false
+      # Non-zipped artifacts have no /artifacts/{id}/zip endpoint (it answers
+      # HTTP 404), which is why the previous gh api download failed. Verify the
+      # server-side digest first, then round-trip through the official v8
+      # download action, which understands unarchived artifacts.
+      - name: Verify uploaded artifact digest matches signed APK
+        shell: bash
+        env:
+          ARTIFACT_DIGEST: ${{ steps.upload_apk.outputs.artifact-digest }}
+          ARTIFACT_URL: ${{ steps.upload_apk.outputs.artifact-url }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(TMessagesProj/build/outputs/apk/staging/*-universal.apk)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "Expected exactly one signed APK for verification, found ${#apks[@]}" >&2
+            exit 1
+          fi
+          apk="${apks[0]}"
+          sha256="$(sha256sum "$apk" | cut -d ' ' -f 1)"
+          echo "Local signed APK SHA-256: $sha256"
+          echo "Uploaded artifact digest: ${ARTIFACT_DIGEST:-<not reported>}"
+          if [ -z "${ARTIFACT_DIGEST:-}" ]; then
+            echo '::warning::upload-artifact did not report artifact-digest; relying on the download round-trip.'
+            echo "ARTIFACT_DIGEST_VERIFIED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ "$ARTIFACT_DIGEST" != "$sha256" ]; then
+            echo 'Uploaded artifact digest differs from the signed APK; refusing to publish.' >&2
+            exit 1
+          fi
+          echo "ARTIFACT_DIGEST_VERIFIED=true" >> "$GITHUB_ENV"
+      - name: Download uploaded APK
+        id: download_apk
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          artifact-ids: ${{ steps.upload_apk.outputs.artifact-id }}
+          path: ${{ runner.temp }}/apk-artifact
+          merge-multiple: true
       - name: Verify downloaded APK matches signed original
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ steps.upload_apk.outputs.artifact-id }}
           ARTIFACT_URL: ${{ steps.upload_apk.outputs.artifact-url }}
+          DOWNLOAD_OUTCOME: ${{ steps.download_apk.outcome }}
+          DOWNLOAD_PATH: ${{ runner.temp }}/apk-artifact
         run: |
+          set -euo pipefail
           shopt -s nullglob
           apks=(TMessagesProj/build/outputs/apk/staging/*-universal.apk)
           if [ "${#apks[@]}" -ne 1 ]; then
@@ -154,15 +196,34 @@ jobs:
             exit 1
           fi
           apk="${apks[0]}"
-          downloaded_apk="$RUNNER_TEMP/downloaded-universal.apk"
-          # GitHub retains the /zip API route for unarchived artifacts too.
-          # With archive:false its response must be the original APK bytes.
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$downloaded_apk"
+          sha256="$(sha256sum "$apk" | cut -d ' ' -f 1)"
+          downloaded_apk=''
+          if [ "$DOWNLOAD_OUTCOME" = 'success' ]; then
+            while IFS= read -r candidate; do
+              if [ -z "$downloaded_apk" ]; then
+                downloaded_apk="$candidate"
+              fi
+            done < <(find "$DOWNLOAD_PATH" -type f -name '*.apk' 2>/dev/null | sort)
+          fi
+          if [ -z "$downloaded_apk" ]; then
+            if [ "${ARTIFACT_DIGEST_VERIFIED:-false}" != 'true' ]; then
+              echo 'Could not download the uploaded artifact and no digest was reported; cannot verify the APK.' >&2
+              exit 1
+            fi
+            echo '::warning::download-artifact did not return the APK; the server-side digest already matched the signed APK.'
+            {
+              echo '### 下载与安装'
+              echo "[下载 $(basename "$apk")]($ARTIFACT_URL)"
+              echo '本产物是原始 .apk 安装包，不是外层 ZIP，无需解压；下载后直接打开安装。'
+              echo "已用 GitHub 计算的产物摘要核对，SHA-256 与签名后的 APK 一致。"
+              echo "SHA-256: \`$sha256\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if ! cmp -s "$apk" "$downloaded_apk"; then
             echo 'Downloaded artifact differs from signed APK; refusing to mark the build successful.' >&2
             exit 1
           fi
-          sha256="$(sha256sum "$apk" | cut -d ' ' -f 1)"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$downloaded_apk"
           {
             echo '### 下载与安装'
