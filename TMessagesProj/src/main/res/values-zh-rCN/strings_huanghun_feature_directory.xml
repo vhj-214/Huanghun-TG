@@ -23,6 +23,8 @@
     <string name="hfd_search_tags_desc">聊天与频道的默认搜索页</string>
     <string name="hfd_wallpaper">壁纸</string>
     <string name="hfd_wallpaper_desc">聊天静态壁纸与动态壁纸设置</string>
+    <string name="hfd_static_wallpaper">静态壁纸</string>
+    <string name="hfd_dynamic_wallpaper">动态壁纸</string>
     <string name="hfd_translation">翻译</string>
     <string name="hfd_translation_desc">打开全部翻译与服务商设置</string>
     <string name="hfd_pangu">盘古空格</string>

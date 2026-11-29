@@ -157,6 +157,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
     @Keep
     private int backgroundRow;
+    private int staticWallpaperHeaderRow;
+    private int staticWallpaperRow;
+    private int staticWallpaperSectionRow;
     private int globalDynamicWallpaperRow;
     private int dynamicVideoWallpaperRow;
     private int deleteDynamicVideoWallpaperRow;
@@ -608,6 +611,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
         textSizeRow = -1;
         backgroundRow = -1;
+        staticWallpaperHeaderRow = -1;
+        staticWallpaperRow = -1;
+        staticWallpaperSectionRow = -1;
         wallpaperFeaturesHeaderRow = -1;
         loginWallpaperHeaderRow = -1;
         loginWallpaperChangeRow = -1;
@@ -746,6 +752,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             distanceRow = rowCount++;
             otherSectionRow = rowCount++;
         } else if (currentType == THEME_TYPE_HUANGHUN_WALLPAPER) {
+            staticWallpaperHeaderRow = rowCount++;
+            staticWallpaperRow = rowCount++;
+            staticWallpaperSectionRow = rowCount++;
             wallpaperFeaturesHeaderRow = rowCount++;
             globalDynamicWallpaperRow = rowCount++;
             dynamicVideoWallpaperRow = rowCount++;
@@ -1482,8 +1491,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(!animations);
                 }
-            } else if (position == backgroundRow) {
-                wallpaperPickerOpened = true;
+            } else if (position == backgroundRow || position == staticWallpaperRow) {
+                wallpaperPickerOpened = currentType == THEME_TYPE_BASIC;
                 presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL));
             } else if (position == dynamicVideoWallpaperRow) {
                 chooseDynamicVideoWallpaper();
@@ -3099,8 +3108,10 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                         headerCell.setText(getString("OtherSettings", R.string.OtherSettings));
                     } else if (position == mediaSoundHeaderRow) {
                         headerCell.setText(getString("MediaAndSoundSettings", R.string.MediaAndSoundSettings));
+                    } else if (position == staticWallpaperHeaderRow) {
+                        headerCell.setText(getString(R.string.hfd_static_wallpaper));
                     } else if (position == wallpaperFeaturesHeaderRow) {
-                        headerCell.setText(getString(R.string.hfd_wallpaper));
+                        headerCell.setText(getString(R.string.hfd_dynamic_wallpaper));
                     } else if (position == loginWallpaperHeaderRow) {
                         headerCell.setText("登录壁纸更换");
                     }
@@ -3189,10 +3200,10 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 case TYPE_TEXT_PREFERENCE: {
                     TextCell cell = (TextCell) holder.itemView;
                     cell.heightDp = 48;
-                    if (position == backgroundRow) {
+                    if (position == backgroundRow || position == staticWallpaperRow) {
                         cell.setSubtitle(null);
                         cell.setColors(Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlueText4);
-                        cell.setTextAndIcon(getString(R.string.ChangeChatBackground), R.drawable.msg_background, dynamicVideoWallpaperRow >= 0);
+                        cell.setTextAndIcon(getString(R.string.ChangeChatBackground), R.drawable.msg_background, position == backgroundRow && dynamicVideoWallpaperRow >= 0);
                     } else if (position == loginWallpaperChangeRow) {
                         cell.setSubtitle(null);
                         cell.setColors(Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlueText4);
@@ -3301,7 +3312,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 return TYPE_TEXT_INFO_PRIVACY;
             } else if (position == themeInfoRow || position == nightTypeInfoRow || position == scheduleFromToInfoRow ||
                     position == settings2Row || position == newThemeInfoRow || position == chatListInfoRow || position == bubbleRadiusInfoRow ||
-                    position == saveToGallerySectionRow || position == appIconShadowRow || position == lastShadowRow || position == stickersSectionRow ||
+                    position == saveToGallerySectionRow || position == appIconShadowRow || position == staticWallpaperSectionRow || position == lastShadowRow || position == stickersSectionRow ||
                     position == mediaSoundSectionRow || position == otherSectionRow) {
                 return TYPE_SHADOW;
             } else if (position == nightDisabledRow || position == nightScheduledRow || position == nightAutomaticRow || position == nightSystemDefaultRow) {
@@ -3310,7 +3321,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                     position == settingsRow || position == themeHeaderRow || position == textSizeHeaderRow ||
                     position == chatListHeaderRow || position == bubbleRadiusHeaderRow || position == swipeGestureHeaderRow ||
                     position == selectThemeHeaderRow || position == appIconHeaderRow || position == mediaSoundHeaderRow ||
-                    position == otherHeaderRow || position == wallpaperFeaturesHeaderRow || position == loginWallpaperHeaderRow) {
+                    position == otherHeaderRow || position == staticWallpaperHeaderRow || position == wallpaperFeaturesHeaderRow || position == loginWallpaperHeaderRow) {
                 return TYPE_HEADER;
             } else if (position == automaticBrightnessRow) {
                 return TYPE_BRIGHTNESS;
@@ -3330,7 +3341,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 return TYPE_THEME_ACCENT_LIST;
             } else if (position == bubbleRadiusRow) {
                 return TYPE_BUBBLE_RADIUS;
-            } else if (position == backgroundRow || position == loginWallpaperChangeRow || position == loginWallpaperDeleteRow || position == dynamicVideoWallpaperRow || position == deleteDynamicVideoWallpaperRow || position == multiDynamicVideoWallpaperRow || position == multiDynamicModeRow || position == multiDynamicViewRow || position == editThemeRow || position == createNewThemeRow ||
+            } else if (position == backgroundRow || position == staticWallpaperRow || position == loginWallpaperChangeRow || position == loginWallpaperDeleteRow || position == dynamicVideoWallpaperRow || position == deleteDynamicVideoWallpaperRow || position == multiDynamicVideoWallpaperRow || position == multiDynamicModeRow || position == multiDynamicViewRow || position == editThemeRow || position == createNewThemeRow ||
                         position == huanghunDefaultThemeRow || position == deleteCustomThemesRow || position == liteModeRow || position == stickersRow) {
                 return TYPE_TEXT_PREFERENCE;
             } else if (position == swipeGestureRow) {
