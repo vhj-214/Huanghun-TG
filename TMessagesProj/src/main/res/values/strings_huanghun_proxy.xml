@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hh_proxy_subscription">Airport subscription</string>
+    <string name="hh_proxy_subscription_info">Paste a subscription link that contains MTProto or SOCKS5 nodes. The client imports the nodes into the built-in proxy list and connects through them directly, so no system VPN is needed.</string>
+    <string name="hh_proxy_subscription_hint">https://example.com/subscribe?token=...</string>
+    <string name="hh_proxy_subscription_save">Save and sync</string>
+    <string name="hh_proxy_subscription_clear">Clear</string>
+    <string name="hh_proxy_subscription_cleared">Subscription cleared</string>
+    <string name="hh_proxy_subscription_invalid">Only http or https links are supported</string>
+    <string name="hh_proxy_subscription_syncing">Syncing subscription…</string>
+    <string name="hh_proxy_subscription_imported">Imported %1$d nodes and enabled the built-in proxy</string>
+    <string name="hh_proxy_subscription_failed">Failed to sync the subscription</string>
+    <string name="hh_proxy_subscription_not_set">Not set</string>
+    <string name="hh_proxy_subscription_set">Configured</string>
+    <string name="hh_proxy_subscription_nodes">%1$d nodes</string>
+</resources>

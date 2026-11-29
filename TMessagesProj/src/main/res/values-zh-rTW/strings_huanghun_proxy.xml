@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hh_proxy_subscription">機場訂閱</string>
+    <string name="hh_proxy_subscription_info">貼上包含 MTProto 或 SOCKS5 節點的訂閱連結。用戶端會把節點匯入內建代理清單並直接連線，不需要開啟系統 VPN。</string>
+    <string name="hh_proxy_subscription_hint">https://example.com/subscribe?token=...</string>
+    <string name="hh_proxy_subscription_save">儲存並同步</string>
+    <string name="hh_proxy_subscription_clear">清除</string>
+    <string name="hh_proxy_subscription_cleared">已清除訂閱</string>
+    <string name="hh_proxy_subscription_invalid">只支援 http 或 https 連結</string>
+    <string name="hh_proxy_subscription_syncing">正在同步訂閱…</string>
+    <string name="hh_proxy_subscription_imported">已匯入 %1$d 個節點並啟用內建代理</string>
+    <string name="hh_proxy_subscription_failed">訂閱同步失敗</string>
+    <string name="hh_proxy_subscription_not_set">未設定</string>
+    <string name="hh_proxy_subscription_set">已設定</string>
+    <string name="hh_proxy_subscription_nodes">%1$d 個節點</string>
+</resources>

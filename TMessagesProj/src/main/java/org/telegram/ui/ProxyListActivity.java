@@ -25,6 +25,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -32,6 +33,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -43,6 +45,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.Huanghun.BuiltInProxyClient;
+import com.Huanghun.HuanghunProxySubscription;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.LocaleController;
@@ -67,6 +70,7 @@ import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.CheckBox2;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LoginBackgroundLayout;
 import org.telegram.ui.Components.NumberTextView;
@@ -108,6 +112,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int connectionsHeaderRow;
     private int proxyStartRow;
     private int proxyEndRow;
+    private int proxySubscriptionRow;
     private int proxyFetchRow;
     @Keep
     private int proxyAddRow;
@@ -205,7 +210,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         }
 
         public void setProxy(SharedConfig.ProxyInfo proxyInfo) {
-            boolean managed = BuiltInProxyClient.isManagedProxy(proxyInfo);
+            boolean subscription = BuiltInProxyClient.isSubscriptionProxy(proxyInfo);
+            boolean managed = !subscription && BuiltInProxyClient.isManagedProxy(proxyInfo);
             textView.setText(managed ? "黄昏🌇定制代理" : proxyInfo.address + ":" + proxyInfo.port);
             checkImageView.setVisibility(managed ? GONE : VISIBLE);
             currentInfo = proxyInfo;
@@ -629,6 +635,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     textCheckCell.setChecked(true);
                 }
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.address, SharedConfig.currentProxy.port, SharedConfig.currentProxy.username, SharedConfig.currentProxy.password, SharedConfig.currentProxy.secret);
+            } else if (position == proxySubscriptionRow) {
+                showProxySubscriptionDialog();
             } else if (position == proxyFetchRow) {
                 fetchBuiltInProxies();
             } else if (position == proxyAddRow) {
@@ -863,6 +871,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             proxyStartRow = -1;
             proxyEndRow = -1;
         }
+        proxySubscriptionRow = rowCount++;
         proxyFetchRow = rowCount++;
         proxyAddRow = rowCount++;
         proxyShadowRow = rowCount++;
@@ -892,6 +901,97 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         if (notify && listAdapter != null) {
             listAdapter.notifyDataSetChanged();
         }
+    }
+
+    private String getProxySubscriptionStatus() {
+        if (!HuanghunProxySubscription.hasSubscription()) {
+            return getString(R.string.hh_proxy_subscription_not_set);
+        }
+        int count = HuanghunProxySubscription.getNodeCount();
+        if (count > 0) {
+            return LocaleController.formatString(R.string.hh_proxy_subscription_nodes, count);
+        }
+        return getString(R.string.hh_proxy_subscription_set);
+    }
+
+    private void showProxySubscriptionDialog() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final Context context = getParentActivity();
+        LinearLayout container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), 0);
+
+        TextView infoView = new TextView(context);
+        infoView.setText(getString(R.string.hh_proxy_subscription_info));
+        infoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        infoView.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+        infoView.setPadding(0, 0, 0, AndroidUtilities.dp(12));
+        container.addView(infoView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        EditTextBoldCursor editText = new EditTextBoldCursor(context);
+        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        editText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        editText.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        editText.setBackgroundDrawable(Theme.createEditTextDrawable(context, true));
+        editText.setHintText(getString(R.string.hh_proxy_subscription_hint));
+        editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        editText.setSingleLine(true);
+        editText.setText(HuanghunProxySubscription.getUrl());
+        editText.setSelection(editText.getText().length());
+        editText.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(12), AndroidUtilities.dp(4), AndroidUtilities.dp(12));
+        container.addView(editText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
+        builder.setTitle(getString(R.string.hh_proxy_subscription));
+        builder.setView(container);
+        builder.setPositiveButton(getString(R.string.hh_proxy_subscription_save), (dialog, which) -> {
+            String url = editText.getText().toString().trim();
+            if (!HuanghunProxySubscription.setUrl(url)) {
+                Toast.makeText(context, getString(R.string.hh_proxy_subscription_invalid), Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (TextUtils.isEmpty(url)) {
+                HuanghunProxySubscription.clear();
+                updateRows(true);
+                Toast.makeText(context, getString(R.string.hh_proxy_subscription_cleared), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            syncProxySubscription(true);
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        if (HuanghunProxySubscription.hasSubscription()) {
+            builder.setNeutralButton(getString(R.string.hh_proxy_subscription_clear), (dialog, which) -> {
+                HuanghunProxySubscription.clear();
+                updateRows(true);
+                Toast.makeText(context, getString(R.string.hh_proxy_subscription_cleared), Toast.LENGTH_SHORT).show();
+            });
+        }
+        AlertDialog dialog = builder.create();
+        showDialog(dialog);
+        editText.requestFocus();
+        AndroidUtilities.showKeyboard(editText);
+    }
+
+    private void syncProxySubscription(boolean activate) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        Toast.makeText(getParentActivity(), getString(R.string.hh_proxy_subscription_syncing), Toast.LENGTH_SHORT).show();
+        HuanghunProxySubscription.syncNow(activate, (success, count, message) -> {
+            if (getParentActivity() == null) {
+                return;
+            }
+            updateRows(true);
+            String text;
+            if (success) {
+                text = LocaleController.formatString(R.string.hh_proxy_subscription_imported, count);
+            } else {
+                text = TextUtils.isEmpty(message) ? getString(R.string.hh_proxy_subscription_failed) : message;
+            }
+            Toast.makeText(getParentActivity(), text, Toast.LENGTH_LONG).show();
+        });
     }
 
     private void fetchBuiltInProxies() {
@@ -1312,7 +1412,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 case VIEW_TYPE_TEXT_SETTING: {
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                     textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-                    if (position == proxyFetchRow) {
+                    if (position == proxySubscriptionRow) {
+                        textCell.setTextAndValue(getString(R.string.hh_proxy_subscription), getProxySubscriptionStatus(), true);
+                    } else if (position == proxyFetchRow) {
                         textCell.setText("获取黄昏🌇定制代理", true);
                         textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText6));
                     } else if (position == proxyAddRow) {
@@ -1423,7 +1525,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == useProxyRow || position == rotationRow || position == callsRow || position == proxyFetchRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
+            return position == useProxyRow || position == rotationRow || position == callsRow || position == proxySubscriptionRow || position == proxyFetchRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
         }
 
         @Override
@@ -1472,6 +1574,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return -2;
             } else if (position == proxyFetchRow) {
                 return -12;
+            } else if (position == proxySubscriptionRow) {
+                return -13;
             } else if (position == proxyAddRow) {
                 return -3;
             } else if (position == useProxyRow) {
@@ -1499,7 +1603,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public int getItemViewType(int position) {
             if (position == useProxyShadowRow || position == proxyShadowRow) {
                 return VIEW_TYPE_SHADOW;
-            } else if (position == proxyFetchRow || position == proxyAddRow || position == deleteAllRow) {
+            } else if (position == proxyFetchRow || position == proxySubscriptionRow || position == proxyAddRow || position == deleteAllRow) {
                 return VIEW_TYPE_TEXT_SETTING;
             } else if (position == useProxyRow || position == rotationRow || position == callsRow) {
                 return VIEW_TYPE_TEXT_CHECK;

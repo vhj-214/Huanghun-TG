@@ -42,6 +42,7 @@ import androidx.core.content.FileProvider;
 import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GooglePlayServicesUtil;
 import com.Huanghun.HuanghunDefaultSettings;
+import com.Huanghun.HuanghunProxySubscription;
 
 import org.json.JSONObject;
 import org.telegram.messenger.voip.VideoCapturerDevice;
@@ -427,6 +428,7 @@ public class ApplicationLoader extends Application {
         });
         runOptionalStartupTask("launcher icon repair", LauncherIconController::tryFixLauncherIconIfNeeded);
         runOptionalStartupTask("proxy rotation", ProxyRotationController::init);
+        runOptionalStartupTask("proxy subscription", HuanghunProxySubscription::init);
     }
 
     private static void runOptionalStartupTask(String name, Runnable task) {

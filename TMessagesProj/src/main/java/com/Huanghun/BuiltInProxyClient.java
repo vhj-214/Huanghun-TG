@@ -24,6 +24,7 @@ public final class BuiltInProxyClient {
     private static final String API_KEY = "hh_a471f216de6a72d466184a18b50dde59";
     private static final String PREFS = "mainconfig";
     private static final String MANAGED_KEYS = "huanghun_builtin_proxy_keys";
+    private static final String SUBSCRIPTION_KEYS = "huanghun_proxy_subscription_keys";
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 15_000;
 
@@ -152,8 +153,27 @@ public final class BuiltInProxyClient {
         }
     }
 
+    /** 机场订阅导入的节点单独记一份指纹，避免和服务器下发的托管列表互相覆盖。 */
+    public static void setSubscriptionProxies(List<SharedConfig.ProxyInfo> proxies) {
+        JSONArray json = new JSONArray();
+        if (proxies != null) {
+            for (SharedConfig.ProxyInfo proxy : proxies) json.put(fingerprint(proxy));
+        }
+        preferences().edit().putString(SUBSCRIPTION_KEYS, json.toString()).apply();
+        synchronized (BuiltInProxyClient.class) {
+            cachedSubscriptionKeys = null;
+        }
+    }
+
     private static Set<String> cachedManagedKeys;
+    private static Set<String> cachedSubscriptionKeys;
+
     public static boolean isManagedProxy(SharedConfig.ProxyInfo proxy) {
+        return isServerManagedProxy(proxy) || isSubscriptionProxy(proxy);
+    }
+
+    /** 只判断是否来自服务器下发的黄昏定制代理。 */
+    public static boolean isServerManagedProxy(SharedConfig.ProxyInfo proxy) {
         if (proxy == null) return false;
         Set<String> keys;
         synchronized (BuiltInProxyClient.class) {
@@ -170,7 +190,40 @@ public final class BuiltInProxyClient {
         return keys.contains(fingerprint(proxy));
     }
 
-    private static String fingerprint(SharedConfig.ProxyInfo proxy) {
+    /** 只判断是否来自用户导入的机场订阅。 */
+    public static boolean isSubscriptionProxy(SharedConfig.ProxyInfo proxy) {
+        if (proxy == null) return false;
+        Set<String> keys;
+        synchronized (BuiltInProxyClient.class) {
+            if (cachedSubscriptionKeys == null) {
+                cachedSubscriptionKeys = new HashSet<>();
+                String saved = preferences().getString(SUBSCRIPTION_KEYS, "[]");
+                try {
+                    JSONArray json = new JSONArray(saved);
+                    for (int i = 0; i < json.length(); i++) cachedSubscriptionKeys.add(json.optString(i));
+                } catch (Exception ignore) {}
+            }
+            keys = cachedSubscriptionKeys;
+        }
+        return keys.contains(fingerprint(proxy));
+    }
+
+    /** 当前订阅节点指纹集合的快照，用于同步后清理已下线的节点。 */
+    public static Set<String> getSubscriptionFingerprints() {
+        synchronized (BuiltInProxyClient.class) {
+            if (cachedSubscriptionKeys == null) {
+                cachedSubscriptionKeys = new HashSet<>();
+                String saved = preferences().getString(SUBSCRIPTION_KEYS, "[]");
+                try {
+                    JSONArray json = new JSONArray(saved);
+                    for (int i = 0; i < json.length(); i++) cachedSubscriptionKeys.add(json.optString(i));
+                } catch (Exception ignore) {}
+            }
+            return new HashSet<>(cachedSubscriptionKeys);
+        }
+    }
+
+    static String fingerprint(SharedConfig.ProxyInfo proxy) {
         try {
             String material = safe(proxy.address) + "\n" + proxy.port + "\n" + safe(proxy.username) + "\n"
                     + safe(proxy.password) + "\n" + safe(proxy.secret);
