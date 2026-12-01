@@ -11223,4 +11223,23 @@
     <string name="ArticleAIPrompt">Write a prompt...</string>
     <string name="ArticleAIGenerate">Generate</string>
     <string name="ArticleAIAddToPage">Add to Page</string>
+    <string name="NewsCaughtUpSubtitleScroll">Nothing left to scroll.</string>
+    <string name="NewsCaughtUpTitleScroll">Nothing left to scroll.</string>
+    <string name="NewsCollapsePost">Collapse</string>
+    <string name="NewsCaughtUpTitle">You&apos;re all caught up!</string>
+    <string name="NewsInterestsSaved">Interests saved</string>
+    <string name="NewsInterestingDone">You will see more posts like this.</string>
+    <string name="NewsInteresting">Interesting</string>
+    <string name="NewsExpandPost">Expand</string>
+    <string name="NewsCaughtUpSubtitle">The world can wait. Go live a little.</string>
+    <string name="NewsForYou">For you</string>
+    <string name="NewsInterests">What are you interested in?</string>
+    <string name="NewsSaveInterests">Save Interests</string>
+    <string name="NewsNotInterested">Not Interested</string>
+    <string name="NewsExpanded">Expanded</string>
+    <string name="NewsNotInterestedDone">You will see fewer posts like this.</string>
+    <string name="NewsCaughtUpSubtitleHeadlines">Your brain deserves a little vacation.</string>
+    <string name="NewsCompact">Compact</string>
+    <string name="NewsCaughtUpTitleHeadlines">No more headlines!</string>
+    <string name="NewsInterestsError">Could not save your interests. Please try again.</string>
 </resources>

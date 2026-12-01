@@ -22,7 +22,7 @@ import android.widget.TextView;
 import androidx.core.graphics.ColorUtils;
 
 import com.google.zxing.EncodeHintType;
-import com.google.zxing.qrcode.QRCodeWriter;
+import org.telegram.messenger.TelegramQRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -155,7 +155,7 @@ public class QRCodeBottomSheet extends BottomSheet {
             HashMap<EncodeHintType, Object> hints = new HashMap<>();
             hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
             hints.put(EncodeHintType.MARGIN, 0);
-            QRCodeWriter writer = new QRCodeWriter();
+            TelegramQRCodeWriter writer = new TelegramQRCodeWriter();
             Bitmap bitmap = writer.encode(key, 768, 768, hints, oldBitmap);
             imageSize = writer.getImageSize();
             return bitmap;
@@ -191,10 +191,15 @@ public class QRCodeBottomSheet extends BottomSheet {
             button2TextView.setBackground(Theme.createSelectorDrawable(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_featuredStickers_addButton), Math.min(255, Color.alpha(getThemedColor(Theme.key_listSelector)) * 2)), Theme.RIPPLE_MASK_ROUNDRECT_6DP));
         }
         help.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-        help.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         if (getTitleView() != null) {
             getTitleView().setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         }
         setBackgroundColor(getThemedColor(Theme.key_dialogBackground));
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        super.onThemeColorsChanged();
+        updateColors();
     }
 }

@@ -11606,7 +11606,11 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean startHuanghunBuiltinVideoPreview() {
-        if (!NekoConfig.huanghunBuiltinCameraEnabled.Bool() || huanghunBuiltinVideoPreview != null || contentView == null || getContext() == null) {
+        boolean roundMode = NekoConfig.huanghunBuiltinRoundVideo.Bool();
+        boolean squareModeEnabled = NekoConfig.huanghunBuiltinSquareVideo.Bool();
+        // 两种黄昏模式都关闭时完全交还官方相机录制链，不显示内置视频库预览。
+        if (!NekoConfig.huanghunBuiltinCameraEnabled.Bool() || (!roundMode && !squareModeEnabled)
+                || huanghunBuiltinVideoPreview != null || contentView == null || getContext() == null) {
             return huanghunBuiltinVideoPreview != null;
         }
         ArrayList<String> paths = HuanghunVideoLibraryHelper.getVideoPaths(ApplicationLoader.applicationContext, currentAccount);
@@ -11614,7 +11618,9 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         try {
-            HuanghunBuiltinVideoPreview preview = new HuanghunBuiltinVideoPreview(getContext(), paths, () -> {
+            final boolean squareMode = NekoConfig.huanghunBuiltinSquareVideo.Bool()
+                    && !NekoConfig.huanghunBuiltinRoundVideo.Bool();
+            HuanghunBuiltinVideoPreview preview = new HuanghunBuiltinVideoPreview(getContext(), paths, squareMode, () -> {
                 // 确认按钮由预览层调用；此时才开启官方录制界面中的计时与发送控制。
                 if (huanghunBuiltinVideoPreview != null && huanghunBuiltinVideoPreview.isRecordingConfirmed() && chatActivityEnterView != null) {
                     chatActivityEnterView.startHuanghunBuiltinVideoRecording();
@@ -11951,6 +11957,20 @@ public class ChatActivity extends BaseFragment implements
                 animatorRoundMessageCameraVisibility.setValue(open, true);
             }
         };
+        instantCameraView.setRecordingUiFrameCallback(new InstantCameraView.RecordingUiFrameCallback() {
+            @Override
+            public void onActiveChanged(boolean active) {
+                if (chatActivityEnterView != null) {
+                    chatActivityEnterView.setRoundVideoUiFrameClockActive(active);
+                }
+            }
+            @Override
+            public void onFrame(long durationMs) {
+                if (chatActivityEnterView != null) {
+                    chatActivityEnterView.onRoundVideoUiFrame(durationMs);
+                }
+            }
+        });
         instantCameraView.setClipToPadding(false);
         instantCameraView.setButtonsBackground(glassBackgroundDrawableFactory, blurredBackgroundColorProvider);
 

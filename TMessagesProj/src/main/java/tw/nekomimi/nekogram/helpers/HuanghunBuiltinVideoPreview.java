@@ -40,6 +40,7 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
     private final LinearLayout framingControls;
     private final TextView confirmRecordingButton;
     private final OnRecordingConfirmedListener recordingConfirmedListener;
+    private final boolean squareMode;
 
     private MediaPlayer mediaPlayer;
     private Surface surface;
@@ -81,8 +82,9 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         void onRecordingConfirmed();
     }
 
-    public HuanghunBuiltinVideoPreview(Context context, List<String> paths, OnRecordingConfirmedListener recordingConfirmedListener) {
+    public HuanghunBuiltinVideoPreview(Context context, List<String> paths, boolean squareMode, OnRecordingConfirmedListener recordingConfirmedListener) {
         super(context);
+        this.squareMode = squareMode;
         this.recordingConfirmedListener = recordingConfirmedListener;
         if (paths != null) {
             for (String path : paths) {
@@ -99,12 +101,16 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         circle = new FrameLayout(context);
         GradientDrawable circleBackground = new GradientDrawable();
         circleBackground.setColor(0xE5161B23);
-        circleBackground.setShape(GradientDrawable.OVAL);
+        circleBackground.setShape(squareMode ? GradientDrawable.RECTANGLE : GradientDrawable.OVAL);
         circle.setBackground(circleBackground);
         circle.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                if (squareMode) {
+                    outline.setRect(0, 0, view.getWidth(), view.getHeight());
+                } else {
+                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
             }
         });
         circle.setClipChildren(true);
@@ -118,7 +124,11 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         textureView.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                if (squareMode) {
+                    outline.setRect(0, 0, view.getWidth(), view.getHeight());
+                } else {
+                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
             }
         });
         textureView.setClipToOutline(true);
@@ -142,7 +152,7 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         addView(confirmRecordingButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 118));
 
         hintView = new TextView(context);
-        hintView.setText("调整取景后，点击确认开始");
+        hintView.setText(squareMode ? "调整方形取景后，点击确认开始" : "调整圆形取景后，点击确认开始");
         hintView.setTextColor(0xE6FFFFFF);
         hintView.setTextSize(12);
         hintView.setGravity(Gravity.CENTER);
@@ -257,7 +267,7 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         }
         framingControls.setVisibility(GONE);
         confirmRecordingButton.setVisibility(GONE);
-        hintView.setText("正在录制，点击发送完成");
+        hintView.setText(squareMode ? "正在录制方形视频，点击发送完成" : "正在录制圆形视频，点击发送完成");
         return recordingPath != null;
     }
 

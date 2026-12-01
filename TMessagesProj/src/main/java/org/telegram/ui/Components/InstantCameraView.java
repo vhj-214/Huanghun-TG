@@ -130,6 +130,11 @@ import xyz.nextalone.nagram.NaConfig;
 
 @SuppressLint("ViewConstructor")
 public class InstantCameraView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+    /** 官方圆形视频链的 UI 帧回调，适配到黄昏现有相机实现。 */
+    public interface RecordingUiFrameCallback {
+        void onActiveChanged(boolean active);
+        void onFrame(long durationMs);
+    }
 
     public boolean WRITE_TO_FILE_IN_BACKGROUND;
 
@@ -177,6 +182,8 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
     private long recordStartTime;
     private long recordPlusTime;
     private boolean recording;
+    private RecordingUiFrameCallback recordingUiFrameCallback;
+    private boolean recordingUiFrameClockActive;
     private long recordedTime;
     private boolean cancelled;
 
@@ -622,6 +629,11 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
         }
     }
 
+    /** Registers the official-style frame callback without replacing the existing recorder. */
+    public void setRecordingUiFrameCallback(RecordingUiFrameCallback callback) {
+        recordingUiFrameCallback = callback;
+        if (callback != null) callback.onActiveChanged(recordingUiFrameClockActive);
+    }
     @Override
     protected void onDraw(Canvas canvas) {
         float x = cameraContainer.getX();
@@ -630,6 +642,11 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
         if (recording) {
             recordedTime = System.currentTimeMillis() - recordStartTime + recordPlusTime;
             progress = Math.min(1f, recordedTime / 60000.0f);
+            if (!recordingUiFrameClockActive) {
+                recordingUiFrameClockActive = true;
+                if (recordingUiFrameCallback != null) recordingUiFrameCallback.onActiveChanged(true);
+            }
+            if (recordingUiFrameCallback != null) recordingUiFrameCallback.onFrame(recordedTime);
             invalidate();
         }
 

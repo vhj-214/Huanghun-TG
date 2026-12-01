@@ -1650,6 +1650,16 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         seekTo(positionMs, false);
     }
 
+    /**
+     * Returns whether the current media item supports random access.
+     * Fragmented media without an index may restart from the beginning when
+     * seeking; callers such as caption and timeline editors must avoid doing
+     * that when this method returns false.
+     */
+    public boolean isSeekable() {
+        return player != null && player.isCurrentMediaItemSeekable();
+    }
+
     public void seekTo(long positionMs, boolean fast) {
         if (player != null) {
             player.setSeekParameters(fast ? SeekParameters.CLOSEST_SYNC : SeekParameters.EXACT);

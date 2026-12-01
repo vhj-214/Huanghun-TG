@@ -657,6 +657,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     private RLottieImageView recordDeleteImageView;
     protected RecordedAudioPlayerView audioTimelineView;
     private long millisecondsRecorded;
+    // 官方圆形视频录制链的帧驱动 UI 时钟；由黄昏相机预览帧适配器触发。
+    private boolean roundVideoUiFrameClockActive;
     @Nullable
     private SlideTextView slideText;
     @Nullable
@@ -1118,6 +1120,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         boolean playing;
         RLottieDrawable drawable;
         private boolean enterAnimation;
+        private boolean externalFrameClock;
+        private long externalBlinkStartMs = -1L;
 
         @Override
         protected void onAttachedToWindow() {
@@ -1167,6 +1171,20 @@ public class ChatActivityEnterView extends FrameLayout implements
             invalidate();
         }
 
+        void setExternalFrameClock(boolean enabled) {
+            externalFrameClock = enabled;
+            lastUpdateTime = System.currentTimeMillis();
+            externalBlinkStartMs = -1L;
+            invalidate();
+        }
+        void onExternalFrame(long durationMs) {
+            if (!externalFrameClock) return;
+            if (externalBlinkStartMs < 0L) {
+                externalBlinkStartMs = durationMs;
+                alpha = 1f;
+            }
+            invalidate();
+        }
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -11727,6 +11745,22 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.setSelection(start, messageEditText.length());
     }
 
+    /** 官方圆形视频链的录制 UI 时钟开关，适配到黄昏现有录制控件。 */
+    public void setRoundVideoUiFrameClockActive(boolean active) {
+        if (roundVideoUiFrameClockActive == active) return;
+        roundVideoUiFrameClockActive = active;
+        if (recordTimerView != null) recordTimerView.setExternalFrameClock(active);
+        if (recordDot != null) recordDot.setExternalFrameClock(active);
+        if (slideText != null) slideText.setExternalFrameClock(active);
+    }
+    /** 在相机预览帧上推进圆形视频录制 UI，避免计时器与实际视频帧脱节。 */
+    public void onRoundVideoUiFrame(long durationMs) {
+        if (!roundVideoUiFrameClockActive) return;
+        millisecondsRecorded = durationMs;
+        if (recordTimerView != null) recordTimerView.onExternalFrame(durationMs);
+        if (recordDot != null) recordDot.onExternalFrame(durationMs);
+        if (slideText != null) slideText.onExternalFrame();
+    }
     public int getCursorPosition() {
         if (messageEditText == null) {
             return 0;
@@ -15310,11 +15344,20 @@ public class ChatActivityEnterView extends FrameLayout implements
         StaticLayout cancelLayout;
 
         private boolean pressed;
+        private boolean externalFrameClock;
         public Rect cancelRect = new Rect();
 
         Drawable selectableBackground;
         private int lastSize;
 
+        void setExternalFrameClock(boolean enabled) {
+            externalFrameClock = enabled;
+            lastUpdateTime = System.currentTimeMillis();
+            invalidate();
+        }
+        void onExternalFrame() {
+            if (externalFrameClock && cancelToProgress != 1f) invalidate();
+        }
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (event.getAction() == MotionEvent.ACTION_CANCEL || event.getAction() == MotionEvent.ACTION_UP) {
@@ -15577,6 +15620,17 @@ public class ChatActivityEnterView extends FrameLayout implements
         TextPaint textPaint;
         final float replaceDistance = dp(15);
         float left;
+        private boolean externalFrameClock;
+        private long externalElapsedMs;
+        void setExternalFrameClock(boolean enabled) {
+            externalFrameClock = enabled;
+            invalidate();
+        }
+        void onExternalFrame(long durationMs) {
+            if (!externalFrameClock) return;
+            externalElapsedMs = durationMs;
+            invalidate();
+        }
 
         public TimerView(Context context) {
             super(context);
