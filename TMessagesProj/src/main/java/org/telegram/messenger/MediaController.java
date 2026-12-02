@@ -645,32 +645,40 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             parsedXmp = true;
             final long start = System.currentTimeMillis();
             try {
-                final ExifInterface ei = new ExifInterface(new File(path));
-                final String xmp = ei.getAttribute(ExifInterface.TAG_XMP);
-                if (xmp != null) {
-                    final MotionPhotoDescription motionPhoto = XmpMotionPhotoDescriptionParser.parse(xmp);
-                    if (motionPhoto != null) {
-                        MotionPhotoDescription.ContainerItem photo = null, video = null;
-                        for (int i = 0; i < motionPhoto.items.size(); ++i) {
-                            final MotionPhotoDescription.ContainerItem item = motionPhoto.items.get(i);
-                            if ("Primary".equalsIgnoreCase(item.semantic)) {
-                                photo = item;
-                            } else if ("MotionPhoto".equalsIgnoreCase(item.semantic)) {
-                                video = item;
+                final HeifMotionPhoto heif = HeifMotionPhoto.parse(new File(path));
+                if (heif != null) {
+                    if (heif.isMotionPhoto()) {
+                        isVideo = true;
+                        isLivePhoto = true;
+                        livePhotoVideoOffset = heif.videoOffset;
+                        livePhotoTimestampUs = heif.timestampUs;
+                    }
+                } else {
+                    final ExifInterface ei = new ExifInterface(new File(path));
+                    final String xmp = ei.getAttribute(ExifInterface.TAG_XMP);
+                    if (xmp != null) {
+                        final MotionPhotoDescription motionPhoto = XmpMotionPhotoDescriptionParser.parse(xmp);
+                        if (motionPhoto != null) {
+                            MotionPhotoDescription.ContainerItem photo = null, video = null;
+                            for (int i = 0; i < motionPhoto.items.size(); ++i) {
+                                final MotionPhotoDescription.ContainerItem item = motionPhoto.items.get(i);
+                                if ("Primary".equalsIgnoreCase(item.semantic)) {
+                                    photo = item;
+                                } else if ("MotionPhoto".equalsIgnoreCase(item.semantic)) {
+                                    video = item;
+                                }
                             }
-                        }
-                        if (photo != null && video != null && video.length > 0) {
-                            try {
-                                final File wholeFile = new File(path);
-                                final long videoStart = wholeFile.length() - video.length;
-
-                                isVideo = true;
-                                isLivePhoto = true;
-
-                                livePhotoVideoOffset = videoStart;
-                                livePhotoTimestampUs = motionPhoto.photoPresentationTimestampUs;
-                            } catch (Exception e) {
-                                FileLog.e(e);
+                            if (photo != null && video != null && video.length > 0) {
+                                try {
+                                    final File wholeFile = new File(path);
+                                    final long videoStart = wholeFile.length() - video.length;
+                                    isVideo = true;
+                                    isLivePhoto = true;
+                                    livePhotoVideoOffset = videoStart;
+                                    livePhotoTimestampUs = motionPhoto.photoPresentationTimestampUs;
+                                } catch (Exception e) {
+                                    FileLog.e(e);
+                                }
                             }
                         }
                     }
