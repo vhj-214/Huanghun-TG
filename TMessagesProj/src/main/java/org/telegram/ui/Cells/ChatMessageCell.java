@@ -27484,6 +27484,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     private class MessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
 
+        private final ChatMessageCell cell = ChatMessageCell.this;
+
         public static final int RICH_MEDIA_START = 6000;
         public static final int PROFILE = 5000;
         public static final int LINK_IDS_START = 2000;
@@ -27514,21 +27516,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
             @Override
             public void onClick(@NonNull View view) {
-                if (delegate != null) {
-                    delegate.didPressUserAvatar(ChatMessageCell.this, user, 0, 0, false);
+                if (cell.delegate != null) {
+                    cell.delegate.didPressUserAvatar(cell, user, 0, 0, false);
                 }
             }
         }
 
         private RichMessageLayout.RichBlock resolveRichElement(int virtualViewId, int[] outLocal) {
-            if (currentMessageObject == null || currentMessageObject.richLayout == null) {
+            if (cell.currentMessageObject == null || cell.currentMessageObject.richLayout == null) {
                 return null;
             }
             final int globalIndex = virtualViewId - RICH_MEDIA_START;
             if (globalIndex < 0) {
                 return null;
             }
-            final RichMessageLayout richLayout = currentMessageObject.richLayout;
+            final RichMessageLayout richLayout = cell.currentMessageObject.richLayout;
             int acc = 0;
             for (int b = 0; b < richLayout.blocks.size(); b++) {
                 final RichMessageLayout.RichBlock block = richLayout.blocks.get(b);
@@ -27548,44 +27550,44 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         @Override
         public AccessibilityNodeInfo createAccessibilityNodeInfo(int virtualViewId) {
             int[] pos = {0, 0};
-            getLocationOnScreen(pos);
+            cell.getLocationOnScreen(pos);
             if (virtualViewId == HOST_VIEW_ID) {
-                AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain(ChatMessageCell.this);
-                onInitializeAccessibilityNodeInfo(info);
-                final boolean unread = currentMessageObject != null && currentMessageObject.isOut() && !currentMessageObject.scheduled && currentMessageObject.isUnread();
-                final boolean contentUnread = currentMessageObject != null && currentMessageObject.isContentUnread();
-                final long fileSize = currentMessageObject != null ? currentMessageObject.loadedFileSize : 0;
-                if (accessibilityText == null || accessibilityTextUnread != unread || accessibilityTextContentUnread != contentUnread || accessibilityTextFileSize != fileSize) {
+                AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain(cell);
+                cell.onInitializeAccessibilityNodeInfo(info);
+                final boolean unread = cell.currentMessageObject != null && cell.currentMessageObject.isOut() && !cell.currentMessageObject.scheduled && cell.currentMessageObject.isUnread();
+                final boolean contentUnread = cell.currentMessageObject != null && cell.currentMessageObject.isContentUnread();
+                final long fileSize = cell.currentMessageObject != null ? cell.currentMessageObject.loadedFileSize : 0;
+                if (cell.accessibilityText == null || cell.accessibilityTextUnread != unread || cell.accessibilityTextContentUnread != contentUnread || cell.accessibilityTextFileSize != fileSize) {
                     SpannableStringBuilder sb = new SpannableStringBuilder();
-                    if (isChat && currentUser != null && !currentMessageObject.isOut()) {
-                        sb.append(UserObject.getUserName(currentUser));
-                        sb.setSpan(new ProfileSpan(currentUser), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        final CharSequence adminText = getAdminAccessibilityText();
+                    if (cell.isChat && cell.currentUser != null && !cell.currentMessageObject.isOut()) {
+                        sb.append(UserObject.getUserName(cell.currentUser));
+                        sb.setSpan(new ProfileSpan(cell.currentUser), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        final CharSequence adminText = cell.getAdminAccessibilityText();
                         if (!TextUtils.isEmpty(adminText)) {
-                            if (adminLayoutIsTag) {
-                                sb.append(' ').append(formatString(adminLayoutIsAdmin ? R.string.AccDescrWithAdminTag : R.string.AccDescrWithMemberTag, adminText));
+                            if (cell.adminLayoutIsTag) {
+                                sb.append(' ').append(formatString(cell.adminLayoutIsAdmin ? R.string.AccDescrWithAdminTag : R.string.AccDescrWithMemberTag, adminText));
                             } else {
                                 sb.append(", ").append(adminText);
                             }
                         }
                         sb.append('\n');
                     }
-                    if (drawForwardedName) {
+                    if (cell.drawForwardedName) {
                         for (int a = 0; a < 2; a++) {
-                            if (forwardedNameLayout[a] != null && forwardedNameLayout[a].getText() != null) {
-                                sb.append(forwardedNameLayout[a].getText());
+                            if (cell.forwardedNameLayout[a] != null && cell.forwardedNameLayout[a].getText() != null) {
+                                sb.append(cell.forwardedNameLayout[a].getText());
                                 sb.append(a == 0 ? " " : "\n");
                             }
                         }
                     }
-                    if (documentAttach != null && documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT) {
-                        String fileName = FileLoader.getAttachFileName(documentAttach);
+                    if (cell.documentAttach != null && cell.documentAttachType == ChatMessageCell.DOCUMENT_ATTACH_TYPE_DOCUMENT) {
+                        String fileName = FileLoader.getAttachFileName(cell.documentAttach);
                         if (fileName.indexOf('.') != -1) {
                             sb.append(formatString(R.string.AccDescrDocumentType, fileName.substring(fileName.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT)));
                         }
                     }
-                    if (currentMessageObject.richLayout != null && !currentMessageObject.richLayout.blocks.isEmpty()) {
-                        for (RichMessageLayout.RichBlock block : currentMessageObject.richLayout.blocks) {
+                    if (cell.currentMessageObject.richLayout != null && !cell.currentMessageObject.richLayout.blocks.isEmpty()) {
+                        for (RichMessageLayout.RichBlock block : cell.currentMessageObject.richLayout.blocks) {
                             if (!block.isVisible()) {
                                 continue;
                             }
@@ -27611,8 +27613,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                 sb.append('\n');
                             }
                         }
-                    } else if (!TextUtils.isEmpty(currentMessageObject.messageText)) {
-                        CharSequence messageText = currentMessageObject.messageText;
+                    } else if (!TextUtils.isEmpty(cell.currentMessageObject.messageText)) {
+                        CharSequence messageText = cell.currentMessageObject.messageText;
                         if (messageText instanceof Spanned) {
                             final Spanned spanned = (Spanned) messageText;
                             CodeHighlighting.Span[] codeSpans = spanned.getSpans(0, spanned.length(), CodeHighlighting.Span.class);
@@ -27634,47 +27636,45 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         }
                         sb.append(messageText);
                     }
-                    if (documentAttach != null && (documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT || documentAttachType == DOCUMENT_ATTACH_TYPE_GIF || documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO)) {
-                        if (buttonState == 1 && loadingProgressLayout != null) {
+                    if (cell.documentAttach != null && (cell.documentAttachType == ChatMessageCell.DOCUMENT_ATTACH_TYPE_DOCUMENT || cell.documentAttachType == ChatMessageCell.DOCUMENT_ATTACH_TYPE_GIF || cell.documentAttachType == ChatMessageCell.DOCUMENT_ATTACH_TYPE_VIDEO)) {
+                        if (cell.buttonState == 1 && cell.loadingProgressLayout != null) {
                             sb.append("\n");
-                            final boolean sending = currentMessageObject.isSending();
+                            final boolean sending = cell.currentMessageObject.isSending();
                             final String key = sending ? "AccDescrUploadProgress" : "AccDescrDownloadProgress";
                             final int resId = sending ? R.string.AccDescrUploadProgress : R.string.AccDescrDownloadProgress;
-                            sb.append(formatString(key, resId, AndroidUtilities.formatFileSize(currentMessageObject.loadedFileSize), AndroidUtilities.formatFileSize(lastLoadingSizeTotal)));
+                            sb.append(formatString(key, resId, AndroidUtilities.formatFileSize(cell.currentMessageObject.loadedFileSize), AndroidUtilities.formatFileSize(cell.lastLoadingSizeTotal)));
                         }
                     }
-                    if (currentMessageObject.isMusic()) {
+                    if (cell.currentMessageObject.isMusic()) {
                         sb.append("\n");
-                        sb.append(formatString("AccDescrMusicInfo", R.string.AccDescrMusicInfo, currentMessageObject.getMusicAuthor(), currentMessageObject.getMusicTitle()));
+                        sb.append(formatString("AccDescrMusicInfo", R.string.AccDescrMusicInfo, cell.currentMessageObject.getMusicAuthor(), cell.currentMessageObject.getMusicTitle()));
                         sb.append(", ");
-                        sb.append(LocaleController.formatDuration((int) currentMessageObject.getDuration()));
-                        sb.append("・");
-                        sb.append(AndroidUtilities.formatFileSize(documentAttach.size));
-                    } else if (currentMessageObject.isVoice() || isRoundVideo) {
+                        sb.append(LocaleController.formatDuration((int) cell.currentMessageObject.getDuration()));
+                    } else if (cell.currentMessageObject.isVoice() || cell.isRoundVideo) {
                         sb.append(", ");
-                        sb.append(LocaleController.formatDuration((int) currentMessageObject.getDuration()));
+                        sb.append(LocaleController.formatDuration((int) cell.currentMessageObject.getDuration()));
                         sb.append(", ");
-                        if (currentMessageObject.isContentUnread()) {
+                        if (cell.currentMessageObject.isContentUnread()) {
                             sb.append(getString("AccDescrMsgNotPlayed", R.string.AccDescrMsgNotPlayed));
                         } else {
                             sb.append(getString("AccDescrMsgPlayed", R.string.AccDescrMsgPlayed));
                         }
                     }
-                    if (lastPoll != null) {
+                    if (cell.lastPoll != null) {
                         sb.append(", ");
-                        sb.append(lastPoll.question.text);
+                        sb.append(cell.lastPoll.question.text);
                         sb.append(", ");
                         String title;
-                        if (pollClosed) {
+                        if (cell.pollClosed) {
                             title = getString("FinalResults", R.string.FinalResults);
                         } else {
-                            if (lastPoll.quiz) {
-                                if (lastPoll.public_voters) {
+                            if (cell.lastPoll.quiz) {
+                                if (cell.lastPoll.public_voters) {
                                     title = getString("QuizPoll", R.string.QuizPoll);
                                 } else {
                                     title = getString("AnonymousQuizPoll", R.string.AnonymousQuizPoll);
                                 }
-                            } else if (lastPoll.public_voters) {
+                            } else if (cell.lastPoll.public_voters) {
                                 title = getString("PublicPoll", R.string.PublicPoll);
                             } else {
                                 title = getString("AnonymousPoll", R.string.AnonymousPoll);
@@ -27682,67 +27682,66 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         }
                         sb.append(title);
                     }
-                    if (documentAttach != null) {
-                        if (documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO) {
+                    if (cell.documentAttach != null) {
+                        if (cell.documentAttachType == ChatMessageCell.DOCUMENT_ATTACH_TYPE_VIDEO) {
                             sb.append(", ");
-                            sb.append(LocaleController.formatDuration((int) currentMessageObject.getDuration()));
+                            sb.append(LocaleController.formatDuration((int) cell.currentMessageObject.getDuration()));
                         }
-                        if (buttonState == 0 || documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT) {
+                        if (cell.buttonState == 0 || cell.documentAttachType == ChatMessageCell.DOCUMENT_ATTACH_TYPE_DOCUMENT) {
                             sb.append(", ");
-                            sb.append(AndroidUtilities.formatFileSize(documentAttach.size));
+                            sb.append(AndroidUtilities.formatFileSize(cell.documentAttach.size));
                         }
                     }
-                    if (currentMessageObject.isVoiceTranscriptionOpen()) {
+                    if (cell.currentMessageObject.isVoiceTranscriptionOpen()) {
                         sb.append("\n");
-                        sb.append(currentMessageObject.getVoiceTranscription());
+                        sb.append(cell.currentMessageObject.getVoiceTranscription());
                     } else {
-                        if (MessageObject.getMedia(currentMessageObject.messageOwner) != null && !TextUtils.isEmpty(currentMessageObject.caption)) {
+                        if (MessageObject.getMedia(cell.currentMessageObject.messageOwner) != null && !TextUtils.isEmpty(cell.currentMessageObject.caption)) {
                             sb.append("\n");
-                            sb.append(currentMessageObject.caption);
+                            sb.append(cell.currentMessageObject.caption);
                         }
                     }
-                    if (currentMessageObject.isOut()) {
-                        if (currentMessageObject.isSent()) {
+                    if (cell.currentMessageObject.isOut()) {
+                        if (cell.currentMessageObject.isSent()) {
                             sb.append("\n");
-                            if (currentMessageObject.scheduled) {
-                                sb.append(formatString("AccDescrScheduledDate", R.string.AccDescrScheduledDate, currentTimeString));
+                            if (cell.currentMessageObject.scheduled) {
+                                sb.append(formatString("AccDescrScheduledDate", R.string.AccDescrScheduledDate, cell.currentTimeString));
                             } else {
-                                sb.append(formatString("AccDescrSentDate", R.string.AccDescrSentDate, getString("TodayAt", R.string.TodayAt) + " " + currentTimeString));
+                                sb.append(formatString("AccDescrSentDate", R.string.AccDescrSentDate, getString("TodayAt", R.string.TodayAt) + " " + cell.currentTimeString));
                                 sb.append(", ");
-                                sb.append(currentMessageObject.isUnread() ? getString("AccDescrMsgUnread", R.string.AccDescrMsgUnread) : getString("AccDescrMsgRead", R.string.AccDescrMsgRead));
+                                sb.append(cell.currentMessageObject.isUnread() ? getString("AccDescrMsgUnread", R.string.AccDescrMsgUnread) : getString("AccDescrMsgRead", R.string.AccDescrMsgRead));
                             }
-                        } else if (currentMessageObject.isSending()) {
+                        } else if (cell.currentMessageObject.isSending()) {
                             sb.append("\n");
                             sb.append(getString("AccDescrMsgSending", R.string.AccDescrMsgSending));
-                            final float sendingProgress = radialProgress.getProgress();
+                            final float sendingProgress = cell.radialProgress.getProgress();
                             if (sendingProgress > 0f) {
                                 sb.append(Integer.toString(Math.round(sendingProgress * 100))).append("%");
                             }
-                        } else if (currentMessageObject.isSendError()) {
+                        } else if (cell.currentMessageObject.isSendError()) {
                             sb.append("\n");
                             sb.append(getString("AccDescrMsgSendingError", R.string.AccDescrMsgSendingError));
                         }
                     } else {
                         sb.append("\n");
-                        sb.append(formatString("AccDescrReceivedDate", R.string.AccDescrReceivedDate, getString("TodayAt", R.string.TodayAt) + " " + currentTimeString));
+                        sb.append(formatString("AccDescrReceivedDate", R.string.AccDescrReceivedDate, getString("TodayAt", R.string.TodayAt) + " " + cell.currentTimeString));
                     }
-                    if (getRepliesCount() > 0 && !hasCommentLayout()) {
+                    if (cell.getRepliesCount() > 0 && !cell.hasCommentLayout()) {
                         sb.append("\n");
-                        sb.append(formatPluralString("AccDescrNumberOfReplies", getRepliesCount()));
+                        sb.append(formatPluralString("AccDescrNumberOfReplies", cell.getRepliesCount()));
                     }
-                    if (currentMessageObject.messageOwner.reactions != null && currentMessageObject.messageOwner.reactions.results != null) {
-                        var visibleReactionCounts = ReactionFilter.getReactionCounts(currentAccount, currentMessageObject.getDialogId(), currentMessageObject.messageOwner.reactions);
-                        if (visibleReactionCounts.size() == 1) {
-                            TLRPC.ReactionCount reaction = visibleReactionCounts.get(0);
+                    if (cell.currentMessageObject.messageOwner.reactions != null && cell.currentMessageObject.messageOwner.reactions.results != null) {
+                        if (cell.currentMessageObject.messageOwner.reactions.results.size() == 1) {
+                            TLRPC.ReactionCount reaction = cell.currentMessageObject.messageOwner.reactions.results.get(0);
                             String emoticon = reaction.reaction instanceof TLRPC.TL_reactionEmoji ? ((TLRPC.TL_reactionEmoji) reaction.reaction).emoticon : "";
                             if (reaction.count == 1) {
                                 sb.append("\n");
                                 boolean isMe = false;
                                 String userName = "";
-                                if (currentMessageObject.messageOwner.reactions.recent_reactions != null && currentMessageObject.messageOwner.reactions.recent_reactions.size() == 1) {
-                                    TLRPC.MessagePeerReaction recentReaction = ReactionFilter.getFirstReaction(currentAccount, currentMessageObject.getDialogId(), currentMessageObject.messageOwner.reactions);
+                                if (cell.currentMessageObject.messageOwner.reactions.recent_reactions != null && cell.currentMessageObject.messageOwner.reactions.recent_reactions.size() == 1) {
+                                    TLRPC.MessagePeerReaction recentReaction = cell.currentMessageObject.messageOwner.reactions.recent_reactions.get(0);
                                     if (recentReaction != null) {
-                                        TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(MessageObject.getPeerId(recentReaction.peer_id));
+                                        TLRPC.User user = MessagesController.getInstance(cell.currentAccount).getUser(MessageObject.getPeerId(recentReaction.peer_id));
                                         isMe = UserObject.isUserSelf(user);
                                         if (user != null) {
                                             userName = UserObject.getFirstName(user);
@@ -27758,11 +27757,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                 sb.append("\n");
                                 sb.append(formatPluralString("AccDescrNumberOfPeopleReactions", reaction.count, emoticon));
                             }
-                        } else if (!visibleReactionCounts.isEmpty()) {
+                        } else {
                             sb.append(getString("Reactions", R.string.Reactions)).append((": "));
-                            final int count = visibleReactionCounts.size();
+                            final int count = cell.currentMessageObject.messageOwner.reactions.results.size();
                             for (int i = 0; i < count; ++i) {
-                                TLRPC.ReactionCount reactionCount = visibleReactionCounts.get(i);
+                                TLRPC.ReactionCount reactionCount = cell.currentMessageObject.messageOwner.reactions.results.get(i);
                                 String emoticon = reactionCount.reaction instanceof TLRPC.TL_reactionEmoji ? ((TLRPC.TL_reactionEmoji) reactionCount.reaction).emoticon : "";
                                 if (reactionCount != null) {
                                     sb.append(emoticon).append(" ").append(reactionCount.count + "");
@@ -27774,9 +27773,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             sb.append("\n");
                         }
                     }
-                    if ((currentMessageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0) {
+                    if ((cell.currentMessageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0) {
                         sb.append("\n");
-                        sb.append(formatPluralString("AccDescrNumberOfViews", currentMessageObject.messageOwner.views));
+                        sb.append(formatPluralString("AccDescrNumberOfViews", cell.currentMessageObject.messageOwner.views));
                     }
                     sb.append("\n");
 
@@ -27792,23 +27791,23 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             public void onClick(View view) {
                                 if (link instanceof ProfileSpan) {
                                     ((ProfileSpan) link).onClick(view);
-                                } else if (delegate != null) {
-                                    delegate.didPressUrl(ChatMessageCell.this, link, false);
+                                } else if (cell.delegate != null) {
+                                    cell.delegate.didPressUrl(cell, link, false);
                                 }
                             }
                         };
                         sb.setSpan(underlineSpan, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     }
-                    accessibilityText = sb;
-                    accessibilityTextUnread = unread;
-                    accessibilityTextContentUnread = contentUnread;
-                    accessibilityTextFileSize = fileSize;
+                    cell.accessibilityText = sb;
+                    cell.accessibilityTextUnread = unread;
+                    cell.accessibilityTextContentUnread = contentUnread;
+                    cell.accessibilityTextFileSize = fileSize;
                 }
 
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-                    info.setContentDescription(accessibilityText.toString());
+                    info.setContentDescription(cell.accessibilityText.toString());
                 } else {
-                    info.setText(accessibilityText);
+                    info.setText(cell.accessibilityText);
                 }
 
                 info.setEnabled(true);
@@ -27817,7 +27816,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     info.setCollectionItemInfo(AccessibilityNodeInfo.CollectionItemInfo.obtain(itemInfo.getRowIndex(), 1, 0, 1, false));
                 }
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.acc_action_msg_options, getString("AccActionMessageOptions", R.string.AccActionMessageOptions)));
-                int icon = getIconForCurrentState();
+                int icon = cell.getIconForCurrentState();
                 CharSequence actionLabel = null;
                 switch (icon) {
                     case MediaActionDrawable.ICON_PLAY:
@@ -27836,21 +27835,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         actionLabel = getString("AccActionCancelDownload", R.string.AccActionCancelDownload);
                         break;
                     default:
-                        if (currentMessageObject.type == MessageObject.TYPE_PHONE_CALL) {
+                        if (cell.currentMessageObject.type == MessageObject.TYPE_PHONE_CALL) {
                             actionLabel = getString("CallAgain", R.string.CallAgain);
                         }
                 }
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, actionLabel));
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, getString("AccActionEnterSelectionMode", R.string.AccActionEnterSelectionMode)));
-                int smallIcon = getMiniIconForCurrentState();
+                int smallIcon = cell.getMiniIconForCurrentState();
                 if (smallIcon == MediaActionDrawable.ICON_DOWNLOAD) {
                     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.acc_action_small_button, getString("AccActionDownload", R.string.AccActionDownload)));
                 }
-                if (drawSummarizeButton || drawSummaryReply) {
+                if (cell.drawSummarizeButton || cell.drawSummaryReply) {
                     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.acc_action_summarize, getString("SummaryTitle", R.string.SummaryTitle)));
                 }
-                if (currentMessageObject.textLayoutBlocks != null) {
-                    for (MessageObject.TextLayoutBlock block : currentMessageObject.textLayoutBlocks) {
+                if (cell.currentMessageObject.textLayoutBlocks != null) {
+                    for (MessageObject.TextLayoutBlock block : cell.currentMessageObject.textLayoutBlocks) {
                         if (block.hasCodeCopyButton) {
                             info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.acc_action_copy_code, getString("CopyCode", R.string.CopyCode)));
                             break;
@@ -27858,85 +27857,85 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                 }
 
-                if ((currentMessageObject.isVoice() || currentMessageObject.isRoundVideo() || currentMessageObject.isMusic()) && MediaController.getInstance().isPlayingMessage(currentMessageObject)) {
-                    seekBarAccessibilityDelegate.onInitializeAccessibilityNodeInfoInternal(info);
-                }
-                //smallest ids should be added at first,because talkback can focus on it not always in correct order
-                if (forwardedNameLayout[1] != null) {
-                    info.addChild(ChatMessageCell.this, FORWARD);
+                if ((cell.currentMessageObject.isVoice() || cell.currentMessageObject.isRoundVideo() || cell.currentMessageObject.isMusic()) && MediaController.getInstance().isPlayingMessage(cell.currentMessageObject)) {
+                    cell.seekBarAccessibilityDelegate.onInitializeAccessibilityNodeInfoInternal(info);
                 }
 
-                if (useTranscribeButton && transcribeButton != null) {
-                    info.addChild(ChatMessageCell.this, TRANSCRIBE);
+                // Keep Huanghun's forwarded-header virtual node; TalkBack may otherwise skip it.
+                if (cell.forwardedNameLayout[1] != null) {
+                    info.addChild(cell, FORWARD);
+                }
+                if (cell.useTranscribeButton && cell.transcribeButton != null) {
+                    info.addChild(cell, TRANSCRIBE);
                 }
 
                 int i;
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-                    if (isChat && currentUser != null && !currentMessageObject.isOut()) {
-                        info.addChild(ChatMessageCell.this, PROFILE);
+                    if (cell.isChat && cell.currentUser != null && !cell.currentMessageObject.isOut()) {
+                        info.addChild(cell, PROFILE);
                     }
-                    if (currentMessageObject.messageText instanceof Spannable) {
-                        Spannable buffer = (Spannable) currentMessageObject.messageText;
+                    if (cell.currentMessageObject.messageText instanceof Spannable) {
+                        Spannable buffer = (Spannable) cell.currentMessageObject.messageText;
                         CharacterStyle[] links = buffer.getSpans(0, buffer.length(), ClickableSpan.class);
                         i = 0;
                         for (CharacterStyle link : links) {
-                            info.addChild(ChatMessageCell.this, LINK_IDS_START + i);
+                            info.addChild(cell, LINK_IDS_START + i);
                             i++;
                         }
                     }
-                    if (currentMessageObject.caption instanceof Spannable && captionLayout != null) {
-                        Spannable buffer = (Spannable) currentMessageObject.caption;
+                    if (cell.currentMessageObject.caption instanceof Spannable && cell.captionLayout != null) {
+                        Spannable buffer = (Spannable) cell.currentMessageObject.caption;
                         CharacterStyle[] links = buffer.getSpans(0, buffer.length(), ClickableSpan.class);
                         i = 0;
                         for (CharacterStyle link : links) {
-                            info.addChild(ChatMessageCell.this, LINK_CAPTION_IDS_START + i);
+                            info.addChild(cell, LINK_CAPTION_IDS_START + i);
                             i++;
                         }
                     }
                 }
                 i = 0;
-                for (BotButton button : botButtons) {
-                    info.addChild(ChatMessageCell.this, BOT_BUTTONS_START + i);
+                for (BotButton button : cell.botButtons) {
+                    info.addChild(cell, BOT_BUTTONS_START + i);
                     i++;
                 }
-                if (hintButtonVisible && pollHintX != -1 && currentMessageObject.isPoll()) {
-                    info.addChild(ChatMessageCell.this, POLL_HINT);
+                if (cell.hintButtonVisible && cell.pollHintX != -1 && cell.currentMessageObject.isPoll()) {
+                    info.addChild(cell, POLL_HINT);
                 }
                 i = 0;
-                for (PollButton button : pollButtons) {
-                    info.addChild(ChatMessageCell.this, POLL_BUTTONS_START + i);
+                for (ChatMessageCell.PollButton button : cell.pollButtons) {
+                    info.addChild(cell, POLL_BUTTONS_START + i);
                     i++;
                 }
-                if (drawInstantView && !instantButtonRect.isEmpty()) {
-                    info.addChild(ChatMessageCell.this, INSTANT_VIEW);
+                if (cell.drawInstantView && !cell.instantButtonRect.isEmpty()) {
+                    info.addChild(cell, INSTANT_VIEW);
                 }
-                if (drawContact && contactRect != null && !contactRect.isEmpty()) {
-                    info.addChild(ChatMessageCell.this, CONTACT);
-                    if (contactButtons != null && contactButtons.size() > 1) {
-                        for (InstantViewButton instantViewButton : contactButtons) {
-                            if (drawContactView && instantViewButton.type == INSTANT_BUTTON_TYPE_CONTACT_VIEW && !instantViewButton.rect.isEmpty()) {
-                                info.addChild(ChatMessageCell.this, CONTACT_VIEW);
+                if (cell.contactRect != null && !cell.contactRect.isEmpty()) {
+                    info.addChild(cell, CONTACT);
+                    if (cell.contactButtons != null && cell.contactButtons.size() > 1) {
+                        for (ChatMessageCell.InstantViewButton instantViewButton : cell.contactButtons) {
+                            if (instantViewButton.type == ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_VIEW && !instantViewButton.rect.isEmpty()) {
+                                info.addChild(cell, CONTACT_VIEW);
                             }
-                            if (drawContactAdd && instantViewButton.type == INSTANT_BUTTON_TYPE_CONTACT_ADD && !instantViewButton.rect.isEmpty()) {
-                                info.addChild(ChatMessageCell.this, CONTACT_ADD);
+                            if (instantViewButton.type == ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_ADD && !instantViewButton.rect.isEmpty()) {
+                                info.addChild(cell, CONTACT_ADD);
                             }
-                            if (drawContactSendMessage && instantViewButton.type == INSTANT_BUTTON_TYPE_CONTACT_SEND_MESSAGE && !instantViewButton.rect.isEmpty()) {
-                                info.addChild(ChatMessageCell.this, CONTACT_MESSAGE);
+                            if (instantViewButton.type == ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_SEND_MESSAGE && !instantViewButton.rect.isEmpty()) {
+                                info.addChild(cell, CONTACT_MESSAGE);
                             }
                         }
                     }
                 }
-                if (commentLayout != null) {
-                    info.addChild(ChatMessageCell.this, COMMENT);
+                if (cell.commentLayout != null) {
+                    info.addChild(cell, COMMENT);
                 }
-                if (drawSideButton == 1 || drawSideButton == 2) {
-                    info.addChild(ChatMessageCell.this, SHARE);
+                if (cell.drawSideButton == 1 || cell.drawSideButton == 2) {
+                    info.addChild(cell, SHARE);
                 }
-                if (replyNameLayout != null) {
-                    info.addChild(ChatMessageCell.this, REPLY);
+                if (cell.replyNameLayout != null) {
+                    info.addChild(cell, REPLY);
                 }
-                if (currentMessageObject != null && currentMessageObject.richLayout != null) {
-                    final RichMessageLayout richLayout = currentMessageObject.richLayout;
+                if (cell.currentMessageObject != null && cell.currentMessageObject.richLayout != null) {
+                    final RichMessageLayout richLayout = cell.currentMessageObject.richLayout;
                     int acc = 0;
                     for (int b = 0; b < richLayout.blocks.size(); b++) {
                         final RichMessageLayout.RichBlock block = richLayout.blocks.get(b);
@@ -27945,33 +27944,33 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         }
                         final int count = block.getAccessibilityElementCount();
                         for (int e = 0; e < count; e++) {
-                            info.addChild(ChatMessageCell.this, RICH_MEDIA_START + acc + e);
+                            info.addChild(cell, RICH_MEDIA_START + acc + e);
                         }
                         acc += count;
                     }
                 }
-                if (forwardedNameLayout[0] != null && forwardedNameLayout[1] != null) {
+                if (cell.forwardedNameLayout[0] != null && cell.forwardedNameLayout[1] != null) {
                     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.acc_action_open_forwarded_origin, getString("AccActionOpenForwardedOrigin", R.string.AccActionOpenForwardedOrigin)));
                 }
-                if (drawSelectionBackground || getBackground() != null) {
+                if (cell.drawSelectionBackground || cell.getBackground() != null) {
                     info.setSelected(true);
                 }
                 return info;
             } else {
                 AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
-                info.setSource(ChatMessageCell.this, virtualViewId);
-                info.setParent(ChatMessageCell.this);
-                info.setPackageName(getContext().getPackageName());
+                info.setSource(cell, virtualViewId);
+                info.setParent(cell);
+                info.setPackageName(cell.getContext().getPackageName());
                 if (virtualViewId == PROFILE) {
-                    if (currentUser == null) {
+                    if (cell.currentUser == null) {
                         return null;
                     }
-                    String content = UserObject.getUserName(currentUser);
+                    String content = UserObject.getUserName(cell.currentUser);
                     info.setText(content);
-                    rect.set((int) nameX, (int) nameY, (int) (nameX + nameWidth), (int) (nameY + (nameLayout != null ? nameLayout.getHeight() : 10)));
+                    rect.set((int) cell.nameX, (int) cell.nameY, (int) (cell.nameX + cell.nameWidth), (int) (cell.nameY + (cell.nameLayout != null ? cell.nameLayout.getHeight() : 10)));
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -27989,10 +27988,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                     info.setText(block.getAccessibilityElementText(localElement[0]));
                     block.getAccessibilityElementBounds(localElement[0], rect);
-                    rect.offset(textX, textY);
+                    rect.offset(cell.textX, cell.textY);
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -28015,28 +28014,28 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
                     }
                 } else if (virtualViewId >= LINK_CAPTION_IDS_START) {
-                    if (!(currentMessageObject.caption instanceof Spannable) || captionLayout == null) {
+                    if (!(cell.currentMessageObject.caption instanceof Spannable) || cell.captionLayout == null) {
                         return null;
                     }
-                    Spannable buffer = (Spannable) currentMessageObject.caption;
+                    Spannable buffer = (Spannable) cell.currentMessageObject.caption;
                     ClickableSpan link = getLinkById(virtualViewId, false);
                     if (link == null) {
                         return null;
                     }
-                    int[] linkPos = getRealSpanStartAndEnd(buffer, link);
+                    int[] linkPos = cell.getRealSpanStartAndEnd(buffer, link);
                     String content = buffer.subSequence(linkPos[0], linkPos[1]).toString();
                     info.setText(content);
-                    for (MessageObject.TextLayoutBlock block : captionLayout.textLayoutBlocks) {
+                    for (MessageObject.TextLayoutBlock block : cell.captionLayout.textLayoutBlocks) {
                         int length = block.textLayout.getText().length();
                         if (block.charactersOffset <= linkPos[0] && block.charactersOffset + length >= linkPos[1]) {
                             block.textLayout.getSelectionPath(linkPos[0] - block.charactersOffset, linkPos[1] - block.charactersOffset, linkPath);
                             linkPath.computeBounds(rectF, true);
                             rect.set((int) rectF.left, (int) rectF.top, (int) rectF.right, (int) rectF.bottom);
-                            rect.offset(0, (int) block.textYOffset(captionLayout.textLayoutBlocks, transitionParams));
-                            rect.offset(textX, textY);
+                            rect.offset(0, (int) block.textYOffset(cell.captionLayout.textLayoutBlocks, cell.transitionParams));
+                            rect.offset(cell.textX, cell.textY);
                             info.setBoundsInParent(rect);
-                            if (accessibilityVirtualViewBounds.get(virtualViewId) == null) {
-                                accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                            if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null) {
+                                cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                             }
                             rect.offset(pos[0], pos[1]);
                             info.setBoundsInScreen(rect);
@@ -28051,28 +28050,28 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
                     info.addAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
                 } else if (virtualViewId >= LINK_IDS_START) {
-                    if (!(currentMessageObject.messageText instanceof Spannable)) {
+                    if (!(cell.currentMessageObject.messageText instanceof Spannable)) {
                         return null;
                     }
-                    Spannable buffer = (Spannable) currentMessageObject.messageText;
+                    Spannable buffer = (Spannable) cell.currentMessageObject.messageText;
                     ClickableSpan link = getLinkById(virtualViewId, false);
                     if (link == null) {
                         return null;
                     }
-                    int[] linkPos = getRealSpanStartAndEnd(buffer, link);
+                    int[] linkPos = cell.getRealSpanStartAndEnd(buffer, link);
                     String content = buffer.subSequence(linkPos[0], linkPos[1]).toString();
                     info.setText(content);
-                    for (MessageObject.TextLayoutBlock block : currentMessageObject.textLayoutBlocks) {
+                    for (MessageObject.TextLayoutBlock block : cell.currentMessageObject.textLayoutBlocks) {
                         int length = block.textLayout.getText().length();
                         if (block.charactersOffset <= linkPos[0] && block.charactersOffset + length >= linkPos[1]) {
                             block.textLayout.getSelectionPath(linkPos[0] - block.charactersOffset, linkPos[1] - block.charactersOffset, linkPath);
                             linkPath.computeBounds(rectF, true);
                             rect.set((int) rectF.left, (int) rectF.top, (int) rectF.right, (int) rectF.bottom);
-                            rect.offset(0, (int) block.textYOffset(currentMessageObject.textLayoutBlocks, transitionParams));
-                            rect.offset(textX, textY);
+                            rect.offset(0, (int) block.textYOffset(cell.currentMessageObject.textLayoutBlocks, cell.transitionParams));
+                            rect.offset(cell.textX, cell.textY);
                             info.setBoundsInParent(rect);
-                            if (accessibilityVirtualViewBounds.get(virtualViewId) == null) {
-                                accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                            if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null) {
+                                cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                             }
                             rect.offset(pos[0], pos[1]);
                             info.setBoundsInScreen(rect);
@@ -28088,10 +28087,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     info.addAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
                 } else if (virtualViewId >= BOT_BUTTONS_START) {
                     int buttonIndex = virtualViewId - BOT_BUTTONS_START;
-                    if (buttonIndex >= botButtons.size()) {
+                    if (buttonIndex >= cell.botButtons.size()) {
                         return null;
                     }
-                    BotButton button = botButtons.get(buttonIndex);
+                    BotButton button = cell.botButtons.get(buttonIndex);
                     if (button.isSeparator) {
                         return null;
                     }
@@ -28102,33 +28101,33 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     info.setClickable(true);
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
 
-                    rect.set((int) (button.x * widthForButtons), button.y, (int) ((button.x + button.width) * widthForButtons), button.y + button.height);
+                    rect.set((int) (button.x * cell.widthForButtons), button.y, (int) ((button.x + button.width) * cell.widthForButtons), button.y + button.height);
                     int addX;
-                    if (currentMessageObject.isOutOwner()) {
-                        addX = getMeasuredWidth() - getWidthForButtons() - dp(10);
+                    if (cell.currentMessageObject.isOutOwner()) {
+                        addX = cell.getMeasuredWidth() - cell.getWidthForButtons() - dp(10);
                     } else {
-                        addX = backgroundDrawableLeft + dp(mediaBackground ? 1 : 7);
+                        addX = cell.backgroundDrawableLeft + dp(cell.mediaBackground ? 1 : 7);
                     }
-                    rect.offset(addX, layoutHeight);
+                    rect.offset(addX, cell.layoutHeight);
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
                 } else if (virtualViewId >= POLL_BUTTONS_START) {
                     int buttonIndex = virtualViewId - POLL_BUTTONS_START;
-                    if (buttonIndex >= pollButtons.size()) {
+                    if (buttonIndex >= cell.pollButtons.size()) {
                         return null;
                     }
-                    PollButton button = pollButtons.get(buttonIndex);
+                    ChatMessageCell.PollButton button = cell.pollButtons.get(buttonIndex);
                     StringBuilder sb = new StringBuilder(button.title.getText());
-                    if (!pollVoted) {
+                    if (!cell.pollVoted) {
                         info.setClassName("android.widget.Button");
                     } else {
                         info.setSelected(button.chosen);
                         sb.append(", ").append(button.percent).append("%");
-                        if (lastPoll != null && lastPoll.quiz && (button.chosen || button.correct)) {
+                        if (cell.lastPoll != null && cell.lastPoll.quiz && (button.chosen || button.correct)) {
                             sb.append(", ").append(button.correct ? getString("AccDescrQuizCorrectAnswer", R.string.AccDescrQuizCorrectAnswer) : getString("AccDescrQuizIncorrectAnswer", R.string.AccDescrQuizIncorrectAnswer));
                         }
                     }
@@ -28136,12 +28135,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     info.setEnabled(true);
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
 
-                    final int y = button.y + namesOffset;
-                    final int w = backgroundWidth - dp(76);
+                    final int y = button.y + cell.namesOffset;
+                    final int w = cell.backgroundWidth - dp(76);
                     rect.set(button.x, y, button.x + w, y + button.height);
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -28152,10 +28151,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     info.setEnabled(true);
                     info.setText(getString(R.string.AccDescrQuizExplanation));
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
-                    rect.set(pollHintX - dp(8), pollHintY - dp(8), pollHintX + dp(32), pollHintY + dp(32));
+                    rect.set(cell.pollHintX - dp(8), cell.pollHintY - dp(8), cell.pollHintX + dp(32), cell.pollHintY + dp(32));
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null || !accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -28163,14 +28162,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else if (virtualViewId == INSTANT_VIEW) {
                     info.setClassName("android.widget.Button");
                     info.setEnabled(true);
-                    if (instantViewLayout != null) {
-                        info.setText(instantViewLayout.getText());
+                    if (cell.instantViewLayout != null) {
+                        info.setText(cell.instantViewLayout.getText());
                     }
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
-                    instantButtonRect.round(rect);
+                    cell.instantButtonRect.round(rect);
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null || !accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -28178,20 +28177,20 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else if (virtualViewId == CONTACT) {
                     info.setClassName("android.widget.Button");
                     info.setEnabled(true);
-                    if (titleLayout != null) {
-                        info.setText(titleLayout.getText());
+                    if (cell.titleLayout != null) {
+                        info.setText(cell.titleLayout.getText());
                     }
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
-                    contactRect.round(rect);
-                    if (contactButtons != null && contactButtons.size() > 1) {
-                        InstantViewButton instantViewButton = contactButtons.get(0);
+                    cell.contactRect.round(rect);
+                    if (cell.contactButtons != null && cell.contactButtons.size() > 1) {
+                        ChatMessageCell.InstantViewButton instantViewButton = cell.contactButtons.get(0);
                         if (!instantViewButton.rect.isEmpty()) {
                             rect.set(rect.left, rect.top, rect.right, (int) (rect.bottom - instantViewButton.rect.height()));
                         }
                     }
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null || !accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -28199,14 +28198,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else if (virtualViewId == CONTACT_VIEW || virtualViewId == CONTACT_ADD || virtualViewId == CONTACT_MESSAGE) {
                     int requiredType;
                     if (virtualViewId == CONTACT_VIEW) {
-                        requiredType = INSTANT_BUTTON_TYPE_CONTACT_VIEW;
+                        requiredType = ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_VIEW;
                     } else if (virtualViewId == CONTACT_ADD) {
-                        requiredType = INSTANT_BUTTON_TYPE_CONTACT_ADD;
+                        requiredType = ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_ADD;
                     } else {
-                        requiredType = INSTANT_BUTTON_TYPE_CONTACT_SEND_MESSAGE;
+                        requiredType = ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_SEND_MESSAGE;
                     }
-                    for (int i = 0; i < contactButtons.size(); i++) {
-                        InstantViewButton instantViewButton = contactButtons.get(i);
+                    for (int i = 0; cell.contactButtons != null && i < cell.contactButtons.size(); i++) {
+                        ChatMessageCell.InstantViewButton instantViewButton = cell.contactButtons.get(i);
                         if (instantViewButton.type == requiredType) {
                             info.setClassName("android.widget.Button");
                             info.setEnabled(true);
@@ -28216,8 +28215,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
                             instantViewButton.rect.round(rect);
                             info.setBoundsInParent(rect);
-                            if (accessibilityVirtualViewBounds.get(virtualViewId) == null || !accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
-                                accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                            if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
+                                cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                             }
                             rect.offset(pos[0], pos[1]);
                             info.setBoundsInScreen(rect);
@@ -28228,16 +28227,16 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else if (virtualViewId == SHARE) {
                     info.setClassName("android.widget.ImageButton");
                     info.setEnabled(true);
-                    if (isOpenChatByShare(currentMessageObject)) {
+                    if (cell.isOpenChatByShare(cell.currentMessageObject)) {
                         info.setContentDescription(getString("AccDescrOpenChat", R.string.AccDescrOpenChat));
                     } else {
                         info.setContentDescription(getString("ShareFile", R.string.ShareFile));
                     }
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
-                    rect.set((int) sideStartX, (int) sideStartY, (int) sideStartX + dp(40), (int) sideStartY + dp(32));
+                    rect.set((int) cell.sideStartX, (int) cell.sideStartY, (int) cell.sideStartX + dp(40), (int) cell.sideStartY + dp(32));
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null || !accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -28247,20 +28246,20 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     StringBuilder sb = new StringBuilder();
                     sb.append(getString("Reply", R.string.Reply));
                     sb.append(", ");
-                    if (replyNameLayout != null) {
-                        sb.append(replyNameLayout.getText());
+                    if (cell.replyNameLayout != null) {
+                        sb.append(cell.replyNameLayout.getText());
                         sb.append(", ");
                     }
-                    if (replyTextLayout != null) {
-                        sb.append(replyTextLayout.getText());
+                    if (cell.replyTextLayout != null) {
+                        sb.append(cell.replyTextLayout.getText());
                     }
                     info.setContentDescription(sb.toString());
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
 
-                    rect.set(replyStartX, replyStartY, replyStartX + Math.max(replyNameWidth, replyTextWidth), replyStartY + (int) replyHeight);
+                    rect.set(cell.replyStartX, cell.replyStartY, cell.replyStartX + Math.max(cell.replyNameWidth, cell.replyTextWidth), cell.replyStartY + (int) cell.replyHeight);
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null || !accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -28268,20 +28267,20 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else if (virtualViewId == FORWARD) {
                     info.setEnabled(true);
                     StringBuilder sb = new StringBuilder();
-                    if (forwardedNameLayout[0] != null && forwardedNameLayout[1] != null) {
+                    if (cell.forwardedNameLayout[0] != null && cell.forwardedNameLayout[1] != null) {
                         for (int a = 0; a < 2; a++) {
-                            sb.append(forwardedNameLayout[a].getText());
+                            sb.append(cell.forwardedNameLayout[a].getText());
                             sb.append(a == 0 ? " " : "\n");
                         }
                     }
                     info.setContentDescription(sb.toString());
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
 
-                    int x = (int) Math.min(forwardNameX - forwardNameOffsetX[0], forwardNameX - forwardNameOffsetX[1]);
-                    rect.set(x, forwardNameY, x + forwardedNameWidth, forwardNameY + forwardHeight);
+                    int x = (int) Math.min(cell.forwardNameX - cell.forwardNameOffsetX[0], cell.forwardNameX - cell.forwardNameOffsetX[1]);
+                    rect.set(x, cell.forwardNameY, x + cell.forwardedNameWidth, cell.forwardNameY + cell.forwardHeight);
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null || !accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -28289,25 +28288,25 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else if (virtualViewId == COMMENT) {
                     info.setClassName("android.widget.Button");
                     info.setEnabled(true);
-                    int commentCount = getRepliesCount();
+                    int commentCount = cell.getRepliesCount();
                     String comment = null;
-                    if (currentMessageObject != null && !currentMessageObject.shouldDrawWithoutBackground() && !currentMessageObject.isAnimatedEmoji()) {
-                        if (isRepliesChat) {
+                    if (cell.currentMessageObject != null && !cell.currentMessageObject.shouldDrawWithoutBackground() && !cell.currentMessageObject.isAnimatedEmoji()) {
+                        if (cell.isRepliesChat) {
                             comment = getString("ViewInChat", R.string.ViewInChat);
                         } else {
                             comment = commentCount == 0 ? getString("LeaveAComment", R.string.LeaveAComment) : formatPluralString("CommentsCount", commentCount);
                         }
-                    } else if (!isRepliesChat && commentCount > 0) {
+                    } else if (!cell.isRepliesChat && commentCount > 0) {
                         comment = LocaleController.formatShortNumber(commentCount, null);
                     }
                     if (comment != null) {
                         info.setText(comment);
                     }
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
-                    rect.set(commentButtonRect);
+                    rect.set(cell.commentButtonRect);
                     info.setBoundsInParent(rect);
-                    if (accessibilityVirtualViewBounds.get(virtualViewId) == null || !accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
-                        accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
                     }
                     rect.offset(pos[0], pos[1]);
                     info.setBoundsInScreen(rect);
@@ -28315,10 +28314,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else if (virtualViewId == TRANSCRIBE) {
                     info.setClassName("android.widget.Button");
                     info.setEnabled(true);
-                    info.setText(currentMessageObject.isVoiceTranscriptionOpen() ? getString("AccActionCloseTranscription", R.string.AccActionCloseTranscription) : getString("AccActionOpenTranscription", R.string.AccActionOpenTranscription));
+                    info.setText(cell.currentMessageObject.isVoiceTranscriptionOpen() ? getString("AccActionCloseTranscription", R.string.AccActionCloseTranscription) : getString("AccActionOpenTranscription", R.string.AccActionOpenTranscription));
                     info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
-                    if (transcribeButton != null) {
-                        rect.set((int) transcribeX, (int) transcribeY, (int) (transcribeX + transcribeButton.width()), (int) (transcribeY + transcribeButton.height()));
+                    if (cell.transcribeButton != null) {
+                        rect.set((int) cell.transcribeX, (int) cell.transcribeY, (int) (cell.transcribeX + cell.transcribeButton.width()), (int) (cell.transcribeY + cell.transcribeButton.height()));
                     }
                     info.setBoundsInParent(rect);
                     rect.offset(pos[0], pos[1]);
@@ -28334,117 +28333,116 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         @Override
         public boolean performAction(int virtualViewId, int action, Bundle arguments) {
             if (virtualViewId == HOST_VIEW_ID) {
-                performAccessibilityAction(action, arguments);
+                cell.performAccessibilityAction(action, arguments);
             } else {
                 if (action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) {
-                    currentFocusedVirtualView = virtualViewId;
-                    sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+                    cell.sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
                 } else if (action == AccessibilityNodeInfo.ACTION_CLICK) {
                     if (virtualViewId == PROFILE) {
-                        if (delegate != null) {
-                            delegate.didPressUserAvatar(ChatMessageCell.this, currentUser, 0, 0, false);
+                        if (cell.delegate != null) {
+                            cell.delegate.didPressUserAvatar(cell, cell.currentUser, 0, 0, false);
                         }
                     } else if (virtualViewId >= RICH_MEDIA_START) {
                         final int[] localElement = {0};
                         final RichMessageLayout.RichBlock block = resolveRichElement(virtualViewId, localElement);
-                        if (block != null && block.onAccessibilityElementClick(localElement[0], ChatMessageCell.this)) {
-                            sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
+                        if (block != null && block.onAccessibilityElementClick(localElement[0], cell)) {
+                            cell.sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
                             AndroidUtilities.makeAccessibilityAnnouncement(block.getAccessibilityElementStateDescription(localElement[0]));
                         }
                     } else if (virtualViewId >= LINK_CAPTION_IDS_START) {
                         ClickableSpan link = getLinkById(virtualViewId, true);
                         if (link != null) {
-                            delegate.didPressUrl(ChatMessageCell.this, link, false);
-                            sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
+                            cell.delegate.didPressUrl(cell, link, false);
+                            cell.sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
                         }
                     } else if (virtualViewId >= LINK_IDS_START) {
                         ClickableSpan link = getLinkById(virtualViewId, false);
                         if (link != null) {
-                            delegate.didPressUrl(ChatMessageCell.this, link, false);
-                            sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
+                            cell.delegate.didPressUrl(cell, link, false);
+                            cell.sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
                         }
                     } else if (virtualViewId >= BOT_BUTTONS_START) {
                         int buttonIndex = virtualViewId - BOT_BUTTONS_START;
-                        if (buttonIndex >= botButtons.size()) {
+                        if (buttonIndex >= cell.botButtons.size()) {
                             return false;
                         }
-                        BotButton button = botButtons.get(buttonIndex);
-                        if (delegate != null && !button.isLocked) {
+                        BotButton button = cell.botButtons.get(buttonIndex);
+                        if (cell.delegate != null && !button.isLocked) {
                             if (button.buttonCustom != null) {
-                                delegate.didPressCustomBotButton(ChatMessageCell.this, button.buttonCustom);
+                                cell.delegate.didPressCustomBotButton(cell, button.buttonCustom);
                             } else if (button.button != null) {
-                                delegate.didPressBotButton(ChatMessageCell.this, button.button);
+                                cell.delegate.didPressBotButton(cell, button.button);
                             }
                         }
-                        sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
+                        cell.sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
                     } else if (virtualViewId >= POLL_BUTTONS_START) {
                         int buttonIndex = virtualViewId - POLL_BUTTONS_START;
-                        if (buttonIndex >= pollButtons.size()) {
+                        if (buttonIndex >= cell.pollButtons.size()) {
                             return false;
                         }
-                        PollButton button = pollButtons.get(buttonIndex);
-                        if (delegate != null) {
+                        ChatMessageCell.PollButton button = cell.pollButtons.get(buttonIndex);
+                        if (cell.delegate != null) {
                             ArrayList<TLRPC.PollAnswer> answers = new ArrayList<>();
                             answers.add(button.answer);
-                            delegate.didPressVoteButtons(ChatMessageCell.this, answers, -1, 0, 0);
+                            cell.delegate.didPressVoteButtons(cell, answers, -1, 0, 0);
                         }
-                        sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
+                        cell.sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED);
                     } else if (virtualViewId == POLL_HINT) {
-                        didPressVoteHint();
+                        cell.didPressVoteHint();
                     } else if (virtualViewId == INSTANT_VIEW) {
-                        if (delegate != null) {
-                            delegate.didPressInstantButton(ChatMessageCell.this, drawInstantViewType);
+                        if (cell.delegate != null) {
+                            cell.delegate.didPressInstantButton(cell, cell.drawInstantViewType);
                         }
                     } else if (virtualViewId == CONTACT) {
-                        if (delegate != null) {
-                            delegate.didPressInstantButton(ChatMessageCell.this, INSTANT_BUTTON_TYPE_CONTACT_VIEW);
+                        if (cell.delegate != null) {
+                            cell.delegate.didPressInstantButton(cell, ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_VIEW);
                         }
                     } else if (virtualViewId == CONTACT_VIEW) {
-                        if (delegate != null) {
-                            delegate.didPressInstantButton(ChatMessageCell.this, INSTANT_BUTTON_TYPE_CONTACT_VIEW);
+                        if (cell.delegate != null) {
+                            cell.delegate.didPressInstantButton(cell, ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_VIEW);
                         }
                     } else if (virtualViewId == CONTACT_ADD) {
-                        if (delegate != null) {
-                            delegate.didPressInstantButton(ChatMessageCell.this, INSTANT_BUTTON_TYPE_CONTACT_ADD);
+                        if (cell.delegate != null) {
+                            cell.delegate.didPressInstantButton(cell, ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_ADD);
                         }
                     } else if (virtualViewId == CONTACT_MESSAGE) {
-                        if (delegate != null) {
-                            delegate.didPressInstantButton(ChatMessageCell.this, INSTANT_BUTTON_TYPE_CONTACT_SEND_MESSAGE);
+                        if (cell.delegate != null) {
+                            cell.delegate.didPressInstantButton(cell, ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_SEND_MESSAGE);
                         }
                     } else if (virtualViewId == SHARE) {
-                        if (delegate != null) {
-                            delegate.didPressSideButton(ChatMessageCell.this);
+                        if (cell.delegate != null) {
+                            cell.delegate.didPressSideButton(cell);
                         }
                     } else if (virtualViewId == REPLY) {
-                        if (delegate != null && (!isThreadChat || isMonoForum || currentMessageObject.getReplyTopMsgId() != 0) && (currentMessageObject.hasValidReplyMessageObject() || hasReplyQuote || currentMessageObject.messageOwner != null && currentMessageObject.messageOwner.reply_to != null && currentMessageObject.messageOwner.reply_to.reply_from != null)) {
-                            delegate.didPressReplyMessage(ChatMessageCell.this, currentMessageObject.getReplyMsgId(), 0, 0, false);
+                        if (cell.delegate != null && (!cell.isThreadChat || cell.isMonoForum || cell.currentMessageObject.getReplyTopMsgId() != 0) && (cell.currentMessageObject.hasValidReplyMessageObject() || cell.hasReplyQuote || cell.currentMessageObject.messageOwner != null && cell.currentMessageObject.messageOwner.reply_to != null && cell.currentMessageObject.messageOwner.reply_to.reply_from != null)) {
+                            cell.delegate.didPressReplyMessage(cell, cell.currentMessageObject.getReplyMsgId(), 0, 0, false);
                         }
                     } else if (virtualViewId == FORWARD) {
-                        if (delegate != null) {
-                            if (currentForwardChannel != null) {
-                                delegate.didPressChannelAvatar(ChatMessageCell.this, currentForwardChannel, currentMessageObject.messageOwner.fwd_from.channel_post, lastTouchX, lastTouchY, false);
-                            } else if (currentForwardUser != null) {
-                                delegate.didPressUserAvatar(ChatMessageCell.this, currentForwardUser, lastTouchX, lastTouchY, false);
-                            } else if (currentForwardName != null) {
-                                delegate.didPressHiddenForward(ChatMessageCell.this);
+                        if (cell.delegate != null) {
+                            if (cell.currentForwardChannel != null) {
+                                cell.delegate.didPressChannelAvatar(cell, cell.currentForwardChannel, cell.currentMessageObject.messageOwner.fwd_from.channel_post, cell.lastTouchX, cell.lastTouchY, false);
+                            } else if (cell.currentForwardUser != null) {
+                                cell.delegate.didPressUserAvatar(cell, cell.currentForwardUser, cell.lastTouchX, cell.lastTouchY, false);
+                            } else if (cell.currentForwardName != null) {
+                                cell.delegate.didPressHiddenForward(cell);
                             }
                         }
                     } else if (virtualViewId == COMMENT) {
-                        if (delegate != null) {
-                            if (isRepliesChat) {
-                                delegate.didPressSideButton(ChatMessageCell.this);
+                        if (cell.delegate != null) {
+                            if (cell.isRepliesChat) {
+                                cell.delegate.didPressSideButton(cell);
                             } else {
-                                delegate.didPressCommentButton(ChatMessageCell.this);
+                                cell.delegate.didPressCommentButton(cell);
                             }
                         }
-                    } else if (virtualViewId == TRANSCRIBE && transcribeButton != null) {
-                        transcribeButton.onTap();
+                    } else if (virtualViewId == TRANSCRIBE && cell.transcribeButton != null) {
+                        cell.transcribeButton.onTap();
                     }
                 } else if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) {
                     ClickableSpan link = getLinkById(virtualViewId, virtualViewId >= LINK_CAPTION_IDS_START);
-                    if (link != null && delegate != null) {
-                        delegate.didPressUrl(ChatMessageCell.this, link, true);
-                        sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
+                    if (link != null && cell.delegate != null) {
+                        cell.delegate.didPressUrl(cell, link, true);
+                        cell.sendAccessibilityEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                     }
                 }
             }
@@ -28457,10 +28455,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             if (caption) {
                 id -= LINK_CAPTION_IDS_START;
-                if (!(currentMessageObject.caption instanceof Spannable) || id < 0) {
+                if (!(cell.currentMessageObject.caption instanceof Spannable) || id < 0) {
                     return null;
                 }
-                Spannable buffer = (Spannable) currentMessageObject.caption;
+                Spannable buffer = (Spannable) cell.currentMessageObject.caption;
                 ClickableSpan[] links = buffer.getSpans(0, buffer.length(), ClickableSpan.class);
                 if (links.length <= id) {
                     return null;
@@ -28468,10 +28466,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 return links[id];
             } else {
                 id -= LINK_IDS_START;
-                if (!(currentMessageObject.messageText instanceof Spannable) || id < 0) {
+                if (!(cell.currentMessageObject.messageText instanceof Spannable) || id < 0) {
                     return null;
                 }
-                Spannable buffer = (Spannable) currentMessageObject.messageText;
+                Spannable buffer = (Spannable) cell.currentMessageObject.messageText;
                 ClickableSpan[] links = buffer.getSpans(0, buffer.length(), ClickableSpan.class);
                 if (links.length <= id) {
                     return null;

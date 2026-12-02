@@ -150,7 +150,7 @@ public class VideoCapturerDevice {
                     return;
                 }
                 if (videoCapturer == null) {
-                    videoCapturer = new ScreenCapturerAndroid(mediaProjectionPermissionResultData, new MediaProjection.Callback() {
+                    videoCapturer = new ScreenCapturer(mediaProjectionPermissionResultData, new MediaProjection.Callback() {
                         @Override
                         public void onStop() {
                             AndroidUtilities.runOnUIThread(() -> {
