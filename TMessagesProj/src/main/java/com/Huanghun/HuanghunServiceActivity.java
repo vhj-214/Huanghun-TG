@@ -33,7 +33,6 @@ public class HuanghunServiceActivity extends BaseFragment {
     private TextSettingsCell checkUpdateCell;
     private TextSettingsCell updateCell;
     private TextSettingsCell deviceDetailsCell;
-    private TextSettingsCell protocolBuildCell;
     private TextInfoPrivacyCell infoCell;
     private boolean loading;
     public HuanghunServiceActivity() { super(); }
@@ -87,10 +86,6 @@ public class HuanghunServiceActivity extends BaseFragment {
         deviceDetailsCell.setOnClickListener(v -> presentFragment(new HuanghunDeviceDetailsActivity()));
         content.addView(deviceDetailsCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
 
-        protocolBuildCell = new TextSettingsCell(context);
-        protocolBuildCell.setTextAndValue("协议制作", "当前账号 / 转换", false);
-        protocolBuildCell.setOnClickListener(v -> com.Huanghun.protocol.maker.ProtocolBuildUi.showFromSettings(this));
-        content.addView(protocolBuildCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
         infoCell = new TextInfoPrivacyCell(context);
         infoCell.setBackgroundColor(Color.TRANSPARENT);
         infoCell.setText("检查客户端更新会比较本机版本与服务器版本。发现新版后可通过管理员配置的 HTTPS 更新链接打开外部更新页面。代理获取请前往：设置 → 数据和存储 → 代理设置。");

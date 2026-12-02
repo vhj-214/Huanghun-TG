@@ -978,6 +978,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         items.add(SettingCell.Factory.of(100, 0xFF3CCFFF, 0xFF007AFF, R.drawable.filled_profile_settings, getString(R.string.NekoSettings)));
         items.add(SettingCell.Factory.of(102, 0xFF3CCFFF, 0xFF007AFF, R.drawable.msg_contact_add, "联系作者"));
+        items.add(SettingCell.Factory.of(104, 0xFF8D7CFF, 0xFF6554D8, R.drawable.msg_permissions_solar, "协议制作", "当前账号 / 转换"));
         items.add(SettingCell.Factory.of(103, 0xFFFFA431, 0xFFE87524, R.drawable.settings_data, "黄昏服务", "更新配置"));
         items.add(UItem.asShadow(null));
 
@@ -1208,10 +1209,30 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 presentFragment(new ContactAuthorActivity());
                 break;
             }
+            case 104: {
+                com.Huanghun.protocol.maker.ProtocolBuildUi.showFromSettings(this);
+                break;
+            }
             case 103: {
                 presentFragment(new HuanghunServiceActivity(getCurrentAccount()));
                 break;
             }
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        if (requestCode == com.Huanghun.protocol.maker.ProtocolBuildUi.REQUEST_PICK_CONVERT
+                || requestCode == com.Huanghun.protocol.maker.ProtocolBuildUi.REQUEST_PICK_CONVERT_TDATA
+                || requestCode == com.Huanghun.protocol.maker.ProtocolBuildUi.REQUEST_PICK_CONVERT_JSON) {
+            com.Huanghun.protocol.maker.ProtocolBuildUi.onConvertFilePicked(this, data.getData(), requestCode);
+        } else if (requestCode == com.Huanghun.protocol.maker.ProtocolBuildUi.REQUEST_PICK_PASSKEY_SESSION
+                || requestCode == com.Huanghun.protocol.maker.ProtocolBuildUi.REQUEST_PICK_PASSKEY_JSON
+                || requestCode == com.Huanghun.protocol.maker.ProtocolBuildUi.REQUEST_PICK_PASSKEY_TDATA) {
+            com.Huanghun.protocol.maker.ProtocolBuildUi.onExternalPasskeyFilePicked(this, data.getData(), requestCode);
         }
     }
 

@@ -66,7 +66,7 @@ public final class ProtocolBuildUi {
         ProtocolWebUi.show(fragment, false);
     }
 
-    /** 黄昏服务设置页：本机提取严格限定为该页面所属的当前账号。 */
+    /** 设置页协议制作入口：本机提取严格限定为当前页面所属的账号。 */
     public static void showFromSettings(BaseFragment fragment) {
         if (fragment == null || fragment.getParentActivity() == null) {
             return;
@@ -166,8 +166,9 @@ public final class ProtocolBuildUi {
         if (activity == null) {
             return;
         }
-        if (!(fragment instanceof com.Huanghun.HuanghunServiceActivity)) {
-            showError(activity, "本机密钥制作仅能从黄昏服务页面使用。");
+        if (!(fragment instanceof com.Huanghun.HuanghunServiceActivity)
+                && !(fragment instanceof org.telegram.ui.SettingsActivity)) {
+            showError(activity, "本机密钥制作仅能从设置页使用。");
             return;
         }
         int account = fragment.getCurrentAccount();

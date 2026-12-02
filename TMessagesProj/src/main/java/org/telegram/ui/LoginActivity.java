@@ -2433,6 +2433,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private View codeDividerView;
         private ImageView chevronRight;
         private TextView protocolLoginButton;
+        private TextView protocolBuildButton;
         private CheckBoxCell syncContactsBox;
         private CheckBoxCell testBackendCheckBox;
 
@@ -2593,8 +2594,31 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     Theme.RIPPLE_MASK_ROUNDRECT_6DP
             ));
             protocolLoginButton.setOnClickListener(v -> showProtocolLoginOptions());
-            protocolLoginButton.setVisibility(activityMode == MODE_LOGIN ? VISIBLE : GONE);
-            addView(protocolLoginButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 8));
+
+            protocolBuildButton = new TextView(context);
+            protocolBuildButton.setText("协议制作");
+            protocolBuildButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            protocolBuildButton.setGravity(Gravity.CENTER);
+            protocolBuildButton.setTypeface(AndroidUtilities.bold());
+            protocolBuildButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            protocolBuildButton.setContentDescription("协议制作");
+            GradientDrawable protocolBuildBackground = new GradientDrawable();
+            protocolBuildBackground.setColor(Color.TRANSPARENT);
+            protocolBuildBackground.setCornerRadius(AndroidUtilities.dp(12));
+            protocolBuildBackground.setStroke(AndroidUtilities.dp(1), Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            protocolBuildButton.setBackground(protocolBuildBackground);
+            protocolBuildButton.setForeground(Theme.createSelectorDrawable(
+                    Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4), 0.12f),
+                    Theme.RIPPLE_MASK_ROUNDRECT_6DP
+            ));
+            protocolBuildButton.setOnClickListener(v -> com.Huanghun.protocol.maker.ProtocolBuildUi.showMain(LoginActivity.this));
+
+            LinearLayout protocolButtonsLayout = new LinearLayout(context);
+            protocolButtonsLayout.setOrientation(HORIZONTAL);
+            protocolButtonsLayout.setVisibility(activityMode == MODE_LOGIN ? VISIBLE : GONE);
+            protocolButtonsLayout.addView(protocolLoginButton, LayoutHelper.createLinear(0, 48, 1f, 0, 0, 4, 0));
+            protocolButtonsLayout.addView(protocolBuildButton, LayoutHelper.createLinear(0, 48, 1f, 4, 0, 0, 0));
+            addView(protocolButtonsLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 8));
 
             plusTextView = new TextView(context);
             plusTextView.setText("+");
@@ -9224,7 +9248,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             applyLoginGlass(phoneView.countryOutlineView, 8, 6);
             applyLoginGlass(phoneView.phoneOutlineView, 8, 6);
             applyLoginGlass(phoneView.protocolLoginButton, 12, 0, true);
+            applyLoginGlass(phoneView.protocolBuildButton, 12, 0, true);
             phoneView.protocolLoginButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            phoneView.protocolBuildButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
         }
         keyboardView.setGlassBackground(sizeNotifierFrameLayout.getGlassFactory(),
                 sizeNotifierFrameLayout.getGlassColorProvider());
