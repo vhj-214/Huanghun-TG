@@ -178,6 +178,8 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
     private int TAB_COLLECTIBLES = -1;
     private final ArrayList<CharSequence> tabs = new ArrayList<>();
     private int selectedTab;
+    private boolean browseCollectibles;
+    private boolean browseTabApplied;
 
     private boolean birthday;
 
@@ -670,6 +672,19 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
     }
 
     private boolean shownCollectiblesInfo;
+
+    /** Opens the existing Huanghun GiftSheet directly on its Collectibles tab. */
+    public void setBrowseCollectibles() {
+        browseCollectibles = true;
+        if (TAB_COLLECTIBLES >= 0) {
+            selectedTab = TAB_COLLECTIBLES;
+            browseTabApplied = true;
+            if (adapter != null) {
+                adapter.update(false);
+            }
+        }
+    }
+
     public void setShowCollectiblesInfo(boolean show) {
         if (show == shownCollectiblesInfo) return;
 
@@ -996,6 +1011,10 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             }
             TAB_COLLECTIBLES = tabs.size();
             tabs.add(getString(R.string.Gift2TabCollectibles));
+            if (browseCollectibles && !browseTabApplied) {
+                selectedTab = TAB_COLLECTIBLES;
+                browseTabApplied = true;
+            }
 
             items.add(Tabs.Factory.asTabs(1, tabs, selectedTab, this::selectTab));
             setShowCollectiblesInfo(selectedTab == TAB_COLLECTIBLES && !self && dialogId >= 0);

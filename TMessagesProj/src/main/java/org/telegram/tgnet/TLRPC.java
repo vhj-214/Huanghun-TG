@@ -10921,6 +10921,7 @@ public class TLRPC {
         public long send_paid_messages_stars;
         public ProfileTab main_tab;
         public long guard_bot_id;
+        public ShareTheme share_theme;
         public ArrayList<TL_communities.CommunityPeer> linked_peers = new ArrayList<>();
         public long inviterId; //custom
         public int invitesCount; //custom
@@ -13193,6 +13194,9 @@ public class TLRPC {
             if (hasFlag(flags2, FLAG_23)) {
                 guard_bot_id = stream.readInt64(exception);
             }
+            if (hasFlag(flags2, FLAG_25)) {
+                share_theme = ShareTheme.TLdeserialize(stream, stream.readInt32(exception), exception);
+            }
         }
 
         public void serializeToStream(OutputSerializedData stream) {
@@ -13220,6 +13224,7 @@ public class TLRPC {
             flags2 = setFlag(flags2, FLAG_19, stargifts_available);
             flags2 = setFlag(flags2, FLAG_20, paid_messages_available);
             flags2 = setFlag(flags2, FLAG_22, main_tab != null);
+            flags2 = setFlag(flags2, FLAG_25, share_theme != null);
             stream.writeInt32(flags2);
             stream.writeInt64(id);
             stream.writeString(about);
@@ -13341,6 +13346,9 @@ public class TLRPC {
             }
             if (hasFlag(flags2, FLAG_23)) {
                 stream.writeInt64(guard_bot_id);
+            }
+            if (hasFlag(flags2, FLAG_25)) {
+                share_theme.serializeToStream(stream);
             }
         }
     }
@@ -44940,6 +44948,7 @@ public class TLRPC {
         public TLRPC.Document saved_music;
         public TL_textWithEntities note;
         public long bot_manager_id;
+        public ShareTheme share_theme;
 
         private static UserFull fromConstructor(int constructor) {
             switch (constructor) {
@@ -45138,6 +45147,9 @@ public class TLRPC {
             if (hasFlag(flags2, FLAG_25)) {
                 bot_manager_id = stream.readInt64(exception);
             }
+            if (hasFlag(flags2, FLAG_27)) {
+                share_theme = ShareTheme.TLdeserialize(stream, stream.readInt32(exception), exception);
+            }
         }
 
         public void serializeToStream(OutputSerializedData stream) {
@@ -45167,6 +45179,7 @@ public class TLRPC {
             flags2 = setFlag(flags2, FLAG_23, noforwards_my_enabled);
             flags2 = setFlag(flags2, FLAG_24, noforwards_peer_enabled);
             flags2 = setFlag(flags2, FLAG_26, unofficial_security_risk);
+            flags2 = setFlag(flags2, FLAG_27, share_theme != null);
             stream.writeInt32(flags2);
             stream.writeInt64(id);
             if (hasFlag(flags, FLAG_1)) {
@@ -45269,6 +45282,9 @@ public class TLRPC {
             }
             if (hasFlag(flags2, FLAG_25)) {
                 stream.writeInt64(bot_manager_id);
+            }
+            if (hasFlag(flags2, FLAG_27)) {
+                share_theme.serializeToStream(stream);
             }
         }
     }
@@ -70917,4 +70933,338 @@ public class TLRPC {
                 return Bool.TLdeserialize(stream, constructor, exception);
             }
         }
+
+    public static class TL_exportedNoPaidMessagesToken extends TLObject {
+        public static final int constructor = 0x695DD042;
+
+        public int flags;
+        public String token;
+        public String url;
+        public int expires; // only for temporary codes
+
+        public static TL_exportedNoPaidMessagesToken TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
+            return TLdeserialize(TL_exportedNoPaidMessagesToken.class, fromConstructor(constructor), stream, constructor, exception);
+        }
+
+        private static TL_exportedNoPaidMessagesToken fromConstructor(int constructor) {
+            switch (constructor) {
+                case TL_exportedNoPaidMessagesToken.constructor: return new TL_exportedNoPaidMessagesToken();
+                case TL_exportedNoPaidMessagesToken_layer232.constructor: return new TL_exportedNoPaidMessagesToken_layer232();
+                case TL_exportedNoPaidMessagesToken_legacy.constructor: return new TL_exportedNoPaidMessagesToken_legacy();
+                default: return null;
+            }
+        }
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            token = stream.readString(exception);
+            url = stream.readString(exception);
+            if (hasFlag(flags, FLAG_0)) {
+                expires = stream.readInt32(exception);
+            }
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stream.writeInt32(flags);
+            stream.writeString(token);
+            stream.writeString(url);
+            if (hasFlag(flags, FLAG_0)) {
+                stream.writeInt32(expires);
+            }
+        }
+    }
+
+    /** The first constructor with temporary codes: the url optional, the expiry at flags.1. */
+    public static class TL_exportedNoPaidMessagesToken_layer232 extends TL_exportedNoPaidMessagesToken {
+        public static final int constructor = 0xCF5105BE;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            token = stream.readString(exception);
+            if (hasFlag(flags, FLAG_0)) {
+                url = stream.readString(exception);
+            }
+            if (hasFlag(flags, FLAG_1)) {
+                expires = stream.readInt32(exception);
+            }
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, url != null);
+            stream.writeInt32(flags);
+            stream.writeString(token);
+            if (hasFlag(flags, FLAG_0)) {
+                stream.writeString(url);
+            }
+            if (hasFlag(flags, FLAG_1)) {
+                stream.writeInt32(expires);
+            }
+        }
+    }
+
+    /** Before temporary codes, still sent by servers that answer with the old constructor. */
+    public static class TL_exportedNoPaidMessagesToken_legacy extends TL_exportedNoPaidMessagesToken {
+        public static final int constructor = 0x9E8178A2;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            token = stream.readString(exception);
+            if (hasFlag(flags, FLAG_0)) {
+                url = stream.readString(exception);
+            }
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, url != null);
+            stream.writeInt32(flags);
+            stream.writeString(token);
+            if (hasFlag(flags, FLAG_0)) {
+                stream.writeString(url);
+            }
+        }
+    }
+
+    public static class TL_contacts_exportNoPaidMessagesToken extends TLMethod<TL_exportedNoPaidMessagesToken> {
+        public static final int constructor = 0x83C586AE;
+
+        public int flags;
+        public boolean revoke;
+        public boolean temporary;
+
+        public TL_exportedNoPaidMessagesToken deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
+            return TL_exportedNoPaidMessagesToken.TLdeserialize(stream, constructor, exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, revoke);
+            flags = setFlag(flags, FLAG_1, temporary);
+            stream.writeInt32(flags);
+        }
+    }
+
+    public static class TL_contacts_importNoPaidMessagesToken extends TLMethod<User> {
+        public static final int constructor = 0x35A7C6CA;
+
+        public InputUser user_id;
+        public String token;
+
+        public User deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
+            return User.TLdeserialize(stream, constructor, exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            user_id.serializeToStream(stream);
+            stream.writeString(token);
+        }
+    }
+
+    public static abstract class ShareTheme extends TLObject {
+        public static ShareTheme TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
+            return TLdeserialize(ShareTheme.class, fromConstructor(constructor), stream, constructor, exception);
+        }
+
+        private static ShareTheme fromConstructor(int constructor) {
+            switch (constructor) {
+                case TL_shareThemeDefault.constructor: return new TL_shareThemeDefault();
+                case TL_shareThemeEmojiBackdrop.constructor: return new TL_shareThemeEmojiBackdrop();
+                case TL_shareThemeGift.constructor: return new TL_shareThemeGift();
+                case TL_inputShareThemeGift.constructor: return new TL_inputShareThemeGift();
+                default: return null;
+            }
+        }
+    }
+
+    public static class TL_shareThemeDefault extends ShareTheme {
+        public static final int constructor = 0x95ACE84F;
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+        }
+    }
+
+    public static class TL_shareThemeEmojiBackdrop extends ShareTheme {
+        public static final int constructor = 0x64B334E1;
+
+        public int flags;
+        public int backdrop_id;
+        public ArrayList<Reaction> emojis = new ArrayList<>();
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            if ((flags & 1) != 0) {
+                backdrop_id = stream.readInt32(exception);
+            }
+            if ((flags & 2) != 0) {
+                emojis = Vector.deserialize(stream, Reaction::TLdeserialize, exception);
+            }
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stream.writeInt32(flags);
+            if ((flags & 1) != 0) {
+                stream.writeInt32(backdrop_id);
+            }
+            if ((flags & 2) != 0) {
+                Vector.serialize(stream, emojis);
+            }
+        }
+    }
+
+    public static class TL_shareThemeGift extends ShareTheme {
+        public static final int constructor = 0xEBECE66D;
+
+        public TL_stars.StarGift stargift;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            stargift = TL_stars.StarGift.TLdeserialize(stream, stream.readInt32(exception), exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stargift.serializeToStream(stream);
+        }
+    }
+
+    public static class TL_inputShareThemeGift extends ShareTheme {
+        public static final int constructor = 0x3FB92B5B;
+
+        public TL_stars.InputSavedStarGift stargift;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            stargift = TL_stars.InputSavedStarGift.TLdeserialize(stream, stream.readInt32(exception), exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stargift.serializeToStream(stream);
+        }
+    }
+
+    public static class TL_shareThemeBackdropOption extends TLObject {
+        public static final int constructor = 0x45C1D652;
+
+        public int backdrop_id;
+        public String name;
+        public int center_color;
+        public int edge_color;
+        public int pattern_color;
+        public int text_color;
+
+        public static TL_shareThemeBackdropOption TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
+            final TL_shareThemeBackdropOption result = constructor != TL_shareThemeBackdropOption.constructor ? null : new TL_shareThemeBackdropOption();
+            return TLdeserialize(TL_shareThemeBackdropOption.class, result, stream, constructor, exception);
+        }
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            backdrop_id = stream.readInt32(exception);
+            name = stream.readString(exception);
+            center_color = stream.readInt32(exception);
+            edge_color = stream.readInt32(exception);
+            pattern_color = stream.readInt32(exception);
+            text_color = stream.readInt32(exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stream.writeInt32(backdrop_id);
+            stream.writeString(name);
+            stream.writeInt32(center_color);
+            stream.writeInt32(edge_color);
+            stream.writeInt32(pattern_color);
+            stream.writeInt32(text_color);
+        }
+    }
+
+    public static abstract class ShareThemeBackdrops extends TLObject {
+        public static ShareThemeBackdrops TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
+            return TLdeserialize(ShareThemeBackdrops.class, fromConstructor(constructor), stream, constructor, exception);
+        }
+
+        private static ShareThemeBackdrops fromConstructor(int constructor) {
+            switch (constructor) {
+                case TL_shareThemeBackdropsNotModified.constructor: return new TL_shareThemeBackdropsNotModified();
+                case TL_shareThemeBackdrops.constructor: return new TL_shareThemeBackdrops();
+                default: return null;
+            }
+        }
+    }
+
+    public static class TL_shareThemeBackdropsNotModified extends ShareThemeBackdrops {
+        public static final int constructor = 0x7A3F6DFF;
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+        }
+    }
+
+    public static class TL_shareThemeBackdrops extends ShareThemeBackdrops {
+        public static final int constructor = 0xAAEADCE0;
+
+        public int hash;
+        public ArrayList<TL_shareThemeBackdropOption> backdrops = new ArrayList<>();
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            hash = stream.readInt32(exception);
+            backdrops = Vector.deserialize(stream, TL_shareThemeBackdropOption::TLdeserialize, exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stream.writeInt32(hash);
+            Vector.serialize(stream, backdrops);
+        }
+    }
+
+    public static class TL_messages_getShareTheme extends TLMethod<ShareTheme> {
+        public static final int constructor = 0x761B1C73;
+
+        public InputPeer peer;
+
+        public ShareTheme deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
+            return ShareTheme.TLdeserialize(stream, constructor, exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            peer.serializeToStream(stream);
+        }
+    }
+
+    public static class TL_messages_setShareTheme extends TLMethod<Bool> {
+        public static final int constructor = 0x698A9B1A;
+
+        public InputPeer peer;
+        public ShareTheme theme;
+
+        public Bool deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
+            return Bool.TLdeserialize(stream, constructor, exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            peer.serializeToStream(stream);
+            theme.serializeToStream(stream);
+        }
+    }
+
+    public static class TL_messages_getShareThemeBackdrops extends TLMethod<ShareThemeBackdrops> {
+        public static final int constructor = 0xF4599EF2;
+
+        public int hash;
+
+        public ShareThemeBackdrops deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
+            return ShareThemeBackdrops.TLdeserialize(stream, constructor, exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stream.writeInt32(hash);
+        }
+    }
 }

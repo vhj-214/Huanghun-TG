@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="QrBrowseGifts">浏览礼物</string>
+    <string name="QrChatNoCollectibles">这里还没有可收藏的礼物。</string>
+    <string name="QrCreatingLink">正在创建链接…</string>
+    <string name="QrEmojiPresets">预设</string>
+    <string name="QrLoadingGifts">正在加载礼物…</string>
+    <string name="QrNoCollectibles">你还没有可收藏的礼物。</string>
+    <string name="QrNoGiftsInfo">使用你拥有的任意可收藏礼物，\n为二维码添加个性装饰。</string>
+    <string name="QrNoGiftsTitle">暂无礼物</string>
+    <string name="QrNoPaidExpiresIn">%1$s 后过期</string>
+    <string name="QrNoPaidFree">免费</string>
+    <string name="QrNoPaidMenuDisableTimer">关闭计时</string>
+    <string name="QrNoPaidMenuDisableTimerInfo">保持免费，不限时</string>
+    <string name="QrNoPaidMenuEnableTimer">启用计时</string>
+    <string name="QrNoPaidMenuEnableTimerInfo">1 分钟后过期</string>
+    <string name="QrNoPaidMenuReset">重置二维码</string>
+    <string name="QrNoPaidMenuRestoreFee">恢复消息费用</string>
+    <string name="QrNoPaidNoTimeLimit">不限时</string>
+    <string name="QrNoPaidRemoveStarsFee">移除 ★%1$s 费用</string>
+    <string name="QrNoPaidToastExpired">二维码已过期，消息费用已恢复</string>
+    <string name="QrNoPaidToastExpires">此二维码将在 1 分钟后过期</string>
+    <string name="QrNoPaidToastFeeRestored">消息费用已恢复</string>
+    <string name="QrNoPaidToastNewCode">已创建新的二维码</string>
+    <string name="QrNoPaidToastNoTimeLimit">二维码将保持免费，不限时</string>
+    <string name="QrPremiumEmojiToast">订阅 Telegram Premium 即可使用全部表情。</string>
+    <string name="QrPremiumGiftsToast">订阅 Telegram Premium\n即可在二维码中使用礼物。</string>
+    <string name="QrPremiumSubscribe">订阅</string>
+    <string name="QrSavedToGallery">二维码已保存到相册</string>
+    <string name="QrScanQr">扫描二维码</string>
+</resources>
