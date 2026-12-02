@@ -17,6 +17,11 @@ public interface BlurredBackgroundColorProvider {
      * of a wallpaper. The default keeps the original fully composed glass so
      * existing surfaces are not affected.</p>
      */
+    default int getOutlineColor() { return getStrokeColorTop(); }
+    default float getOutlineWidth() { return 1f; }
+    default int getOutlineShadowColor() { return getShadowColor(); }
+    default float getShadowRadiusOverride() { return -1f; }
+    default float getShadowDyOverride() { return -1f; }
     default float getBackdropAlpha() {
         return 1f;
     }

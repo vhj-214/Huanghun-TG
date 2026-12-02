@@ -90,6 +90,7 @@ public final class WhiteRectangleDetector {
     int down = downInit;
     boolean sizeExceeded = false;
     boolean aBlackPointFoundOnBorder = true;
+    boolean atLeastOneBlackPointFoundOnBorder = false;
 
     boolean atLeastOneBlackPointFoundOnRight = false;
     boolean atLeastOneBlackPointFoundOnBottom = false;
@@ -180,9 +181,13 @@ public final class WhiteRectangleDetector {
         break;
       }
 
+      if (aBlackPointFoundOnBorder) {
+        atLeastOneBlackPointFoundOnBorder = true;
+      }
+
     }
 
-    if (!sizeExceeded) {
+    if (!sizeExceeded && atLeastOneBlackPointFoundOnBorder) {
 
       int maxSize = right - left;
 

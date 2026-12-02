@@ -87,6 +87,8 @@ import tw.nekomimi.nekogram.utils.AndroidUtil;
 import xyz.nextalone.nagram.NaConfig;
 
 public abstract class BaseFragment {
+    protected SimpleActionBar simpleActionBar;
+
 
     public boolean isFinished;
     protected boolean finishing;
@@ -1982,4 +1984,13 @@ public abstract class BaseFragment {
     protected void dumpCanvas() {
         AndroidUtilities.dumpCanvas(fragmentView);
     }
+    public void setupBulletinGlass(org.telegram.ui.Components.Bulletin bulletin) { }
+
+    public void onThemeColorsChanged() { }
+
+    public int getThemedColor(int key, Theme.ResourcesProvider provider) { return provider != null ? provider.getColor(key) : getThemedColor(key); }
+    protected boolean useSimpleActionBar() { return false; }
+    public boolean clipsScrimUnderOccluders() { return false; }
+    public void onParentTabAppear() { }
+
 }

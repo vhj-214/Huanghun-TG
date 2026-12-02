@@ -1691,6 +1691,20 @@ public class ItemOptions {
         return this;
     }
 
+    private float moveScrimScale = 1f;
+    public ItemOptions setMoveScrimScale(float scale) { moveScrimScale = scale; return this; }
+
+    public static void setGapBackgroundColor(ViewGroup viewGroup, int color) {
+        if (viewGroup == null) return;
+        for (int i = 0; i < viewGroup.getChildCount(); i++) {
+            View child = viewGroup.getChildAt(i);
+            if (child instanceof ActionBarPopupWindow.GapView) {
+                ((ActionBarPopupWindow.GapView) child).setColor(color);
+            } else if (child instanceof ViewGroup) {
+                setGapBackgroundColor((ViewGroup) child, color);
+            }
+        }
+    }
     private Integer gapBackgroundColor;
     public ItemOptions setGapBackgroundColor(int color) {
         gapBackgroundColor = color;
@@ -2196,6 +2210,17 @@ public class ItemOptions {
         }
     }
 
+    /**
+     * A view whose shapes remain above a moving scrim while it crosses the fragment content.
+     */
+    public interface ScrimOccluder {
+        void getScrimOcclusions(Utilities.Callback<Path> shapes);
+    }
+
+    /** A view drawing a fade over its fragment content while the item menu scrim moves. */
+    public interface ScrimOverlay {
+    }
+
     public static interface ScrimView {
         default void drawScrim(Canvas canvas, float progress) {
             if (this instanceof View) {
@@ -2275,4 +2300,8 @@ public class ItemOptions {
             collectionsLayout.addView(subitem, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
     }
+    public ItemOptions setMoveScrimOpaque() { return this; }
+
+    public ItemOptions setMoveScrimInsets(int top, int bottom) { return this; }
+
 }

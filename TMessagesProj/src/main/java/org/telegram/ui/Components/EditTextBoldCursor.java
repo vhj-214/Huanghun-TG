@@ -17,10 +17,12 @@ import android.annotation.TargetApi;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
@@ -33,6 +35,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 
 import androidx.annotation.Keep;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -138,6 +141,7 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     private boolean nextSetTextAnimated;
     private boolean transformHintToHeader;
+    private boolean transformHintToHeaderOnFocus = true;
     private boolean currentDrawHintAsHeader;
     private AnimatorSet headerTransformAnimation;
     private float headerAnimationProgress;
@@ -453,6 +457,12 @@ public class EditTextBoldCursor extends EditTextEffects {
         }
     }
 
+    public void setTransformHintToHeaderOnFocus(boolean value) {
+        if (transformHintToHeaderOnFocus == value) return;
+        transformHintToHeaderOnFocus = value;
+        checkHeaderVisibility(false);
+    }
+
     public void setAllowDrawCursor(boolean value) {
         allowDrawCursor = value;
         invalidate();
@@ -467,7 +477,14 @@ public class EditTextBoldCursor extends EditTextEffects {
         cursorWidth = width;
     }
 
+    private int cursorColor;
+
+    public int getCursorColor() {
+        return cursorColor;
+    }
+
     public void setCursorColor(int color) {
+        cursorColor = color;
         if (cursorDrawable != null) {
             cursorDrawable.getPaint().setColor(color);
         }
@@ -484,6 +501,30 @@ public class EditTextBoldCursor extends EditTextEffects {
     public void setErrorLineColor(int error) {
         errorLineColor = error;
         errorPaint.setColor(errorLineColor);
+        invalidate();
+    }
+
+    public int getLineColor() {
+        return lineColor;
+    }
+
+    public int getActiveLineColor() {
+        return activeLineColor;
+    }
+
+    public int getErrorLineColor() {
+        return errorLineColor;
+    }
+
+    /** recolors the line only (setLineColors also resets the padding) */
+    public void setLineColor(int color) {
+        lineColor = color;
+        invalidate();
+    }
+
+    public void setActiveLineColor(int color) {
+        activeLineColor = color;
+        activeLinePaint.setColor(activeLineColor);
         invalidate();
     }
 
@@ -510,6 +551,18 @@ public class EditTextBoldCursor extends EditTextEffects {
             hintAlpha = hintVisible ? 1f : 0;
         }
         invalidate();
+    }
+
+    public int getHintColor() {
+        return hintColor;
+    }
+
+    public int getHeaderHintColor() {
+        return headerHintColor;
+    }
+
+    public int getHandlesColor() {
+        return mHandlesColor;
     }
 
     public void setHintColor(int value) {
@@ -666,7 +719,8 @@ public class EditTextBoldCursor extends EditTextEffects {
     }
 
     private void checkHeaderVisibility(boolean animated) {
-        boolean newHintHeader = transformHintToHeader && (isFocused() || getText().length() > 0);
+        boolean newHintHeader = transformHintToHeader
+            && (getText().length() > 0 || transformHintToHeaderOnFocus && isFocused());
         if (currentDrawHintAsHeader != newHintHeader) {
             if (headerTransformAnimation != null) {
                 headerTransformAnimation.cancel();
@@ -683,6 +737,14 @@ public class EditTextBoldCursor extends EditTextEffects {
                 headerAnimationProgress = newHintHeader ? 1.0f : 0.0f;
             }
             invalidate();
+        }
+    }
+
+    @Override
+    protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
+        super.onTextChanged(text, start, lengthBefore, lengthAfter);
+        if (transformHintToHeader && !transformHintToHeaderOnFocus) {
+            checkHeaderVisibility(true);
         }
     }
 
@@ -749,11 +811,36 @@ public class EditTextBoldCursor extends EditTextEffects {
     }
 
     public int hintLayoutOffset;
+    /** [DICTATION] optional shader for the (animated) hint text, e.g. the dictation palette on "Listening…". */
+    public android.graphics.Shader hintShaderOverride;
+
+    /** [DICTATION] a hint drawn on its own, over the field's: one line scaled down to the field's width (never
+     *  ellipsized), its changes animated — "Downloading model… 20 / 30 MB". null = none. */
+    private org.telegram.ui.Dictation.FitHintText fitHint;
+
+    public void setFitHint(CharSequence text, boolean animated) {
+        if (fitHint == null) {
+            if (TextUtils.isEmpty(text)) return;
+            fitHint = new org.telegram.ui.Dictation.FitHintText(this);
+        }
+        fitHint.setText(text, animated);
+    }
+
+    private void drawFitHint(Canvas canvas) {
+        if (fitHint == null) return;
+        final float k = fitHint.shown();
+        if (k <= 0f || !hintVisible && hintAlpha == 0) return;
+        // where the field's own hint is: the padding box, centred vertically; its colour, alpha and shader
+        fitHint.draw(canvas, getPaddingLeft(), getMeasuredWidth() - getPaddingRight(),
+            (getPaddingTop() + getMeasuredHeight() - getPaddingBottom()) / 2f,
+            getPaint().getTextSize(), hintColor, hintShaderOverride, (int) (Color.alpha(hintColor) * hintAlpha));
+    }
 
     private void drawHint(Canvas canvas) {
         if (length() != 0 && !transformHintToHeader) {
             return;
         }
+        drawFitHint(canvas);
         if (hintVisible && hintAlpha != 1.0f || !hintVisible && hintAlpha != 0.0f) {
             long newTime = System.currentTimeMillis();
             long dt = newTime - hintLastUpdateTime;
@@ -795,7 +882,10 @@ public class EditTextBoldCursor extends EditTextEffects {
                 hintAnimatedDrawable.setRightPadding(0);
             }
             hintAnimatedDrawable.setAlpha((int) (Color.alpha(hintColor) * hintAlpha));
+            final android.graphics.Shader prevShader = hintAnimatedDrawable.getPaint().getShader();
+            if (hintShaderOverride != null) hintAnimatedDrawable.getPaint().setShader(hintShaderOverride); // [DICTATION]
             hintAnimatedDrawable.draw(canvas);
+            if (hintShaderOverride != null) hintAnimatedDrawable.getPaint().setShader(prevShader);
         } else if (hintLayout != null && (hintVisible || hintAlpha != 0)) {
             int oldColor = getPaint().getColor();
 
@@ -827,6 +917,8 @@ public class EditTextBoldCursor extends EditTextEffects {
                 getPaint().setColor(hintColor);
                 getPaint().setAlpha((int) (255 * hintAlpha * (Color.alpha(hintColor) / 255.0f)));
             }
+            final android.graphics.Shader prevPaintShader = getPaint().getShader();
+            if (hintShaderOverride != null && !transformHintToHeader) getPaint().setShader(hintShaderOverride); // [DICTATION]
             if (hintAnimator != null && hintAnimator.animateTextChange) {
                 canvas.save();
                 canvas.clipRect(0, 0, getMeasuredWidth(), getMeasuredHeight());
@@ -839,6 +931,7 @@ public class EditTextBoldCursor extends EditTextEffects {
                     hintLayout.draw(canvas);
                 }
             }
+            if (hintShaderOverride != null) getPaint().setShader(prevPaintShader);
             getPaint().setColor(oldColor);
             canvas.restore();
         }
@@ -927,7 +1020,8 @@ public class EditTextBoldCursor extends EditTextEffects {
                     rect.top = rect.centerY() - cursorSize / 2;
                     rect.bottom = rect.top + cursorSize;
                     gradientDrawable.setBounds(rect);
-                    gradientDrawable.draw(canvas);
+                    smoothCursor(canvas, rect);
+                    drawCursor(canvas, gradientDrawable);
                     canvas.restore();
                 }
             } catch (Throwable exception) {
@@ -965,7 +1059,8 @@ public class EditTextBoldCursor extends EditTextEffects {
                     rect.top = rect.centerY() - cursorSize / 2;
                     rect.bottom = rect.top + cursorSize;
                     gradientDrawable.setBounds(rect);
-                    gradientDrawable.draw(canvas);
+                    smoothCursor(canvas, rect);
+                    drawCursor(canvas, gradientDrawable);
                     canvas.restore();
                     cursorDrawn = false;
                 } catch (Throwable exception) {
@@ -1044,6 +1139,40 @@ public class EditTextBoldCursor extends EditTextEffects {
             errorLayout.draw(canvas);
             canvas.restore();
         }*/
+    }
+
+    /** [DICTATION] the cursor glides to its new position instead of jumping (dictated text grows in bursts). */
+    public boolean smoothCursorEnabled;
+    private float cursorAnimX = Float.NaN, cursorAnimY;
+    private long cursorAnimTime;
+
+    /** Moves the canvas from the cursor's target {@code r} to where it is on its way there. */
+    private void smoothCursor(Canvas canvas, Rect r) {
+        if (!smoothCursorEnabled) {
+            cursorAnimX = Float.NaN;
+            return;
+        }
+        final long now = SystemClock.uptimeMillis();
+        if (Float.isNaN(cursorAnimX)) {
+            cursorAnimX = r.left;
+            cursorAnimY = r.top;
+        } else {
+            final float k = 1f - (float) Math.exp(-Math.min(64, now - cursorAnimTime) / 60f);
+            cursorAnimX += (r.left - cursorAnimX) * k;
+            cursorAnimY += (r.top - cursorAnimY) * k;
+            if (Math.abs(r.left - cursorAnimX) < .5f && Math.abs(r.top - cursorAnimY) < .5f) {
+                cursorAnimX = r.left;
+                cursorAnimY = r.top;
+            } else {
+                postInvalidateOnAnimation();
+            }
+        }
+        cursorAnimTime = now;
+        canvas.translate(cursorAnimX - r.left, cursorAnimY - r.top);
+    }
+
+    protected void drawCursor(Canvas canvas, GradientDrawable drawable) {
+        drawable.draw(canvas);
     }
 
     public void setWindowView(View view) {
@@ -1191,7 +1320,7 @@ public class EditTextBoldCursor extends EditTextEffects {
         }
     }
 
-    private boolean shouldShowQuoteButton() {
+    public boolean shouldShowQuoteButton() {
         if (!hasSelection() || getSelectionStart() < 0 || getSelectionEnd() < 0 || getSelectionStart() == getSelectionEnd()) {
             return false;
         }
@@ -1259,23 +1388,82 @@ public class EditTextBoldCursor extends EditTextEffects {
         return null;
     }
 
+    private Drawable mTextSelectHandleLeft;
+    private Drawable mTextSelectHandleRight;
+    private Drawable mTextSelectHandle;
+    private ColorFilter mHandlesColorFilter;
+    private int mHandlesColor;
+
+    private Drawable updateHandleDrawable(Drawable d, boolean mutate) {
+        if (d != null) {
+            if (mutate) {
+                d = d.mutate();
+            }
+            if (mHandlesColorFilter != null) {
+                d.setColorFilter(mHandlesColorFilter);
+            }
+        }
+
+        return d;
+    }
+
     public void setHandlesColor(int color) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || XiaomiUtilities.isMIUI()) {
             return;
         }
-        try {
-            Drawable left = getTextSelectHandleLeft();
-            left.setColorFilter(color, PorterDuff.Mode.SRC_IN);
-            setTextSelectHandleLeft(left);
+        if (mHandlesColor != color) {
+            mHandlesColor = color;
+            mHandlesColorFilter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
 
-            Drawable middle = getTextSelectHandle();
-            middle.setColorFilter(color, PorterDuff.Mode.SRC_IN);
-            setTextSelectHandle(middle);
+            updateHandleDrawable(mTextSelectHandleLeft, false);
+            updateHandleDrawable(mTextSelectHandleRight, false);
+            updateHandleDrawable(mTextSelectHandle, false);
+        }
+    }
 
-            Drawable right = getTextSelectHandleRight();
-            right.setColorFilter(color, PorterDuff.Mode.SRC_IN);
-            setTextSelectHandleRight(right);
-        } catch (Exception ignore) {}
+    @Nullable
+    @Override
+    public Drawable getTextSelectHandleLeft() {
+        if (mTextSelectHandleLeft == null) {
+            mTextSelectHandleLeft = updateHandleDrawable(super.getTextSelectHandleLeft(), true);
+        }
+        return mTextSelectHandleLeft;
+    }
+
+    @Nullable
+    @Override
+    public Drawable getTextSelectHandleRight() {
+        if (mTextSelectHandleRight == null) {
+            mTextSelectHandleRight = updateHandleDrawable(super.getTextSelectHandleRight(), true);
+        }
+        return mTextSelectHandleRight;
+    }
+
+    @Nullable
+    @Override
+    public Drawable getTextSelectHandle() {
+        if (mTextSelectHandle == null) {
+            mTextSelectHandle = updateHandleDrawable(super.getTextSelectHandle(), true);
+        }
+        return mTextSelectHandle;
+    }
+
+    @Override
+    public void setTextSelectHandleLeft(@NonNull Drawable drawable) {
+        mTextSelectHandleLeft = updateHandleDrawable(drawable, true);
+        super.setTextSelectHandleLeft(mTextSelectHandleLeft);
+    }
+
+    @Override
+    public void setTextSelectHandleRight(@NonNull Drawable drawable) {
+        mTextSelectHandleRight = updateHandleDrawable(drawable, true);
+        super.setTextSelectHandleRight(mTextSelectHandleRight);
+    }
+
+    @Override
+    public void setTextSelectHandle(@NonNull Drawable drawable) {
+        mTextSelectHandle = updateHandleDrawable(drawable, true);
+        super.setTextSelectHandle(mTextSelectHandle);
     }
 
     private Runnable onPremiumMenuLockClickListener;

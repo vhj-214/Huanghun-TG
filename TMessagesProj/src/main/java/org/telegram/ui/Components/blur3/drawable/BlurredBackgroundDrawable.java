@@ -161,6 +161,14 @@ public abstract class BlurredBackgroundDrawable extends Drawable {
         onBoundPropsChanged();
     }
 
+    public void clearReservedBounds() { }
+    public void setReservedBounds(int left, int top, int right, int bottom) { }
+    public Rect getBoundsWithPaddingInset(Rect out) {
+        if (out == null) out = new Rect();
+        out.set(getBounds());
+        return out;
+    }
+    public void invalidateDisplayList() { invalidateSelf(); }
     public Rect getPaddedBounds() {
         return boundProps.boundsWithPadding;
     }

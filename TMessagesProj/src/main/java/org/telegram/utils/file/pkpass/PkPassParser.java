@@ -13,6 +13,7 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.oned.Code128Writer;
 import com.google.zxing.pdf417.PDF417Writer;
 import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.StandardQRCodeWriter;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -730,7 +731,7 @@ public class PkPassParser {
         BarcodeFormat zxingFormat;
         switch (format) {
             case PkPass.BARCODE_QR:
-                writer = new QRCodeWriter();
+                writer = new StandardQRCodeWriter();
                 zxingFormat = BarcodeFormat.QR_CODE;
                 hints.put(EncodeHintType.ERROR_CORRECTION, "M");
                 break;

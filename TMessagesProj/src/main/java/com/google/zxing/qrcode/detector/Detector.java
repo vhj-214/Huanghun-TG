@@ -211,8 +211,7 @@ public class Detector {
         dimension--;
         break;
       case 3:
-        dimension += 2;
-        break;
+        throw NotFoundException.getNotFoundInstance();
     }
     return dimension;
   }

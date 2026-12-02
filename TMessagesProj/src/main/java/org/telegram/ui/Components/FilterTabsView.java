@@ -2231,4 +2231,8 @@ public class FilterTabsView extends FrameLayout {
         }
         finishAddingTabs(true);
     }
+    public void addTab(int id, int position, String title, boolean pinned, boolean locked, boolean selected) { addTab(id, position, title, null, pinned, locked, selected); }
+
+    protected void setExtraTabWidth(int extra) { }
+
 }

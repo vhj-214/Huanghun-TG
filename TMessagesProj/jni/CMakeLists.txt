@@ -57,6 +57,12 @@ set_target_properties(tde2e PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}
 add_library(tdutils STATIC IMPORTED)
 set_target_properties(tdutils PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/tde2e/${ANDROID_ABI}/libtdutils.a)
 
+# Official Telegram 13.4 Prisma syntax-highlighting engine.
+add_subdirectory(
+        prisma
+        ${CMAKE_CURRENT_BINARY_DIR}/prisma
+        EXCLUDE_FROM_ALL)
+
 #tgnet
 #add_library(mozjpeg STATIC
 #        mozjpeg/cjpeg.c mozjpeg/cdjpeg.c mozjpeg/rdgif.c mozjpeg/rdppm.c mozjpeg/rdjpeg.c mozjpeg/rdswitch.c mozjpeg/rdbmp.c
@@ -332,6 +338,8 @@ set(NATIVE_LIB "tmessages.49")
 #tmessages
 add_library(${NATIVE_LIB} SHARED
         jni.c
+        prisma/bridge/PrismaEngine.cpp
+        prisma/bridge/PrismaJni.cpp
         audio.c
         webm_encoder.c
         image.cpp
@@ -602,6 +610,7 @@ target_include_directories(${NATIVE_LIB} PUBLIC
         tgcalls/
         webrtc/
         tde2e/include
+        prisma/bridge
 )
 
 target_link_options(${NATIVE_LIB} PRIVATE "-Wl,-z,max-page-size=16384")
@@ -613,6 +622,7 @@ target_link_libraries(${NATIVE_LIB}
         tgcalls_tp
 #        mozjpeg
         tgnet
+        prisma
         flac
         rlottie
         sqlite

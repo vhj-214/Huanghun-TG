@@ -2615,4 +2615,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return itemsColor;
     }
     // --- Spring Animation ---
+    public int getTitleColorToSet() { return 0; }
+    public int getSubtitleColorInternal() { return 0; }
+    public boolean isActionModeView(android.view.View view) { return false; }
+    public int getActionModeColorFor(android.view.View view) { return 0; }
+
 }

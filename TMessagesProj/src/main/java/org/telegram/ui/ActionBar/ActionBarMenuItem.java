@@ -2767,4 +2767,6 @@ public class ActionBarMenuItem extends FrameLayout {
         cell.setLayoutParams(layoutParams);
         return cell;
     }
+    public void onOverlayMenuClosed() { }
+
 }

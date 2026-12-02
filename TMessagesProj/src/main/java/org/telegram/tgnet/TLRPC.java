@@ -9049,10 +9049,10 @@ public class TLRPC {
             stream.writeByteArray(random);
         }
     }
-    
+
     public static class DisallowedGiftsSettings extends TLObject {
         public static final int constructor = 0x71f276c4;
-        
+
         public int flags;
         public boolean disallow_unlimited_stargifts;
         public boolean disallow_limited_stargifts;
@@ -25887,10 +25887,10 @@ public class TLRPC {
             stream.writeInt32(constructor);
         }
     }
-    
+
     public static class TL_messageActionSuggestBirthday extends MessageAction {
         public static final int constructor = 0x2c8f2a25;
-        
+
         public TL_account.TL_birthday birthday;
 
         @Override
@@ -30309,7 +30309,7 @@ public class TLRPC {
             }
         }
     }
-    
+
     public static class TL_inputMediaTodo extends InputMedia {
         public static final int constructor = 0x9fc55fde;
 
@@ -35689,7 +35689,7 @@ public class TLRPC {
         public TL_pendingSuggestion custom_pending_suggestion;
         public ArrayList<Chat> chats = new ArrayList<>();
         public ArrayList<User> users = new ArrayList<>();
-        
+
         public void readParams(InputSerializedData stream, boolean exception) {
             flags = stream.readInt32(exception);
             proxy = hasFlag(flags, FLAG_0);
@@ -35738,7 +35738,7 @@ public class TLRPC {
 
     public static class TL_pendingSuggestion extends TLObject {
         public static final int constructor = 0xe7e82e12;
-        
+
         public String suggestion;
         public TL_textWithEntities title;
         public TL_textWithEntities description;
@@ -38515,7 +38515,7 @@ public class TLRPC {
 
     public static class TL_channelAdminLogEventActionToggleAutotranslation extends ChannelAdminLogEventAction {
         public static final int constructor = 0xc517f77e;
-        
+
         public boolean new_value;
 
         public void readParams(InputSerializedData stream, boolean exception) {
@@ -54862,7 +54862,7 @@ public class TLRPC {
             }
         }
     }
-    
+
     public static class TL_messages_declineUrlAuth extends TLMethod<Bool> {
         public static final int constructor = 0x35436bbc;
 
@@ -65043,10 +65043,10 @@ public class TLRPC {
             stream.writeInt32(users);
         }
     }
-    
+
     public static class TL_inputStorePaymentAuthCode extends InputStorePaymentPurpose {
         public static final int constructor = 0x3fc18057;
-        
+
         public int flags;
         public boolean restore;
         public String phone_number;
@@ -65253,7 +65253,7 @@ public class TLRPC {
 
     public static class TL_inputInvoiceStarGiftPrepaidUpgrade extends InputInvoice {
         public static final int constructor = 0x9a0b48b8;
-        
+
         public InputPeer peer;
         public String hash;
 
@@ -65268,7 +65268,7 @@ public class TLRPC {
             stream.writeString(hash);
         }
     }
-    
+
     public static class TL_inputInvoicePremiumAuthCode extends InputInvoice {
         public static final int constructor = 0x3e77f614;
 
@@ -65578,7 +65578,7 @@ public class TLRPC {
 
     public static class TL_messageMediaToDo extends MessageMedia {
         public static final int constructor = 0x8a53b014;
-        
+
         public TodoList todo;
         public ArrayList<TodoCompletion> completions = new ArrayList<>();
 
@@ -67235,7 +67235,7 @@ public class TLRPC {
         public long background_emoji_id;
         public long collectible_id;
         public long gift_emoji_id;
-        
+
         public int accent_color;
         public ArrayList<Integer> colors;
         public int dark_accent_color;
@@ -67319,7 +67319,7 @@ public class TLRPC {
             }
         }
     }
-    
+
     public static class TL_inputPeerColorCollectible extends PeerColor {
         public static final int constructor = 0xb8ea86a9;
 
@@ -69112,7 +69112,7 @@ public class TLRPC {
 
     public static class TL_sponsoredPeer extends TLObject {
         public static final int constructor = 0xc69708d3;
-        
+
         public int flags;
         public byte[] random_id;
         public Peer peer;
@@ -69215,7 +69215,7 @@ public class TLRPC {
             stream.writeString(q);
         }
     }
-    
+
     public static class TL_channels_toggleAutotranslation extends TLObject {
         public static final int constructor = 0x167fc0a1;
 
@@ -69237,7 +69237,7 @@ public class TLRPC {
 
     public static class TL_channels_getMessageAuthor extends TLObject {
         public static final int constructor = 0xece2a0e6;
-        
+
         public InputChannel channel;
         public int id;
 
@@ -69336,7 +69336,7 @@ public class TLRPC {
 
     public static class TodoItem extends TLObject {
         public static final int constructor = 0xcba9a52f;
-        
+
         public int id;
         public TL_textWithEntities title;
 
@@ -69358,10 +69358,10 @@ public class TLRPC {
             title.serializeToStream(stream);
         }
     }
-    
+
     public static class TodoList extends TLObject {
         public static final int constructor = 0x49b92a26;
-        
+
         public int flags;
         public boolean others_can_append;
         public boolean others_can_complete;
@@ -69451,10 +69451,10 @@ public class TLRPC {
             stream.writeInt32(date);
         }
     }
-    
+
     public static class TL_messages_toggleTodoCompleted extends TLObject {
         public static final int constructor = 0xd3e03124;
-        
+
         public InputPeer peer;
         public int msg_id;
         public ArrayList<Integer> completed = new ArrayList<>();
@@ -69498,7 +69498,7 @@ public class TLRPC {
 
     public static class SearchPostsFlood extends TLObject {
         public static final int constructor = 0x3e0b5b6a;
-        
+
         public int flags;
         public boolean query_is_free;
         public int total_daily;
@@ -69539,7 +69539,7 @@ public class TLRPC {
 
     public static class TL_channels_checkSearchPostsFlood extends TLObject {
         public static final int constructor = 0x22567115;
-        
+
         public int flags;
         public String query;
 
@@ -69705,10 +69705,10 @@ public class TLRPC {
             Vector.serialize(stream, documents);
         }
     }
-    
+
     public static class TL_getSavedMusic extends TLObject {
         public static final int constructor = 0x788d7fe3;
-        
+
         public InputUser id;
         public int offset;
         public int limit;
@@ -69768,7 +69768,7 @@ public class TLRPC {
 
     public static class TL_account_saveMusic extends TLObject {
         public static final int constructor = 0xb26732a9;
-        
+
         public int flags;
         public boolean unsave;
         public InputDocument id;
@@ -69911,7 +69911,7 @@ public class TLRPC {
             slug = stream.readString(exception);
         }
     }
-    
+
     public static class TL_checkPaidAuth extends TLObject {
         public static final int constructor = 0x56e59f9c;
 
@@ -70008,10 +70008,10 @@ public class TLRPC {
             return TLdeserialize(TL_keyboardButtonStyle.class, result, stream, constructor, exception);
         }
     }
-    
+
     public static class TL_messages_emojiGameOutcome extends TLObject {
         public static final int constructor = 0xda2ad647;
-        
+
         public byte[] seed;
         public long stake_ton_amount;
         public long ton_amount;
@@ -70036,7 +70036,7 @@ public class TLRPC {
             stream.writeInt64(ton_amount);
         }
     }
-    
+
     public static class EmojiGameInfo extends TLObject {
         public static EmojiGameInfo TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
             return TLdeserialize(EmojiGameInfo.class, fromConstructor(constructor), stream, constructor, exception);
@@ -70062,7 +70062,7 @@ public class TLRPC {
 
     public static class TL_emojiGameDiceInfo extends EmojiGameInfo {
         public static final int constructor = 0x44e56023;
-        
+
         public int flags;
         public String game_hash;
         public long prev_stake;
@@ -70098,7 +70098,7 @@ public class TLRPC {
 
     public static class TL_messages_getEmojiGameInfo extends TLMethod<EmojiGameInfo> {
         public static final int constructor = 0xfb7e8ca7;
-        
+
         @Override
         public EmojiGameInfo deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
             return EmojiGameInfo.TLdeserialize(stream, constructor, exception);
@@ -70112,7 +70112,7 @@ public class TLRPC {
 
     public static class TL_messages_summarizeText extends TLMethod<TL_textWithEntities> {
         public static final int constructor = 0xabbbd346;
-        
+
         public int flags;
         public InputPeer peer;
         public int id;
@@ -70138,7 +70138,7 @@ public class TLRPC {
             }
         }
     }
-    
+
     public static class TL_channels_getFutureCreatorAfterLeave extends TLMethod<User> {
         public static final int constructor = 0xa00918af;
 
@@ -70155,10 +70155,10 @@ public class TLRPC {
             channel.serializeToStream(stream);
         }
     }
-    
+
     public static class TL_messages_editChatParticipantRank extends TLMethod<Updates> {
         public static final int constructor = 0xa00f32b0;
-        
+
         public InputPeer peer;
         public InputPeer participant;
         public String rank;
@@ -70186,6 +70186,13 @@ public class TLRPC {
         public int active_time_in_view_ms;
         public int height_to_viewport_ratio_permille;
         public int seen_range_ratio_permille;
+        // Optional Feed recommendation metadata used by the current official client.
+        public int flags;
+        public String surface;
+        public int event_time;
+        public long recommendation_id;
+        public int recommendation_rank;
+        public String recommendation_role;
 
         public static TL_inputMessageReadMetric TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
             final TL_inputMessageReadMetric result = constructor != TL_inputMessageReadMetric.constructor ? null : new TL_inputMessageReadMetric();
@@ -70810,4 +70817,104 @@ public class TLRPC {
             }
         }
     }
+
+    public static class TL_inputFeedEvent extends TLObject {
+            public static final int constructor = 0x6f89170e;
+
+            public InputPeer peer;
+            public int msg_id;
+            public String action;
+            public String surface;
+            public int flags;
+            public long recommendation_id;
+            public int recommendation_rank;
+            public String recommendation_role;
+            public String kind;
+            public int duration_ms;
+            public int event_time;
+            public long random_id;
+
+            public static TL_inputFeedEvent TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
+                final TL_inputFeedEvent result = constructor != TL_inputFeedEvent.constructor ? null : new TL_inputFeedEvent();
+                return TLdeserialize(TL_inputFeedEvent.class, result, stream, constructor, exception);
+            }
+
+            @Override
+            public void readParams(InputSerializedData stream, boolean exception) {
+                peer = InputPeer.TLdeserialize(stream, stream.readInt32(exception), exception);
+                msg_id = stream.readInt32(exception);
+                action = stream.readString(exception);
+                surface = stream.readString(exception);
+                flags = stream.readInt32(exception);
+                if (hasFlag(flags, FLAG_0)) {
+                    recommendation_id = stream.readInt64(exception);
+                }
+                if (hasFlag(flags, FLAG_1)) {
+                    recommendation_rank = stream.readInt32(exception);
+                }
+                if (hasFlag(flags, FLAG_2)) {
+                    recommendation_role = stream.readString(exception);
+                }
+                if (hasFlag(flags, FLAG_3)) {
+                    kind = stream.readString(exception);
+                }
+                if (hasFlag(flags, FLAG_4)) {
+                    duration_ms = stream.readInt32(exception);
+                }
+                if (hasFlag(flags, FLAG_5)) {
+                    event_time = stream.readInt32(exception);
+                }
+                if (hasFlag(flags, FLAG_6)) {
+                    random_id = stream.readInt64(exception);
+                }
+            }
+
+            @Override
+            public void serializeToStream(OutputSerializedData stream) {
+                stream.writeInt32(constructor);
+                peer.serializeToStream(stream);
+                stream.writeInt32(msg_id);
+                stream.writeString(action);
+                stream.writeString(surface);
+                stream.writeInt32(flags);
+                if (hasFlag(flags, FLAG_0)) {
+                    stream.writeInt64(recommendation_id);
+                }
+                if (hasFlag(flags, FLAG_1)) {
+                    stream.writeInt32(recommendation_rank);
+                }
+                if (hasFlag(flags, FLAG_2)) {
+                    stream.writeString(recommendation_role);
+                }
+                if (hasFlag(flags, FLAG_3)) {
+                    stream.writeString(kind);
+                }
+                if (hasFlag(flags, FLAG_4)) {
+                    stream.writeInt32(duration_ms);
+                }
+                if (hasFlag(flags, FLAG_5)) {
+                    stream.writeInt32(event_time);
+                }
+                if (hasFlag(flags, FLAG_6)) {
+                    stream.writeInt64(random_id);
+                }
+            }
+        }
+
+    public static class TL_messages_reportFeedEvents extends TLMethod<Bool> {
+            public static final int constructor = 0xe4a2d5d0;
+
+            public ArrayList<TL_inputFeedEvent> events = new ArrayList<>();
+
+            @Override
+            public void serializeToStream(OutputSerializedData stream) {
+                stream.writeInt32(constructor);
+                Vector.serialize(stream, events);
+            }
+
+            @Override
+            public Bool deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
+                return Bool.TLdeserialize(stream, constructor, exception);
+            }
+        }
 }

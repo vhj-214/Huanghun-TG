@@ -12,7 +12,7 @@ class PopupBuilder @JvmOverloads constructor(anchor: View, dialog: Boolean = fal
 
         setAnchor(anchor)
 
-        isShowOnTop = dialog
+        setShowOnTop(dialog)
 
         isVerticalScrollBarEnabled = true
 

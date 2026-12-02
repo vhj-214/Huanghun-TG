@@ -197,9 +197,7 @@ public class QRCodeBottomSheet extends BottomSheet {
         setBackgroundColor(getThemedColor(Theme.key_dialogBackground));
     }
 
-    @Override
     public void onThemeColorsChanged() {
-        super.onThemeColorsChanged();
         updateColors();
     }
 }

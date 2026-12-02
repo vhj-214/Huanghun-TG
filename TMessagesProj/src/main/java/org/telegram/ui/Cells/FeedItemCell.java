@@ -1032,7 +1032,6 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
     private boolean drawingScrim, scrimHidden;
 
     // Lifted into a menu: gone from the screen, still in the list for the glass over it (see the feed list's drawChild).
-    @Override
     public void setScrimHidden(boolean hidden) {
         if (scrimHidden == hidden) return;
         scrimHidden = hidden;

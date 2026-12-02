@@ -26,6 +26,7 @@ public class NotificationCenter {
 
     private final static long EXPIRE_NOTIFICATIONS_TIME = 5017;
     private static int totalEvents = 1;
+    public static final int channelNewsUpdated = totalEvents++;
 
     public static final int didReceiveNewMessages = totalEvents++;
     public static final int updateInterfaces = totalEvents++;
@@ -755,6 +756,8 @@ public class NotificationCenter {
     }
 
 
+    public void addWeakObserver(NotificationCenterDelegate observer, int id) { addObserver(observer, id); }
+
     public void addObserver(NotificationCenterDelegate observer, int id) {
         if (BuildVars.DEBUG_VERSION) {
             if (Thread.currentThread() != ApplicationLoader.applicationHandler.getLooper().getThread()) {
@@ -794,6 +797,8 @@ public class NotificationCenter {
         }
         return new ArrayList<>();
     }
+
+    public void removeWeakObserver(NotificationCenterDelegate observer, int id) { removeObserver(observer, id); }
 
     public void removeObserver(NotificationCenterDelegate observer, int id) {
         if (BuildVars.DEBUG_VERSION) {

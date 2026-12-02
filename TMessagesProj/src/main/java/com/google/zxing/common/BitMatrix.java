@@ -39,7 +39,6 @@ public final class BitMatrix implements Cloneable {
   private final int height;
   private final int rowSize;
   private final int[] bits;
-  private final int multiple;
 
   /**
    * Creates an empty square {@code BitMatrix}.
@@ -47,7 +46,7 @@ public final class BitMatrix implements Cloneable {
    * @param dimension height and width
    */
   public BitMatrix(int dimension) {
-    this(dimension, dimension, 1);
+    this(dimension, dimension);
   }
 
   /**
@@ -56,13 +55,12 @@ public final class BitMatrix implements Cloneable {
    * @param width bit matrix width
    * @param height bit matrix height
    */
-  public BitMatrix(int width, int height, int multiple) {
+  public BitMatrix(int width, int height) {
     if (width < 1 || height < 1) {
       throw new IllegalArgumentException("Both dimensions must be greater than 0");
     }
     this.width = width;
     this.height = height;
-    this.multiple = multiple;
     this.rowSize = (width + 31) / 32;
     bits = new int[rowSize * height];
   }
@@ -72,7 +70,6 @@ public final class BitMatrix implements Cloneable {
     this.height = height;
     this.rowSize = rowSize;
     this.bits = bits;
-    this.multiple = 1;
   }
 
   /**
@@ -84,7 +81,7 @@ public final class BitMatrix implements Cloneable {
   public static BitMatrix parse(boolean[][] image) {
     int height = image.length;
     int width = image[0].length;
-    BitMatrix bits = new BitMatrix(width, height, 1);
+    BitMatrix bits = new BitMatrix(width, height);
     for (int i = 0; i < height; i++) {
       boolean[] imageI = image[i];
       for (int j = 0; j < width; j++) {
@@ -144,7 +141,7 @@ public final class BitMatrix implements Cloneable {
       nRows++;
     }
 
-    BitMatrix matrix = new BitMatrix(rowLength, nRows, 1);
+    BitMatrix matrix = new BitMatrix(rowLength, nRows);
     for (int i = 0; i < bitsPos; i++) {
       if (bits[i]) {
         matrix.set(i % rowLength, i / rowLength);
@@ -407,10 +404,6 @@ public final class BitMatrix implements Cloneable {
    */
   public int getHeight() {
     return height;
-  }
-
-  public int getMultiple() {
-    return multiple;
   }
 
   /**

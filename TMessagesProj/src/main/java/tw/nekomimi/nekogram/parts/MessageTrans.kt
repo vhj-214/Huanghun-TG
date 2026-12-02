@@ -268,7 +268,7 @@ fun ChatActivity.translateMessages(
 
     // Mark messages as translating
     messagesToTranslate.forEach { msg ->
-        messageHelper.detectLanguageNow(msg)
+        MessageHelper.getInstance(currentAccount).detectLanguageNow(msg)
         translateController.addAsTranslatingItem(msg)
         translateController.addAsManualTranslate(msg)
         notificationCenter.postNotificationName(NotificationCenter.messageTranslating, msg)
@@ -483,7 +483,7 @@ private suspend fun ChatActivity.finalizeTranslation(
     val keepOriginal = MessageHelper.shouldKeepOriginalForManualTranslation(translatorMode)
     if (msg.isRich) {
         withContext(Dispatchers.Main) {
-            messageHelper.resetMessageContent(dialogId, msg)
+            MessageHelper.getInstance(currentAccount).resetMessageContent(dialogId, msg)
         }
     } else if (msg.messageOwner.summarizedOpen) {
         AndroidUtilities.runOnUIThread {
@@ -494,14 +494,14 @@ private suspend fun ChatActivity.finalizeTranslation(
         // Rebuild the message text for every sender. The notification-only path used by
         // incoming messages does not refresh an outgoing message bubble after manual translation.
         withContext(Dispatchers.Main) {
-            messageHelper.resetMessageContent(dialogId, msg)
+            MessageHelper.getInstance(currentAccount).resetMessageContent(dialogId, msg)
             postTranslatedNotification(msg)
             notificationCenter.postNotificationName(NotificationCenter.updateInterfaces, 0)
         }
     } else {
         withContext(Dispatchers.Main) {
             clearTranslated(msg, currentAccount, false)
-            messageHelper.resetMessageContent(dialogId, msg)
+            MessageHelper.getInstance(currentAccount).resetMessageContent(dialogId, msg)
         }
     }
 }
@@ -528,7 +528,7 @@ private fun ChatActivity.hideTranslation(
     msg.messageOwner.translatedMessage = null
     if (msg.isRich) {
         AndroidUtilities.runOnUIThread {
-            messageHelper.resetMessageContent(dialogId, msg)
+            MessageHelper.getInstance(currentAccount).resetMessageContent(dialogId, msg)
         }
         return
     }
@@ -536,7 +536,7 @@ private fun ChatActivity.hideTranslation(
     AndroidUtilities.runOnUIThread {
         // Reset the text for all senders so toggling translation off restores the
         // original content in both incoming and outgoing message bubbles.
-        messageHelper.resetMessageContent(dialogId, msg)
+        MessageHelper.getInstance(currentAccount).resetMessageContent(dialogId, msg)
         postTranslatedNotification(msg)
         notificationCenter.postNotificationName(NotificationCenter.updateInterfaces, 0)
     }
@@ -568,7 +568,7 @@ private fun ChatActivity.applyCachedTranslations(
             msg.messageOwner.translated = true
             msg.messageOwner.translatedToLanguage = targetLanguage
             AndroidUtilities.runOnUIThread {
-                messageHelper.resetMessageContent(dialogId, msg)
+                MessageHelper.getInstance(currentAccount).resetMessageContent(dialogId, msg)
             }
             return@forEach
         }
@@ -598,17 +598,17 @@ private fun ChatActivity.applyCachedTranslations(
                 }
 
                 msg.isPoll -> {
-                    messageHelper.resetMessageContent(dialogId, msg)
+                    MessageHelper.getInstance(currentAccount).resetMessageContent(dialogId, msg)
                 }
 
                 MessageHelper.shouldKeepOriginalForManualTranslation(translatorMode) -> {
-                    messageHelper.resetMessageContent(dialogId, msg)
+                    MessageHelper.getInstance(currentAccount).resetMessageContent(dialogId, msg)
                 }
 
                 else -> {
                     // Cached translations need the same text rebuild as fresh translations,
                     // including for bubbles sent by the current account.
-                    messageHelper.resetMessageContent(dialogId, msg)
+                    MessageHelper.getInstance(currentAccount).resetMessageContent(dialogId, msg)
                     postTranslatedNotification(msg)
                     notificationCenter.postNotificationName(
                         NotificationCenter.updateInterfaces, 0

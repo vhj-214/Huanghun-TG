@@ -17,6 +17,11 @@ import me.vkryl.core.reference.ReferenceList;
 
 public class BlurredBackgroundDrawableViewFactory {
 
+    /** Official glass-source hook; legacy factories do not need to implement it. */
+    public interface DrawableOwner {
+        void attachDrawable(BlurredBackgroundDrawable drawable);
+    }
+
     private final BlurredBackgroundSource source;
 
     public BlurredBackgroundDrawableViewFactory(BlurredBackgroundSource source) {

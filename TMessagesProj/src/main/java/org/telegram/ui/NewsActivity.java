@@ -232,7 +232,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         modeToggle = menu.addItem(MODE_TOGGLE, expandedMode ? R.drawable.news_compact : R.drawable.news_expanded);
         updateModeToggle(false);
         FrameLayout root = new FrameLayout(context) {
-            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 updateListPaddings();
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             }
@@ -450,7 +450,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         subtitle.setGravity(Gravity.CENTER);
 
         LinearLayout content = new LinearLayout(context) {
-            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 // Shrink, then drop, the sticker when the keyboard leaves too little height.
                 int available = MeasureSpec.getSize(heightMeasureSpec);
                 if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
@@ -535,7 +535,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private static org.telegram.ui.Components.RLottieDrawable toggleLottie(int res, View parent) {
-        org.telegram.ui.Components.RLottieDrawable drawable = new org.telegram.ui.Components.RLottieDrawable(res, dp(24), dp(24));
+        org.telegram.ui.Components.RLottieDrawable drawable = new org.telegram.ui.Components.RLottieDrawable(res, null, dp(24), dp(24));
         drawable.setMasterParent(parent);
         drawable.setAllowDecodeSingleFrame(true);
         drawable.setPlayInDirectionOfCustomEndFrame(true);
@@ -673,10 +673,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     @Override public boolean isSupportEdgeToEdge() { return true; }
 
-    @Override protected boolean useSimpleActionBar() { return true; }
+    protected boolean useSimpleActionBar() { return true; }
 
     // The feed runs under the glass header and tab bar: a lifted post passes under their pills.
-    @Override public boolean clipsScrimUnderOccluders() { return true; }
+    public boolean clipsScrimUnderOccluders() { return true; }
 
     @Override public BlurredBackgroundSourceRenderNode getGlassSource() {
         return null;
@@ -823,7 +823,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         list.invalidate();
     }
 
-    @Override public void onParentTabAppear() {
+    public void onParentTabAppear() {
         if (searchResultsVisible) cascade(feeds[SEARCH].list);
         else if (pager != null) cascade(feeds[pager.getCurrentPosition()].list);
     }
@@ -1286,7 +1286,6 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         MessageObject first = media.get(0);
         PhotoViewer.getInstance().setParentActivity(this);
         boolean opened = PhotoViewer.getInstance().openPhoto(media, index, first.getDialogId(), 0, 0, new PhotoViewer.EmptyPhotoViewerProvider() {
-            @Override
             public void willShowInChat(ChatActivity chat) {
                 prepareChat(page, post, chat); // as a tap on the post
             }
@@ -1686,9 +1685,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // (the header's and the tab bar's pills), which would otherwise lose it and get it back in one frame.
         private boolean capturing;
 
-        @Override protected void captureChild(Canvas canvas, View child, long drawingTime) {
+        protected void captureChild(Canvas canvas, View child, long drawingTime) {
             capturing = true;
-            super.captureChild(canvas, child, drawingTime);
+            child.draw(canvas);
             capturing = false;
         }
 
@@ -1927,7 +1926,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      */
     private FilterTabsView createTabs(Context context) {
         FilterTabsView view = new FilterTabsView(context, resourceProvider) {
-            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 int width = 2 * dp(23.5f - 12) + getPaddingLeft() + getPaddingRight(), tabs = 0;
                 for (int i = 0; i < getTabsCount(); i++) tabs += getTab(i).getWidth(false) + dp(24);
                 // each tab 25% wider than its text + padding (designer 11-20)

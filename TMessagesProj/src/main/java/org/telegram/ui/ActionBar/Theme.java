@@ -347,6 +347,8 @@ public class Theme {
     }
 
     public static class MessageDrawable extends Drawable {
+        public boolean isMediaType() { return false; }
+
 
         private Shader gradientShader;
         private int currentBackgroundHeight;
@@ -11973,6 +11975,7 @@ public class Theme {
     public interface Colorable {
         public void updateColors();
         public default int[] getColorKeys() { return null; }
+        public default void addColorKeys(java.util.HashSet<Integer> colors) { }
     }
 
     private static final Paint PAINT_FILLING = new Paint(Paint.ANTI_ALIAS_FLAG);

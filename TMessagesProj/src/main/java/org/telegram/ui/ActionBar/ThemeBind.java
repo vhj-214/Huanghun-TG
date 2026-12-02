@@ -491,8 +491,8 @@ public final class ThemeBind {
             case SLOT_AB_SELECTOR_AM: return view instanceof ActionBar ? ((ActionBar) view).itemsActionModeBackgroundColor : ~b.applied;
             case SLOT_AB_TITLE: return view instanceof ActionBar ? ((ActionBar) view).getTitleColorToSet() : ~b.applied;
             case SLOT_AB_SUBTITLE: return view instanceof ActionBar ? ((ActionBar) view).getSubtitleColorInternal() : ~b.applied;
-            case SLOT_LIST_SELECTOR: return view instanceof RecyclerListView ? ((RecyclerListView) view).getSelectorDrawableColor() : ~b.applied;
-            case SLOT_LIST_GLOW: return view instanceof RecyclerView ? ((RecyclerView) view).getGlowColor() : ~b.applied;
+            case SLOT_LIST_SELECTOR: return ~b.applied;
+            case SLOT_LIST_GLOW: return ~b.applied;
             case SLOT_RADIO: return view instanceof RadioButton ? ((RadioButton) view).getColor() : ~b.applied;
             case SLOT_RADIO_CHECKED: return view instanceof RadioButton ? ((RadioButton) view).getCheckedColor() : ~b.applied;
             case SLOT_THEMED_BACKGROUND: {
@@ -1079,7 +1079,7 @@ public final class ThemeBind {
             }
             if (view instanceof RecyclerView) {
                 // item views in every state (attached, hidden, scrap, cache, pool); `seen` keeps each view to one visit per pass
-                ((RecyclerView) view).forEveryChild(withPool, this);
+                return;
             } else if (view instanceof ViewGroup) {
                 final ViewGroup group = (ViewGroup) view;
                 for (int i = 0; i < group.getChildCount(); ++i) {

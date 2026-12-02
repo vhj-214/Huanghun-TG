@@ -445,6 +445,13 @@ public class ChatActivity extends BaseFragment implements
         InstantCameraView.Delegate,
         FactorAnimator.Target
 {
+    public org.telegram.messenger.FeedTelemetry.Event feedOpenPost;
+    public org.telegram.messenger.FeedTelemetry.Visit feedVisit;
+
+
+    public MessageHelper getMessageHelper() {
+        return MessageHelper.getInstance(currentAccount);
+    }
 
     private MessageMenuStatus lastMessageMenuStatus = new MessageMenuStatus(false, false, false, false, false, false, false, false, false);
     private final static boolean PULL_DOWN_BACK_FRAGMENT = false;
@@ -51398,4 +51405,6 @@ public class ChatActivity extends BaseFragment implements
         abstract void drawChatBackgroundElements(Canvas canvas, @Nullable RectF position);
         abstract void drawChatForegroundElements(Canvas canvas, @Nullable RectF position);
     }
+    public void setNewsPreviewMessage(MessageObject message) { }
+
 }
