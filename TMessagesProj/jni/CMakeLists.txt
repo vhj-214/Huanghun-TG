@@ -334,12 +334,17 @@ include_directories(${ANDROID_NDK}/sources/android/cpufeatures)
 add_library(cpufeatures ${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c)
 
 set(NATIVE_LIB "tmessages.49")
-
 #tmessages
+set(PRISMA_BRIDGE_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaEngine.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaJni.cpp")
+set_property(SOURCE ${PRISMA_BRIDGE_SOURCES} APPEND PROPERTY
+        COMPILE_OPTIONS -std=c++17 -fexceptions -frtti)
+set_property(SOURCE ${PRISMA_BRIDGE_SOURCES} APPEND PROPERTY
+        COMPILE_DEFINITIONS BOOST_REGEX_STANDALONE)
 add_library(${NATIVE_LIB} SHARED
         jni.c
-        prisma/bridge/PrismaEngine.cpp
-        prisma/bridge/PrismaJni.cpp
+        ${PRISMA_BRIDGE_SOURCES}
         audio.c
         webm_encoder.c
         image.cpp

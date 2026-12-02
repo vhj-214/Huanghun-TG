@@ -29,6 +29,10 @@ add_library(prisma STATIC
     "${PRISMA_CORE_DIR}/TokenList.cpp")
 set_target_properties(prisma PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(prisma PUBLIC cxx_std_17)
+# The legacy Nagram JNI build passes -std=c++14 through CMAKE_CXX_FLAGS, which
+# overrides CMake's language-level detection. Prisma (as in official 13.4.0)
+# uses C++17 features, so pin the standard after those global flags.
+set_target_properties(prisma PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 # BudgetedPosition is twice the size of a pointer, which makes a saved state up to half as big
 # again, and Boost's limit is on the blocks they fill: the limit in characters stays where it was.
 target_compile_definitions(prisma PRIVATE BOOST_REGEX_STANDALONE NDEBUG BOOST_REGEX_MAX_BLOCKS=1536)
@@ -38,5 +42,5 @@ target_include_directories(prisma PUBLIC
 # Highlighting has a time limit, so its speed must not depend on the build type:
 # -O0 is 4-5 times slower and -Oz 20-30% slower than -O2.
 target_compile_options(prisma PRIVATE
-    -O2 -fexceptions -frtti -fvisibility=hidden -fvisibility-inlines-hidden
+    -std=c++17 -O2 -fexceptions -frtti -fvisibility=hidden -fvisibility-inlines-hidden
     -include "${CMAKE_CURRENT_SOURCE_DIR}/bridge/PrismaIncludes.h")
