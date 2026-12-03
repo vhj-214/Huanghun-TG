@@ -57921,6 +57921,15 @@ public class TLRPC {
                 case TL_messageMediaToDo.constructor:
                     result = new TL_messageMediaToDo();
                     break;
+                case TL_messageMediaWidget.constructor:
+                    result = new TL_messageMediaWidget();
+                    break;
+                case TL_messageMediaWidget_layer233.constructor:
+                    result = new TL_messageMediaWidget_layer233();
+                    break;
+                case TL_messageMediaWidget_old.constructor:
+                    result = new TL_messageMediaWidget_old();
+                    break;
                 case 0xb5223b0f:
                     result = new TL_messageMediaPhoto_layer74();
                     break;
@@ -65613,6 +65622,113 @@ public class TLRPC {
             if (hasFlag(flags, FLAG_0)) {
                 Vector.serialize(stream, completions);
             }
+        }
+    }
+
+    public static class TL_messageMediaWidget extends MessageMedia {
+        public static final int constructor = 0x2238f214;
+
+        public boolean is_copy;
+        public boolean can_query;
+        public boolean background_query;
+        public int width;
+        public int height;
+        public byte[] payload;
+        public String public_data;
+        public long public_data_hash;
+        public String chat_data;
+        public long widget_id;
+
+        @Override
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            is_copy = hasFlag(flags, FLAG_0);
+            can_query = hasFlag(flags, FLAG_1);
+            background_query = hasFlag(flags, FLAG_2);
+            width = stream.readInt32(exception);
+            height = stream.readInt32(exception);
+            payload = stream.readByteArray(exception);
+            if (hasFlag(flags, FLAG_3)) {
+                public_data = stream.readString(exception);
+                public_data_hash = stream.readInt64(exception);
+            }
+            if (hasFlag(flags, FLAG_4)) {
+                chat_data = stream.readString(exception);
+            }
+            if (hasFlag(flags, FLAG_5)) {
+                widget_id = stream.readInt64(exception);
+            }
+        }
+
+        @Override
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, is_copy);
+            flags = setFlag(flags, FLAG_1, can_query);
+            flags = setFlag(flags, FLAG_2, background_query);
+            flags = setFlag(flags, FLAG_3, public_data != null);
+            flags = setFlag(flags, FLAG_4, chat_data != null);
+            flags = setFlag(flags, FLAG_5, widget_id != 0);
+            stream.writeInt32(flags);
+            stream.writeInt32(width);
+            stream.writeInt32(height);
+            stream.writeByteArray(payload);
+            if (hasFlag(flags, FLAG_3)) {
+                stream.writeString(public_data);
+                stream.writeInt64(public_data_hash);
+            }
+            if (hasFlag(flags, FLAG_4)) {
+                stream.writeString(chat_data);
+            }
+            if (hasFlag(flags, FLAG_5)) {
+                stream.writeInt64(widget_id);
+            }
+        }
+    }
+
+    // Layer 233 used byte arrays for public_data and chat_data and had no public_data_hash.
+    // Keep the legacy reader; serialization intentionally normalizes to the current TL shape.
+    public static class TL_messageMediaWidget_layer233 extends TL_messageMediaWidget {
+        public static final int constructor = 0xa831bf37;
+
+        @Override
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = stream.readInt32(exception);
+            is_copy = hasFlag(flags, FLAG_0);
+            can_query = hasFlag(flags, FLAG_1);
+            background_query = hasFlag(flags, FLAG_2);
+            width = stream.readInt32(exception);
+            height = stream.readInt32(exception);
+            payload = stream.readByteArray(exception);
+            if (hasFlag(flags, FLAG_3)) {
+                public_data = new String(stream.readByteArray(exception), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            if (hasFlag(flags, FLAG_4)) {
+                chat_data = new String(stream.readByteArray(exception), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            if (hasFlag(flags, FLAG_5)) {
+                widget_id = stream.readInt64(exception);
+            }
+        }
+    }
+
+    // Pre-release layer 233 had no flags; preserve that legacy cache format on write.
+    public static class TL_messageMediaWidget_old extends TL_messageMediaWidget {
+        public static final int constructor = 0xb7ed7b0d;
+
+        @Override
+        public void readParams(InputSerializedData stream, boolean exception) {
+            width = stream.readInt32(exception);
+            height = stream.readInt32(exception);
+            payload = stream.readByteArray(exception);
+        }
+
+        @Override
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stream.writeInt32(width);
+            stream.writeInt32(height);
+            stream.writeByteArray(payload);
         }
     }
 
