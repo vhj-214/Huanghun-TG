@@ -81,6 +81,7 @@ import org.telegram.ui.Components.LoadingDrawable;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ReplyMessageLine;
+import org.telegram.ui.Components.RichWidgetBlock;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.URLSpanBotCommand;
 import org.telegram.ui.Components.URLSpanMono;
@@ -223,7 +224,7 @@ public class RichMessageLayout {
     public boolean startsWithMedia() {
         if (blocks.isEmpty()) return false;
         final RichBlock first = blocks.get(0);
-        return first instanceof RichPhotoBlock || first instanceof RichVideoBlock || first instanceof RichCollageBlock || first instanceof RichSlideshowBlock;
+        return first instanceof RichPhotoBlock || first instanceof RichVideoBlock || first instanceof RichCollageBlock || first instanceof RichSlideshowBlock || first instanceof RichWidgetBlock;
     }
 
     private RichMessageLayout prev;
@@ -909,6 +910,11 @@ public class RichMessageLayout {
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockDivider) {
             final RichBlock block = new RichDividerBlock(this, padding, maxWidth);
+            blocks.add(block);
+            return block;
+        } else if (pageBlock instanceof TL_iv.pageBlockEmbed && RichWidgetBlock.supports((TL_iv.pageBlockEmbed) pageBlock)) {
+            final TL_iv.pageBlockEmbed embed = (TL_iv.pageBlockEmbed) pageBlock;
+            final RichBlock block = new RichWidgetBlock(this, padding, RichWidgetBlock.contentWidth(embed, maxWidth), embed, blocks.isEmpty());
             blocks.add(block);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockPhoto) {

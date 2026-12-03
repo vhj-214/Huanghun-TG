@@ -125,6 +125,7 @@
         android:hasFragileUserData="true"
         android:preserveLegacyExternalStorage="true"
         android:allowAudioPlaybackCapture="true"
+        android:zygotePreloadName="org.telegram.utils.twidget.WidgetEnginePreload"
         tools:replace="android:supportsRtl"
         android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true"
@@ -728,6 +729,22 @@
             android:value="5" />
 
         <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false" />
+
+        <!-- HTML widget execution is isolated: no permissions, files or network in the engine process. -->
+        <service
+            android:name="org.telegram.utils.twidget.WidgetEngineService"
+            android:process=":widgets"
+            android:isolatedProcess="true"
+            android:exported="false" />
+
+        <!-- App-zygote fork; falls back to the isolated service where unavailable. -->
+        <service
+            android:name="org.telegram.utils.twidget.WidgetEngineService$Forked"
+            android:process=":widgets"
+            android:isolatedProcess="true"
+            android:useAppZygote="true"
+            android:exported="false"
+            tools:targetApi="29" />
 
     </application>
 

@@ -249,3 +249,15 @@
 -keepattributes *Annotation*
 -dontoptimize
 -dontobfuscate
+
+
+# WidgetSandbox runtime: JNI_OnLoad RegisterNatives and native-worker callbacks.
+-keep class org.telegram.utils.twidget.WidgetSandboxNative { *; }
+-keepclasseswithmembers,includedescriptorclasses class org.telegram.utils.twidget.WidgetClientNative {
+    native <methods>;
+}
+-keep class org.telegram.utils.twidget.WidgetSandboxBackend { *; }
+-keep class org.telegram.utils.twidget.WidgetEngineBackend { *; }
+-keep class org.telegram.utils.twidget.WidgetEnginePreload { *; }
+-keep class org.telegram.utils.twidget.WidgetEngineService { *; }
+-keep class org.telegram.utils.twidget.WidgetEngineService$Forked { *; }

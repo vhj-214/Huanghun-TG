@@ -59,6 +59,7 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.utils.twidget.WidgetMedia;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Business.QuickRepliesController;
@@ -1846,6 +1847,8 @@ public class MessageObject {
     public boolean hasRtl;
     public float textXOffset;
     public RichMessageLayout richLayout;
+    /** Synthetic rich-message view of messageMediaWidget; it is not a server rich_message. */
+    private TL_iv.RichMessage widgetRichMessage;
     public boolean richCheckboxEcho; // next edit-echo for this message is our own checkbox toggle -> reuse layout, skip relayout
     public ArrayList<TextLayoutBlock> textLayoutBlocks;
     public boolean hasCode;
@@ -6637,7 +6640,8 @@ public class MessageObject {
         } else if (messageOwner instanceof TLRPC.TL_message || messageOwner instanceof TLRPC.TL_messageForwarded_old2) {
             if (isRestrictedMessage) {
                 type = TYPE_TEXT;
-            } else if (messageOwner.rich_message != null) {
+            } else if (messageOwner.rich_message != null || getMedia(messageOwner) instanceof TLRPC.TL_messageMediaWidget) {
+                // WidgetMedia supplies a synthetic rich message; keep it in the article layout pipeline.
                 type = TYPE_ARTICLE;
 //                contentType = 9;
             } else if (emojiAnimatedSticker != null || emojiAnimatedStickerId != null) {
@@ -8712,7 +8716,22 @@ public class MessageObject {
         if (translated && messageOwner.translatedRichMessage != null) {
             return messageOwner.translatedRichMessage;
         }
+        if (messageOwner.rich_message == null && getMedia(messageOwner) instanceof TLRPC.TL_messageMediaWidget) {
+            if (widgetRichMessage == null) {
+                widgetRichMessage = WidgetMedia.richMessage(this, (TLRPC.TL_messageMediaWidget) getMedia(messageOwner));
+            }
+            return widgetRichMessage;
+        }
         return messageOwner.rich_message;
+    }
+
+    /** Re-key the optimistic widget session after its server-assigned message id arrives. */
+    public void onWidgetMessageSent(int oldId) {
+        if (widgetRichMessage == null || !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaWidget)) return;
+        WidgetMedia.onMessageSent(currentAccount, getDialogId(), oldId, messageOwner.id);
+        widgetRichMessage = null;
+        generateLayout(null);
+        forceUpdate = true;
     }
 
     public void generateLayout(TLRPC.User fromUser) {

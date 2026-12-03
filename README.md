@@ -52,7 +52,9 @@ Official APKs use the following Android signing certificate:
     - Set your Google Maps API key in the `com.google.android.maps.v2.API_KEY` meta-data entry in `TMessagesProj/src/main/AndroidManifest.xml`.
     - Set `BaseRemoteHelper.CHANNEL_METADATA_ID` in `TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/remote/BaseRemoteHelper.java` to your metadata channel's numeric ID, without the `-100` prefix.
 
-6. Open the project in Android Studio to start building.
+6. Before building locally, install Rust via rustup (the Nova workspace pins Rust 1.99.1), add the Android Rust target(s) for the ABI(s) you build, and install Android NDK r27 or compatible with API 24 clang toolchains. Then run `TMessagesProj/jni/prebuild/build_nova.sh` (all four ABIs by default; pass `arm64-v8a`, `armeabi-v7a`, `x86`, or `x86_64` to build one ABI). The script requires the NDK to be discoverable through `ANDROID_NDK_HOME`, `ANDROID_NDK_ROOT`, `NDK_HOME`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT`; it uses Cargo's existing lockfile and does not install toolchains itself. It places the static libraries and header under `TMessagesProj/jni/prebuild/`, which the Gradle/CMake build requires.
+
+7. Open the project in Android Studio to start building.
 
 ## GitHub Actions Build
 

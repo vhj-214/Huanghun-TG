@@ -132,6 +132,7 @@ import java.util.HashMap;
 import java.util.List;
 
 import xyz.nextalone.nagram.helper.LocalPeerColorHelper;
+import xyz.nextalone.nagram.helper.LocalGramHelper;
 import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
 import xyz.nextalone.nagram.helper.LocalStarsHelper;
 
@@ -1768,57 +1769,53 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
     public void buy(TL_stars.TL_starGiftUnique gift, Utilities.Callback<Boolean> bought) {
         final long to = UserConfig.getInstance(currentAccount).getClientUserId();
-        if (localGiftPurchaseOnly) {
-            final long price = gift.getResellAmount(AmountUtils.Currency.STARS).asDecimal();
-            if (price <= 0) {
-                if (bought != null) {
-                    bought.run(false);
-                }
-                return;
-            }
-            if (!LocalStarsHelper.spend(currentAccount, price)) {
-                if (bought != null) {
-                    bought.run(false);
-                }
-                new StarsIntroActivity.StarsNeededSheet(
-                        getContext(), resourceProvider, price,
-                        StarsIntroActivity.StarsNeededSheet.TYPE_STAR_GIFT_BUY_RESALE,
-                        null, null, 0
-                ).show();
-                return;
-            }
-            LocalProfileGiftHelper.addLocalGift(to, gift, "");
-            LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, to);
-            if (bought != null) {
-                bought.run(true);
-            }
-            return;
-        }
         final AmountUtils.Currency currency = gift.resale_ton_only ?
                 AmountUtils.Currency.TON : AmountUtils.Currency.STARS;
-        StarsController.getInstance(currentAccount, currency).getResellingGiftForm(gift, to, form -> {
-            if (form == null) return;
-            final StarGiftSheet.PaymentFormState initial = new StarGiftSheet.PaymentFormState(currency, form);
-            final String giftName = gift.title + " #" + LocaleController.formatNumber(gift.num, ',');
-            final boolean[] buying = new boolean[1];
-            final StarGiftSheet.ResaleBuyTransferAlert sheet = new StarGiftSheet.ResaleBuyTransferAlert(getContext(), resourceProvider, gift, initial, currentAccount, to, giftName, false, (state, progress) -> {
-                buying[0] = true;
-                progress.init();
-                StarsController.getInstance(currentAccount, state.currency).buyResellingGift(state.form, gift, to, (status, err) -> {
-                    progress.end();
-                    if (bought != null) {
-                        bought.run(status);
-                    }
-                });
-            });
-            sheet.alertDialog.setOnDismissListener(di -> {
-                if (buying[0]) return;
-                if (bought != null) {
-                    bought.run(false);
-                }
-            });
-            sheet.show();
+        final StarGiftSheet.PaymentFormState initial = new StarGiftSheet.PaymentFormState(currency, gift.getResellAmount(currency));
+        if (initial.amount == null || initial.amount.asNano() <= 0L) {
+            if (bought != null) bought.run(false);
+            new AlertDialog.Builder(getContext(), resourceProvider)
+                    .setTitle("礼物价格不可用")
+                    .setMessage("没有可用的本地标价，因此未扣款且归属未更改。")
+                    .setPositiveButton(getString(R.string.OK), null)
+                    .show();
+            return;
+        }
+        final String giftName = gift.title + " #" + LocaleController.formatNumber(gift.num, ',');
+        final boolean[] buying = new boolean[1];
+        final StarGiftSheet.ResaleBuyTransferAlert sheet = new StarGiftSheet.ResaleBuyTransferAlert(getContext(), resourceProvider, gift, initial, currentAccount, to, giftName, false, (state, progress) -> {
+            buying[0] = true;
+            progress.init();
+            final long localAmount = state.currency == AmountUtils.Currency.TON
+                    ? Math.max(1L, (state.amount.asNano() + 999_999_999L) / 1_000_000_000L)
+                    : state.amount.asDecimal();
+            final boolean paidLocally = state.currency == AmountUtils.Currency.STARS
+                    ? LocalStarsHelper.spend(currentAccount, localAmount)
+                    : LocalGramHelper.spend(currentAccount, localAmount);
+            if (!paidLocally) {
+                progress.end();
+                buying[0] = false;
+                if (bought != null) bought.run(false);
+                new AlertDialog.Builder(getContext(), resourceProvider)
+                        .setTitle("本地余额不足")
+                        .setMessage("未扣款，礼物归属没有改变。")
+                        .setPositiveButton(getString(R.string.OK), null)
+                        .show();
+                return;
+            }
+            LocalProfileGiftHelper.transferLocalOwnership(currentAccount, to, gift);
+            ResaleGiftsFragment.onLocalGiftPurchased(currentAccount, gift);
+            progress.end();
+            BulletinFactory.of(this)
+                    .createSimpleBulletin(gift.getDocument(), "本地模拟购买成功", "仅本机记录；服务器和 TON 链所有权未改变。")
+                    .show();
+            if (bought != null) bought.run(true);
         });
+        sheet.alertDialog.setOnDismissListener(di -> {
+            if (buying[0]) return;
+            if (bought != null) bought.run(false);
+        });
+        sheet.show();
     }
 
     private boolean applyingName, applyingProfile;

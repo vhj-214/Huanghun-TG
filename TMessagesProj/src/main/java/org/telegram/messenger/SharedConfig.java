@@ -234,6 +234,7 @@ public class SharedConfig {
     public static boolean forceForumTabs;
     public static boolean fastWallpaperDisabled;
     public static boolean frameMetricsEnabled;
+    public static boolean widgetStaticLayers = true;
 
     public static String directShareHash;
 
@@ -523,6 +524,7 @@ public class SharedConfig {
                 editor.putBoolean("hasEmailLogin", hasEmailLogin);
                 editor.putBoolean("floatingDebugActive", isFloatingDebugActive);
                 editor.putBoolean("record_via_sco", recordViaSco);
+                editor.putBoolean("widgetStaticLayers", widgetStaticLayers);
                 editor.apply();
             } catch (Exception e) {
                 FileLog.e(e);
@@ -765,6 +767,7 @@ public class SharedConfig {
             debugViewMetrics = getSafeBoolean(preferences, "debugViewMetrics", false);
             photoHighQualityDefault = getSafeBoolean(preferences, "photoHighQualityDefault", false);
             photoLiveDefault = getSafeBoolean(preferences, "photoLiveDefault", false);
+            widgetStaticLayers = getSafeBoolean(preferences, "widgetStaticLayers", true);
 
             loadDebugConfig(preferences);
 

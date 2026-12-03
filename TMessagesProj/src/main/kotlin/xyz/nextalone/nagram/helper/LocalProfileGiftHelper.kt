@@ -7,6 +7,7 @@ import com.google.gson.reflect.TypeToken
 import org.telegram.messenger.DialogObject
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.NotificationCenter
+import org.telegram.messenger.UserObject
 import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.SerializedData
 import org.telegram.ui.Stars.StarsController
@@ -274,6 +275,36 @@ object LocalProfileGiftHelper {
         if (current.removeAll { it.collectibleId == cardId }) {
             saveData(userId, current)
         }
+    }
+
+    /**
+     * Records a resale purchase as a local-only ownership transfer. This changes
+     * only Huanghun's persisted profile/cache data; it never updates Telegram or TON.
+     */
+    @JvmStatic
+    fun transferLocalOwnership(currentAccount: Int, recipientId: Long, gift: TL_stars.TL_starGiftUnique) {
+        if (recipientId == 0L || gift.id == 0L) return
+        val previousOwnerId = gift.owner_id?.let { DialogObject.getPeerDialogId(it) } ?: 0L
+        if (previousOwnerId != recipientId) {
+            removeLocalGift(previousOwnerId, gift.id)
+        }
+        gift.owner_id = MessagesController.getInstance(currentAccount).getPeer(recipientId)
+        gift.owner_name = MessagesController.getInstance(currentAccount).getUser(recipientId)?.let { UserObject.getName(it) } ?: ""
+        gift.owner_address = null
+        gift.onchain_sale = false
+        gift.fixed_sale = false
+        gift.my_sale = false
+        gift.resell_amount = null
+        gift.availability_resale = 0L
+        addLocalGift(recipientId, gift, "")
+        notifyProfileGiftChanged(currentAccount, recipientId)
+    }
+
+    /** True when this device has a local profile record for the collectible. */
+    @JvmStatic
+    fun isLocallyOwnedGift(userId: Long, collectibleId: Long): Boolean {
+        if (userId == 0L || collectibleId == 0L) return false
+        return getDataForUser(userId).any { it.collectibleId == collectibleId }
     }
 
     /** Returns a compact local-only summary for the current account's purchased virtual gifts. */

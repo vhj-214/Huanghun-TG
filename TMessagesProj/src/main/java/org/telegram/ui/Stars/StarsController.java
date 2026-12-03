@@ -2622,197 +2622,27 @@ public class StarsController {
     }
 
     public void buyStarGift(TL_stars.StarGift gift, boolean anonymous, boolean upgraded, long dialogId, TLRPC.TL_textWithEntities text, Utilities.Callback2<Boolean, String> whenDone) {
-        buyStarGift(gift, anonymous, upgraded, dialogId, text, false, whenDone);
+        buyStarGift(gift, anonymous, upgraded, dialogId, text, true, whenDone);
     }
 
-    /** Official gift flow with an optional local-only payment substitute. */
+    /** All ordinary star-gift purchases are local simulations; the boolean is retained for source compatibility. */
     public void buyStarGift(TL_stars.StarGift gift, boolean anonymous, boolean upgraded, long dialogId, TLRPC.TL_textWithEntities text, boolean useLocalPayment, Utilities.Callback2<Boolean, String> whenDone) {
+        buyStarGift(gift, anonymous, upgraded, dialogId, text, true, -1L, whenDone);
+    }
+
+    /** Local-only purchase entry point; {@code useLocalPayment} is retained but cannot enable a server payment. */
+    public void buyStarGift(TL_stars.StarGift gift, boolean anonymous, boolean upgraded, long dialogId, TLRPC.TL_textWithEntities text, boolean useLocalPayment, long localPrice, Utilities.Callback2<Boolean, String> whenDone) {
         final Context context = LaunchActivity.instance != null ? LaunchActivity.instance : ApplicationLoader.applicationContext;
-        final Theme.ResourcesProvider resourcesProvider = getResourceProvider();
-
         if (gift == null || context == null) {
+            if (whenDone != null) whenDone.run(false, "PURCHASE_UNAVAILABLE");
             return;
         }
-
-        if (!useLocalPayment && !balanceAvailable()) {
-            getBalance(() -> {
-                if (!balanceAvailable()) {
-                    bulletinError("NO_BALANCE");
-                    if (whenDone != null) {
-                        whenDone.run(false, null);
-                    }
-                    return;
-                }
-                buyStarGift(gift, anonymous, upgraded, dialogId, text, useLocalPayment, whenDone);
-            });
+        final long stars = localPrice >= 0L ? localPrice : gift.stars + (upgraded ? gift.upgrade_stars : 0L);
+        if (stars <= 0L || !LocalStarsHelper.spend(currentAccount, stars)) {
+            if (whenDone != null) whenDone.run(false, "BALANCE_TOO_LOW");
             return;
         }
-
-        final String name = DialogObject.getName(currentAccount, dialogId);
-
-        final TLRPC.TL_inputInvoiceStarGift inputInvoice = new TLRPC.TL_inputInvoiceStarGift();
-        inputInvoice.hide_name = anonymous;
-        inputInvoice.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
-        inputInvoice.gift_id = gift.id;
-        inputInvoice.include_upgrade = upgraded;
-        if (text != null && !TextUtils.isEmpty(text.text)) {
-            inputInvoice.flags |= 2;
-            inputInvoice.message = text;
-        }
-
-        final TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
-        final JSONObject themeParams = BotWebViewSheet.makeThemeParams(resourcesProvider);
-        if (themeParams != null) {
-            req.theme_params = new TLRPC.TL_dataJSON();
-            req.theme_params.data = themeParams.toString();
-            req.flags |= 1;
-        }
-        req.invoice = inputInvoice;
-
-        final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-            if (!(res instanceof TLRPC.TL_payments_paymentFormStarGift)) {
-                bulletinError(err, "NO_PAYMENT_FORM");
-                whenDone.run(false, null);
-                return;
-            }
-
-            final TLRPC.TL_payments_paymentFormStarGift form = (TLRPC.TL_payments_paymentFormStarGift) res;
-            TL_stars.TL_payments_sendStarsForm req2 = new TL_stars.TL_payments_sendStarsForm();
-            req2.form_id = form.form_id;
-            req2.invoice = inputInvoice;
-            long _stars = 0;
-            for (TLRPC.TL_labeledPrice price : form.invoice.prices) {
-                _stars += price.amount;
-            }
-            final long stars = _stars;
-            if (useLocalPayment) {
-                if (!LocalStarsHelper.spend(currentAccount, stars)) {
-                    if (whenDone != null) {
-                        whenDone.run(false, "BALANCE_TOO_LOW");
-                    }
-                    return;
-                }
-                completeLocalStarGiftPurchase(gift, dialogId, stars, whenDone);
-                return;
-            }
-            ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (res2, err2) -> AndroidUtilities.runOnUIThread(() -> {
-                final BaseFragment fragment = LaunchActivity.getLastFragment();
-                BulletinFactory b = fragment != null && fragment.visibleDialog == null ? BulletinFactory.of(fragment) : BulletinFactory.global();
-
-                if (!(res2 instanceof TLRPC.TL_payments_paymentResult)) {
-                    if (err2 != null && "BALANCE_TOO_LOW".equals(err2.text)) {
-                        if (!MessagesController.getInstance(currentAccount).starsPurchaseAvailable()) {
-                            if (whenDone != null) {
-                                whenDone.run(false, null);
-                            }
-                            showNoSupportDialog(context, resourcesProvider);
-                            return;
-                        }
-                        final boolean[] purchased = new boolean[] { false };
-                        StarsIntroActivity.StarsNeededSheet sheet = new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, stars, StarsIntroActivity.StarsNeededSheet.TYPE_STAR_GIFT_BUY, name, () -> {
-                            purchased[0] = true;
-                            buyStarGift(gift, anonymous, upgraded, dialogId, text, useLocalPayment, whenDone);
-                        }, 0);
-                        sheet.setOnDismissListener(d -> {
-                            if (whenDone != null && !purchased[0]) {
-                                whenDone.run(false, null);
-                            }
-                        });
-                        sheet.show();
-                    } else if (err2 != null && "STARGIFT_USAGE_LIMITED".equals(err2.text)) {
-                        if (whenDone != null) {
-                            whenDone.run(false, "STARGIFT_USAGE_LIMITED");
-                        }
-                    } else if (err2 != null && "STARGIFT_USER_USAGE_LIMITED".equals(err2.text)) {
-                        if (whenDone != null) {
-                            whenDone.run(false, "STARGIFT_USER_USAGE_LIMITED");
-                        }
-                    } else {
-                        if (whenDone != null) {
-                            whenDone.run(false, null);
-                        }
-                        b.createSimpleBulletin(R.raw.error, formatString(R.string.UnknownErrorCode, err2 != null ? err2.text : "FAILED_SEND_STARS")).show();
-                    }
-                    return;
-                }
-
-                final TLRPC.TL_payments_paymentResult result = (TLRPC.TL_payments_paymentResult) res2;
-                Utilities.stageQueue.postRunnable(() -> {
-                    MessagesController.getInstance(currentAccount).processUpdates(result.updates, false);
-                });
-
-                invalidateStarGifts();
-                invalidateProfileGifts(dialogId);
-                invalidateTransactions(true);
-
-                if (whenDone != null) {
-                    whenDone.run(true, null);
-                }
-
-                if (BirthdayController.getInstance(currentAccount).contains(dialogId)) {
-                    MessagesController.getInstance(currentAccount).getMainSettings().edit().putBoolean(Calendar.getInstance().get(Calendar.YEAR) + "bdayhint_" + dialogId, false).apply();
-                }
-
-                CharSequence _overrideToastSubtitle = null;
-                if (gift != null && gift.limited_per_user) {
-                    gift.per_user_remains--;
-                    _overrideToastSubtitle = AndroidUtilities.replaceTags(formatPluralStringComma("Gift2SentRemainsLimit", Math.max(0, gift.per_user_remains)));
-                }
-                final CharSequence overrideToastSubtitle = _overrideToastSubtitle;
-
-                if (dialogId < 0) {
-                    TLRPC.ChatFull chatFull = MessagesController.getInstance(currentAccount).getChatFull(-dialogId);
-                    if (chatFull != null) {
-                        chatFull.stargifts_count++;
-                        chatFull.flags2 |= 262144;
-                        MessagesController.getInstance(currentAccount).putChatFull(chatFull);
-                    }
-                    if (fragment instanceof ProfileActivity && ((ProfileActivity) fragment).getDialogId() == dialogId) {
-                        if (((ProfileActivity) fragment).sharedMediaLayout != null) {
-                            ((ProfileActivity) fragment).sharedMediaLayout.updateTabs(true);
-                            ((ProfileActivity) fragment).sharedMediaLayout.scrollToPage(SharedMediaLayout.TAB_GIFTS);
-                            ((ProfileActivity) fragment).scrollToSharedMedia();
-                        }
-                        BulletinFactory.of(fragment).createEmojiBulletin(gift.sticker, getString(R.string.StarsGiftCompleted), overrideToastSubtitle != null ? overrideToastSubtitle : AndroidUtilities.replaceTags(formatPluralString("StarsGiftCompletedChannelText", (int) stars, name))).show(false);
-                    } else {
-                        final Bundle args = new Bundle();
-                        args.putLong("chat_id", -dialogId);
-                        args.putBoolean("open_gifts", true);
-                        final ProfileActivity profileActivity = new ProfileActivity(args);
-                        profileActivity.whenFullyVisible(() -> {
-                            AndroidUtilities.runOnUIThread(() -> {
-                                if (profileActivity.sharedMediaLayout != null) {
-                                    profileActivity.sharedMediaLayout.scrollToPage(SharedMediaLayout.TAB_GIFTS);
-                                    profileActivity.scrollToSharedMedia();
-                                }
-                            }, 200);
-                            BulletinFactory.of(profileActivity).createEmojiBulletin(gift.sticker, getString(R.string.StarsGiftCompleted), overrideToastSubtitle != null ? overrideToastSubtitle : AndroidUtilities.replaceTags(formatPluralString("StarsGiftCompletedChannelText", (int) stars, name))).show(false);
-                        });
-                        fragment.presentFragment(profileActivity);
-                    }
-                } else {
-                    if (fragment instanceof ChatActivity && ((ChatActivity) fragment).getDialogId() == dialogId) {
-                        BulletinFactory.of(fragment).createEmojiBulletin(gift.sticker, getString(R.string.StarsGiftCompleted), overrideToastSubtitle != null ? overrideToastSubtitle : AndroidUtilities.replaceTags(formatPluralString("StarsGiftCompletedText", (int) stars/*, UserObject.getForcedFirstName(user)*/))).show(true);
-                    } else {
-                        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.closeProfileActivity, dialogId, false);
-                        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.closeChatActivity, dialogId, false);
-                        final ChatActivity chatActivity = ChatActivity.of(dialogId);
-                        chatActivity.whenFullyVisible(() -> {
-                            BulletinFactory.of(chatActivity).createEmojiBulletin(gift.sticker, getString(R.string.StarsGiftCompleted), overrideToastSubtitle != null ? overrideToastSubtitle : AndroidUtilities.replaceTags(formatPluralString("StarsGiftCompletedText", (int) stars/*, UserObject.getForcedFirstName(user)*/))).show(true);
-                        });
-                        fragment.presentFragment(chatActivity);
-                    }
-                }
-
-                MessagesController.getInstance(currentAccount).getMainSettings().edit()
-                    .putBoolean("show_gift_for_" + dialogId, true)
-                    .putBoolean(Calendar.getInstance().get(Calendar.YEAR) + "show_gift_for_" + dialogId, true)
-                    .apply();
-                if (LaunchActivity.instance != null && LaunchActivity.instance.getFireworksOverlay() != null) {
-                    LaunchActivity.instance.getFireworksOverlay().start(true);
-                }
-            }));
-        }));
+        completeLocalStarGiftPurchase(gift, dialogId, stars, whenDone);
     }
 
     private void completeLocalStarGiftPurchase(TL_stars.StarGift gift, long dialogId, long stars, Utilities.Callback2<Boolean, String> whenDone) {
@@ -2824,6 +2654,9 @@ public class StarsController {
         if (whenDone != null) {
             whenDone.run(true, null);
         }
+        BulletinFactory.global()
+            .createSimpleBulletin(gift.getDocument(), "本地模拟购买成功", "仅本机记录；Telegram 服务器和 TON 链所有权未改变。")
+            .show();
         if (BirthdayController.getInstance(currentAccount).contains(dialogId)) {
             MessagesController.getInstance(currentAccount).getMainSettings().edit().putBoolean(Calendar.getInstance().get(Calendar.YEAR) + "bdayhint_" + dialogId, false).apply();
         }
@@ -2836,50 +2669,15 @@ public class StarsController {
         }
     }
 
+    /**
+     * Legacy server-payment entry point intentionally disabled. Resale gifts are purchased through
+     * the local-balance simulation in the gift UI; no Telegram payment form is requested.
+     */
+    @Deprecated
     public void getResellingGiftForm(TL_stars.StarGift gift, long dialogId, Utilities.Callback<TLRPC.TL_payments_paymentFormStarGift> whenDone) {
-        final Context context = LaunchActivity.instance != null ? LaunchActivity.instance : ApplicationLoader.applicationContext;
-        final Theme.ResourcesProvider resourcesProvider = getResourceProvider();
-
-        if (gift == null || context == null) {
-            return;
+        if (whenDone != null) {
+            whenDone.run(null);
         }
-
-        if (!balanceAvailable()) {
-            getBalance(() -> {
-                if (!balanceAvailable()) {
-                    bulletinError("NO_BALANCE");
-                    if (whenDone != null) {
-                        whenDone.run(null);
-                    }
-                    return;
-                }
-                getResellingGiftForm(gift, dialogId, whenDone);
-            });
-            return;
-        }
-
-        final TLRPC.TL_inputInvoiceStarGiftResale inputInvoice = new TLRPC.TL_inputInvoiceStarGiftResale();
-        inputInvoice.slug = gift.slug;
-        inputInvoice.to_id = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
-        inputInvoice.ton = ton;
-
-        final TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
-        final JSONObject themeParams = BotWebViewSheet.makeThemeParams(resourcesProvider);
-        if (themeParams != null) {
-            req.theme_params = new TLRPC.TL_dataJSON();
-            req.theme_params.data = themeParams.toString();
-            req.flags |= 1;
-        }
-        req.invoice = inputInvoice;
-
-        final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-            if (!(res instanceof TLRPC.TL_payments_paymentFormStarGift)) {
-                bulletinError(err, "NO_PAYMENT_FORM");
-                whenDone.run(null);
-            } else {
-                whenDone.run((TLRPC.TL_payments_paymentFormStarGift) res);
-            }
-        }));
     }
 
     public static long getFormStarsPrice(TLRPC.PaymentForm form) {
@@ -2892,114 +2690,14 @@ public class StarsController {
         return stars;
     }
 
+    /**
+     * Legacy server-payment entry point intentionally disabled. Use the local-balance gift UI instead.
+     */
+    @Deprecated
     public void buyResellingGift(TLRPC.TL_payments_paymentFormStarGift form, TL_stars.StarGift gift, long dialogId, Utilities.Callback2<Boolean, String> whenDone) {
-        final Context context = LaunchActivity.instance != null ? LaunchActivity.instance : ApplicationLoader.applicationContext;
-        final Theme.ResourcesProvider resourcesProvider = getResourceProvider();
-
-        if (gift == null || context == null) {
-            return;
+        if (whenDone != null) {
+            whenDone.run(false, "LOCAL_PURCHASE_ONLY");
         }
-
-        if (!balanceAvailable()) {
-            getBalance(() -> {
-                if (!balanceAvailable()) {
-                    bulletinError("NO_BALANCE");
-                    if (whenDone != null) {
-                        whenDone.run(false, null);
-                    }
-                    return;
-                }
-                buyResellingGift(form, gift, dialogId, whenDone);
-            });
-            return;
-        }
-
-        final String name = DialogObject.getName(currentAccount, dialogId);
-
-        final TLRPC.TL_inputInvoiceStarGiftResale inputInvoice = new TLRPC.TL_inputInvoiceStarGiftResale();
-        inputInvoice.slug = gift.slug;
-        inputInvoice.to_id = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
-        inputInvoice.ton = ton;
-
-        final TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
-        final JSONObject themeParams = BotWebViewSheet.makeThemeParams(resourcesProvider);
-        if (themeParams != null) {
-            req.theme_params = new TLRPC.TL_dataJSON();
-            req.theme_params.data = themeParams.toString();
-            req.flags |= 1;
-        }
-        req.invoice = inputInvoice;
-
-        TL_stars.TL_payments_sendStarsForm req2 = new TL_stars.TL_payments_sendStarsForm();
-        req2.form_id = form.form_id;
-        req2.invoice = inputInvoice;
-        long _stars = 0;
-        for (TLRPC.TL_labeledPrice price : form.invoice.prices) {
-            _stars += price.amount;
-        }
-        final long stars = _stars;
-        ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (res2, err2) -> AndroidUtilities.runOnUIThread(() -> {
-            final BaseFragment fragment = LaunchActivity.getLastFragment();
-            BulletinFactory b = fragment != null && fragment.visibleDialog == null ? BulletinFactory.of(fragment) : BulletinFactory.global();
-
-            if (!(res2 instanceof TLRPC.TL_payments_paymentResult)) {
-                if (err2 != null && "BALANCE_TOO_LOW".equals(err2.text)) {
-                    if (!MessagesController.getInstance(currentAccount).starsPurchaseAvailable()) {
-                        if (whenDone != null) {
-                            whenDone.run(false, null);
-                        }
-                        showNoSupportDialog(context, resourcesProvider);
-                        return;
-                    }
-                    final boolean[] purchased = new boolean[] { false };
-                    StarsIntroActivity.StarsNeededSheet sheet = new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, stars, StarsIntroActivity.StarsNeededSheet.TYPE_STAR_GIFT_BUY, name, () -> {
-                        purchased[0] = true;
-                        buyResellingGift(form, gift, dialogId, whenDone);
-                    }, 0);
-                    sheet.setOnDismissListener(d -> {
-                        if (whenDone != null && !purchased[0]) {
-                            whenDone.run(false, null);
-                        }
-                    });
-                    sheet.show();
-                } else if (err2 != null && "STARGIFT_USAGE_LIMITED".equals(err2.text)) {
-                    if (whenDone != null) {
-                        whenDone.run(false, "STARGIFT_USAGE_LIMITED");
-                    }
-                } else {
-                    if (whenDone != null) {
-                        whenDone.run(false, null);
-                    }
-                    b.createSimpleBulletin(R.raw.error, formatString(R.string.UnknownErrorCode, err2 != null ? err2.text : "FAILED_SEND_STARS")).show();
-                }
-                return;
-            }
-
-            final TLRPC.TL_payments_paymentResult result = (TLRPC.TL_payments_paymentResult) res2;
-            Utilities.stageQueue.postRunnable(() -> {
-                MessagesController.getInstance(currentAccount).processUpdates(result.updates, false);
-            });
-
-            invalidateStarGifts();
-            invalidateProfileGifts(dialogId);
-            invalidateTransactions(true);
-
-            if (whenDone != null) {
-                whenDone.run(true, null);
-            }
-
-            if (BirthdayController.getInstance(currentAccount).contains(dialogId)) {
-                MessagesController.getInstance(currentAccount).getMainSettings().edit().putBoolean(Calendar.getInstance().get(Calendar.YEAR) + "bdayhint_" + dialogId, false).apply();
-            }
-
-            MessagesController.getInstance(currentAccount).getMainSettings().edit()
-                .putBoolean("show_gift_for_" + dialogId, true)
-                .putBoolean(Calendar.getInstance().get(Calendar.YEAR) + "show_gift_for_" + dialogId, true)
-                .apply();
-            if (LaunchActivity.instance != null && LaunchActivity.instance.getFireworksOverlay() != null) {
-                LaunchActivity.instance.getFireworksOverlay().start(true);
-            }
-        }));
     }
 
     public final LongSparseArray<GiftsCollections> giftCollections = new LongSparseArray<>();
@@ -3031,6 +2729,24 @@ public class StarsController {
         if (collections != null) {
             collections.invalidate(false);
         }
+    }
+
+    /** Refreshes loaded profile gift lists after an on-chain gift changes owner or sale state. */
+    public void invalidateProfileGiftsWith(String slug) {
+        if (slug == null || slug.isEmpty()) return;
+        for (int i = 0; i < giftLists.size(); i++) {
+            final GiftsList list = giftLists.valueAt(i);
+            if (list != null) list.invalidate(false);
+        }
+        for (int i = 0; i < giftCollections.size(); i++) {
+            final GiftsCollections collections = giftCollections.valueAt(i);
+            if (collections != null) collections.invalidate(false);
+        }
+    }
+
+    /** The on-chain object can differ from the locally cached protocol layer; reload instead of mutating stale entries. */
+    public void replaceUniqueGiftLocally(TL_stars.TL_starGiftUnique gift) {
+        if (gift != null) invalidateProfileGiftsWith(gift.slug);
     }
 
     public void invalidateProfileGifts(TLRPC.UserFull userFull) {

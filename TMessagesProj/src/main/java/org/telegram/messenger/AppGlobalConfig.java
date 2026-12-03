@@ -99,6 +99,9 @@ public class AppGlobalConfig {
 
     public final ConfigBoolean starsSpendTopUpInvoiceDisabled = ofBoolean("stars_spend_topup_invoice_disabled", false);
 
+    // Kill switch for official Telegram message widgets.
+    public final ConfigBoolean widgetsDisabled = ofBoolean("widgets_disabled", false);
+
     /* * */
 
     public boolean apply(SharedPreferences.Editor editor, TLRPC.TL_jsonObject object) {

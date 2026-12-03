@@ -130,7 +130,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    public final static int LAST_DB_VERSION = 176;
+    public final static int LAST_DB_VERSION = 177;
     private boolean databaseMigrationInProgress;
     public boolean showClearDatabaseAlert;
 
@@ -778,6 +778,9 @@ public class MessagesStorage extends BaseController {
         database.executeFast("CREATE TABLE ephemeral_messages (id INTEGER, dialog_id INTEGER, topic_id INTEGER, date INTEGER, data BLOB, PRIMARY KEY(dialog_id, id));").stepThis().dispose();
         database.executeFast("CREATE INDEX IF NOT EXISTS ephemeral_messages_date_idx ON ephemeral_messages(date);").stepThis().dispose();
 
+        database.executeFast("CREATE TABLE IF NOT EXISTS widget_state(uid INTEGER, mid INTEGER, local TEXT, PRIMARY KEY(uid, mid));").stepThis().dispose();
+        database.executeFast("CREATE TABLE IF NOT EXISTS widget_heights(uid INTEGER, mid INTEGER, width INTEGER, height INTEGER, date INTEGER, anchor INTEGER default 0, PRIMARY KEY(uid, mid, width));").stepThis().dispose();
+
         database.executeFast("PRAGMA user_version = " + MessagesStorage.LAST_DB_VERSION).stepThis().dispose();
 
     }
@@ -795,6 +798,10 @@ public class MessagesStorage extends BaseController {
         int version = currentVersion;
         FileLog.d("MessagesStorage start db migration from " + version + " to " + LAST_DB_VERSION);
         version = DatabaseMigrationHelper.migrate(MessagesStorage.this, version);
+        // Huanghun keeps schema migrations in DatabaseMigrationHelper; ensure the widget tables after any upgrade.
+        database.executeFast("CREATE TABLE IF NOT EXISTS widget_state(uid INTEGER, mid INTEGER, local TEXT, PRIMARY KEY(uid, mid));").stepThis().dispose();
+        database.executeFast("CREATE TABLE IF NOT EXISTS widget_heights(uid INTEGER, mid INTEGER, width INTEGER, height INTEGER, date INTEGER, anchor INTEGER default 0, PRIMARY KEY(uid, mid, width));").stepThis().dispose();
+        database.executeFast("PRAGMA user_version = " + LAST_DB_VERSION).stepThis().dispose();
 
         FileLog.d("MessagesStorage db migration finished to varsion " + version);
         AndroidUtilities.runOnUIThread(() -> {
@@ -4559,6 +4566,8 @@ public class MessagesStorage extends BaseController {
                 }
 
                 database.executeFast("UPDATE dialogs SET unread_count = 0, unread_count_i = 0 WHERE did = " + did).stepThis().dispose();
+                database.executeFast("DELETE FROM widget_state WHERE uid = " + did).stepThis().dispose();
+                database.executeFast("DELETE FROM widget_heights WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM messages_topics WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM bot_keyboard WHERE uid = " + did).stepThis().dispose();
@@ -10061,6 +10070,117 @@ public class MessagesStorage extends BaseController {
         }
     }
 
+    /** Returns widget-local Web Storage and cached measured heights, newest width first. */
+    public Object[] getWidgetState(long dialogId, int messageId) {
+        SQLiteCursor cursor = null;
+        String local = null;
+        ArrayList<int[]> heights = new ArrayList<>();
+        try {
+            cursor = database.queryFinalized(String.format(Locale.US, "SELECT local FROM widget_state WHERE uid = %d AND mid = %d", dialogId, messageId));
+            if (cursor.next() && !cursor.isNull(0)) local = cursor.stringValue(0);
+            cursor.dispose();
+            cursor = database.queryFinalized(String.format(Locale.US, "SELECT width, height, anchor FROM widget_heights WHERE uid = %d AND mid = %d ORDER BY date DESC", dialogId, messageId));
+            while (cursor.next()) heights.add(new int[]{cursor.intValue(0), cursor.intValue(1), cursor.intValue(2)});
+        } catch (Exception e) { checkSQLException(e); }
+        finally { if (cursor != null) cursor.dispose(); }
+        return new Object[]{local, heights};
+    }
+
+    public void putWidgetStorage(long dialogId, int messageId, String local) {
+        storageQueue.postRunnable(() -> {
+            SQLitePreparedStatement state = null;
+            try {
+                if (local == null || local.isEmpty()) {
+                    database.executeFast(String.format(Locale.US, "DELETE FROM widget_state WHERE uid = %d AND mid = %d", dialogId, messageId)).stepThis().dispose();
+                    return;
+                }
+                state = database.executeFast("REPLACE INTO widget_state VALUES(?, ?, ?)");
+                state.bindLong(1, dialogId); state.bindInteger(2, messageId); state.bindString(3, local); state.step();
+            } catch (Exception e) { checkSQLException(e); }
+            finally { if (state != null) state.dispose(); }
+        });
+    }
+
+    public void moveWidgetState(long dialogId, int oldId, int newId) {
+        storageQueue.postRunnable(() -> {
+            try {
+                database.executeFast(String.format(Locale.US, "UPDATE OR REPLACE widget_state SET mid = %d WHERE uid = %d AND mid = %d", newId, dialogId, oldId)).stepThis().dispose();
+                database.executeFast(String.format(Locale.US, "UPDATE OR REPLACE widget_heights SET mid = %d WHERE uid = %d AND mid = %d", newId, dialogId, oldId)).stepThis().dispose();
+            } catch (Exception e) { checkSQLException(e); }
+        });
+    }
+
+    public void putWidgetHeight(long dialogId, int messageId, int width, int height, int anchor, int keep) {
+        storageQueue.postRunnable(() -> {
+            SQLitePreparedStatement state = null;
+            try {
+                state = database.executeFast("REPLACE INTO widget_heights VALUES(?, ?, ?, ?, ?, ?)");
+                state.bindLong(1, dialogId); state.bindInteger(2, messageId); state.bindInteger(3, width); state.bindInteger(4, height);
+                state.bindLong(5, System.currentTimeMillis()); state.bindInteger(6, anchor); state.step(); state.dispose(); state = null;
+                database.executeFast(String.format(Locale.US, "DELETE FROM widget_heights WHERE uid = %d AND mid = %d AND width NOT IN (SELECT width FROM widget_heights WHERE uid = %d AND mid = %d ORDER BY date DESC LIMIT %d)", dialogId, messageId, dialogId, messageId, keep)).stepThis().dispose();
+            } catch (Exception e) { checkSQLException(e); }
+            finally { if (state != null) state.dispose(); }
+        });
+    }
+
+    /** Persist bot-supplied public/chat data into the cached message. */
+    public void updateMessageWidgetData(long dialogId, int msgId, String publicData, long publicDataHash, String chatData) {
+        storageQueue.postRunnable(() -> {
+            SQLiteCursor cursor = null;
+            boolean transactionStarted = false;
+            try {
+                database.beginTransaction();
+                transactionStarted = true;
+                for (int i = 0; i < 2; i++) {
+                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM %s WHERE mid = %d AND uid = %d", i == 0 ? "messages_v2" : "messages_topics", msgId, dialogId));
+                    if (cursor.next()) {
+                        NativeByteBuffer data = cursor.byteBufferValue(0);
+                        if (data != null) {
+                            try {
+                                TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                                if (message != null) message.readAttachPath(data, getUserConfig().clientUserId);
+                                if (message != null && message.media instanceof TLRPC.TL_messageMediaWidget) {
+                                    TLRPC.TL_messageMediaWidget media = (TLRPC.TL_messageMediaWidget) message.media;
+                                    if (publicData != null) { media.public_data = publicData.isEmpty() ? null : publicData; media.public_data_hash = publicDataHash; }
+                                    if (chatData != null) media.chat_data = chatData.isEmpty() ? null : chatData;
+                                    MessageObject.normalizeFlags(message);
+                                    NativeByteBuffer data2 = new NativeByteBuffer(message.getObjectSize());
+                                    SQLitePreparedStatement state = null;
+                                    try {
+                                        message.serializeToStream(data2);
+                                        state = database.executeFast(String.format(Locale.US, "UPDATE %s SET data = ? WHERE mid = ? AND uid = ?", i == 0 ? "messages_v2" : "messages_topics"));
+                                        state.bindByteBuffer(1, data2);
+                                        state.bindInteger(2, msgId);
+                                        state.bindLong(3, dialogId);
+                                        state.step();
+                                    } finally {
+                                        if (state != null) state.dispose();
+                                        data2.reuse();
+                                    }
+                                }
+                            } finally {
+                                data.reuse();
+                            }
+                        }
+                    }
+                    cursor.dispose(); cursor = null;
+                }
+                database.commitTransaction();
+                transactionStarted = false;
+            } catch (Exception e) {
+                if (transactionStarted) {
+                    try {
+                        database.rollbackTransaction();
+                    } catch (Exception rollbackError) {
+                        FileLog.e(rollbackError);
+                    }
+                }
+                checkSQLException(e);
+            }
+            finally { if (cursor != null) cursor.dispose(); }
+        });
+    }
+
     public void putWidgetDialogs(int widgetId, ArrayList<TopicKey> dids) {
         storageQueue.postRunnable(() -> {
             try {
@@ -13627,6 +13747,8 @@ public class MessagesStorage extends BaseController {
                     state2.bindInteger(2, newId);
                     state2.bindLong(3, did);
                     state2.step();
+                    database.executeFast(String.format(Locale.US, "UPDATE OR REPLACE widget_state SET mid = %d WHERE uid = %d AND mid = %d", newId, did, oldMessageId)).stepThis().dispose();
+                    database.executeFast(String.format(Locale.US, "UPDATE OR REPLACE widget_heights SET mid = %d WHERE uid = %d AND mid = %d", newId, did, oldMessageId)).stepThis().dispose();
                 }
             } catch (Exception e) {
                 checkSQLException(e);
@@ -14543,6 +14665,8 @@ public class MessagesStorage extends BaseController {
                         cursor.dispose();
                         cursor = null;
                     }
+                    database.executeFast(String.format(Locale.US, "DELETE FROM widget_state WHERE mid IN(%s) AND uid = %d", ids, did)).stepThis().dispose();
+                    database.executeFast(String.format(Locale.US, "DELETE FROM widget_heights WHERE mid IN(%s) AND uid = %d", ids, did)).stepThis().dispose();
                     database.executeFast(String.format(Locale.US, "DELETE FROM messages_v2 WHERE mid IN(%s) AND uid = %d", ids, did)).stepThis().dispose();
                     database.executeFast(String.format(Locale.US, "DELETE FROM messages_topics WHERE mid IN(%s) AND uid = %d", ids, did)).stepThis().dispose();
                     database.executeFast(String.format(Locale.US, "DELETE FROM polls_v2 WHERE mid IN(%s) AND uid = %d", ids, did)).stepThis().dispose();
@@ -15087,6 +15211,8 @@ public class MessagesStorage extends BaseController {
                 cursor = null;
             }
 
+            database.executeFast(String.format(Locale.US, "DELETE FROM widget_state WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
+            database.executeFast(String.format(Locale.US, "DELETE FROM widget_heights WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
             database.executeFast(String.format(Locale.US, "DELETE FROM messages_v2 WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
             database.executeFast(String.format(Locale.US, "DELETE FROM messages_topics WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();
             database.executeFast(String.format(Locale.US, "DELETE FROM media_v4 WHERE uid = %d AND mid <= %d", -channelId, mid)).stepThis().dispose();

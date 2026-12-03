@@ -6956,48 +6956,47 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     public void onBuyPressed() {
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (button.isLoading() || gift == null) return;
-        button.setLoading(true);
         final long to = slugStarGift != null && resale && dialogId != 0 ? dialogId : UserConfig.getInstance(currentAccount).getClientUserId();
         final AmountUtils.Currency currency = gift.resale_ton_only ?
             AmountUtils.Currency.TON : AmountUtils.Currency.STARS;
-        StarsController.getInstance(currentAccount, currency).getResellingGiftForm(gift, to, form -> {
-            button.setLoading(false);
-            if (form == null) return;
-            final PaymentFormState initial = new PaymentFormState(currency, form);
-            new ResaleBuyTransferAlert(getContext(), resourcesProvider, gift, initial, currentAccount, to, getGiftName(), false, (state, progress) -> {
-                progress.init();
-                final long localAmount = state.currency == AmountUtils.Currency.TON
-                        ? Math.max(1L, (state.amount.asNano() + 999_999_999L) / 1_000_000_000L)
-                        : state.amount.asDecimal();
-                final boolean paidLocally = state.currency == AmountUtils.Currency.STARS
-                        ? LocalStarsHelper.spend(currentAccount, localAmount)
-                        : LocalGramHelper.spend(currentAccount, localAmount);
-                if (!paidLocally) {
-                    progress.end();
-                        new StarsIntroActivity.StarsNeededSheet(
-                        getContext(), resourcesProvider, state.amount.asDecimal(),
-                        StarsIntroActivity.StarsNeededSheet.TYPE_STAR_GIFT_BUY_RESALE,
-                        null, null, 0
-                    ).show();
-                    return;
-                }
-                LocalProfileGiftHelper.addLocalGift(to, gift, "");
-                LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, to);
+        final PaymentFormState initial = new PaymentFormState(currency, gift.getResellAmount(currency));
+        if (initial.amount == null || initial.amount.asNano() <= 0L) {
+            getBulletinFactory().createSimpleBulletin(R.raw.error, "礼物本地价格不可用，未扣款").show();
+            return;
+        }
+        new ResaleBuyTransferAlert(getContext(), resourcesProvider, gift, initial, currentAccount, to, getGiftName(), false, (state, progress) -> {
+            progress.init();
+            final long localAmount = state.currency == AmountUtils.Currency.TON
+                    ? Math.max(1L, (state.amount.asNano() + 999_999_999L) / 1_000_000_000L)
+                    : state.amount.asDecimal();
+            final boolean paidLocally = state.currency == AmountUtils.Currency.STARS
+                    ? LocalStarsHelper.spend(currentAccount, localAmount)
+                    : LocalGramHelper.spend(currentAccount, localAmount);
+            if (!paidLocally) {
                 progress.end();
-                if (boughtGift != null) {
-                    boughtGift.run(gift, to);
+                if (state.currency == AmountUtils.Currency.STARS) {
+                    new StarsIntroActivity.StarsNeededSheet(getContext(), resourcesProvider, state.amount.asDecimal(), StarsIntroActivity.StarsNeededSheet.TYPE_STAR_GIFT_BUY_RESALE, null, null, 0).show();
+                } else {
+                    new AlertDialog.Builder(getContext(), resourcesProvider)
+                            .setTitle("Gram 余额不足")
+                            .setMessage("本地 Gram 余额不足，未扣款且礼物归属未更改。")
+                            .setPositiveButton(getString(R.string.OK), null)
+                            .show();
                 }
-                getBulletinFactory()
-                        .createSimpleBulletin(
-                                gift.getDocument(),
-                                getString(R.string.BoughtResoldGiftTitle),
-                                formatString(R.string.BoughtResoldGiftText, gift.title + " #" + LocaleController.formatNumber(gift.num, ','))
-                        )
-                        .hideAfterBottomSheet(false)
-                        .show();
-                dismiss();
-            }).show();
-        });
+                return;
+            }
+            LocalProfileGiftHelper.transferLocalOwnership(currentAccount, to, gift);
+            ResaleGiftsFragment.onLocalGiftPurchased(currentAccount, gift);
+            progress.end();
+            if (boughtGift != null) {
+                boughtGift.run(gift, to);
+            }
+            getBulletinFactory()
+                    .createSimpleBulletin(gift.getDocument(), "本地模拟购买成功", "仅本机记录；Telegram 服务器和 TON 链所有权未改变。")
+                    .hideAfterBottomSheet(false)
+                    .show();
+            dismiss();
+        }).show();
     }
 
     @Override
@@ -7759,6 +7758,12 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 this.amount = AmountUtils.Amount.fromNano(0, AmountUtils.Currency.STARS);
             }
         }
+
+        public PaymentFormState(AmountUtils.Currency currency, AmountUtils.Amount localAmount) {
+            this.currency = currency;
+            this.form = null;
+            this.amount = localAmount;
+        }
     }
 
     public static class ResaleBuyTransferAlert {
@@ -7779,7 +7784,6 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
         private Browser.Progress lastPositiveButtonProgress;
         private final HashMap<AmountUtils.Currency, PaymentFormState> forms = new HashMap<>();
-        private final HashSet<AmountUtils.Currency> loadingForms = new HashSet<>();
         private AmountUtils.Currency selectedCurrency;
         private @Nullable  HintView2 tonHint;
 
@@ -7937,11 +7941,16 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
         private void onUpdateCurrency(boolean animated) {
             final AmountUtils.Currency currency = selectedCurrency;
-            final PaymentFormState state = forms.get(currency);
+            PaymentFormState state = forms.get(currency);
+            if (state == null) {
+                state = new PaymentFormState(currency, gift.getResellAmount(currency));
+                forms.put(currency, state);
+            }
+            final boolean hasPrice = state.amount != null && state.amount.asNano() > 0L;
 
-            textInfoView.animate().alpha(state != null ? 1f : 0.25f).start();
-            textInfoView.setEnabled(state != null);
-            positiveButton.setEnabled(state != null);
+            textInfoView.animate().alpha(hasPrice ? 1f : 0.25f).start();
+            textInfoView.setEnabled(hasPrice);
+            positiveButton.setEnabled(hasPrice);
             balanceCloud.setCurrency(currency, animated);
             if (currencyTabsView != null) {
                 currencyTabsView.setSelectedIndex(currency == AmountUtils.Currency.TON ? 1 : 0, animated);
@@ -7965,7 +7974,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 lastPositiveButtonProgress = null;
             }
 
-            if (state != null) {
+            if (hasPrice) {
                 final boolean isSelf = dialogId == UserConfig.getInstance(currentAccount).getClientUserId();
 
                 if (state.currency == AmountUtils.Currency.STARS) {
@@ -7983,21 +7992,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                     ));
                 }
             } else {
-                lastPositiveButtonProgress = alertDialog.makeButtonLoading(Dialog.BUTTON_POSITIVE, false, false);
-                lastPositiveButtonProgress.init();
-
-                if (loadingForms.add(currency)) {
-                    StarsController.getInstance(currentAccount, currency).getResellingGiftForm(gift, dialogId, form -> {
-                        if (lastPositiveButtonProgress != null && currency == selectedCurrency) {
-                            lastPositiveButtonProgress.end();
-                        }
-                        loadingForms.remove(currency);
-                        if (form != null) {
-                            forms.put(currency, new PaymentFormState(currency, form));
-                            onUpdateCurrency(true);
-                        }
-                    });
-                }
+                textInfoView.setText("此币种没有礼物价格，未扣款、未修改归属。");
             }
         }
     }

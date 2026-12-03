@@ -86,6 +86,7 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stars.StarGiftSheet;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
+import xyz.nextalone.nagram.helper.LocalGramHelper;
 import xyz.nextalone.nagram.helper.LocalStarsHelper;
 import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
 
@@ -93,6 +94,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.lang.ref.WeakReference;
 
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
@@ -928,6 +930,21 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         }
     }
 
+    /** Weakly held open market lists, updated when this device simulates a resale purchase. */
+    private static final ArrayList<WeakReference<ResaleGiftsList>> liveLists = new ArrayList<>();
+
+    public static void onLocalGiftPurchased(int account, TL_stars.TL_starGiftUnique gift) {
+        if (gift == null || TextUtils.isEmpty(gift.slug)) return;
+        for (final WeakReference<ResaleGiftsList> ref : new ArrayList<>(liveLists)) {
+            final ResaleGiftsList list = ref.get();
+            if (list == null) {
+                liveLists.remove(ref);
+                continue;
+            }
+            if (list.account == account && list.gift_id == gift.gift_id) list.removeGift(gift);
+        }
+    }
+
     public static class ResaleGiftsList implements StarsController.IGiftsList {
         private final int account;
         public final long gift_id;
@@ -935,6 +952,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         public final ArrayList<TL_stars.TL_starGiftUnique> gifts = new ArrayList<>();
         private int totalCount;
+        private final HashSet<Long> locallyOwnedFiltered = new HashSet<>();
 
         public final ArrayList<TL_stars.starGiftAttributeModel> modelAttributes = new ArrayList<>();
         public final ArrayList<TL_stars.starGiftAttributeBackdrop> backdropAttributes = new ArrayList<>();
@@ -979,12 +997,29 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         }
 
+        public void removeGift(TL_stars.TL_starGiftUnique gift) {
+            if (gift == null) return;
+            for (int i = 0; i < gifts.size(); i++) {
+                final TL_stars.TL_starGiftUnique current = gifts.get(i);
+                if (current == gift || current.slug != null && current.slug.equals(gift.slug)) {
+                    gifts.remove(i);
+                    if (totalCount > 0) totalCount--;
+                    if (onUpdate != null) onUpdate.run(false);
+                    return;
+                }
+            }
+        }
+
         private String last_offset;
 
         public ResaleGiftsList(int account, long gift_id, Utilities.Callback<Boolean> onUpdate) {
             this.account = account;
             this.gift_id = gift_id;
             this.onUpdate = onUpdate;
+            for (int i = liveLists.size() - 1; i >= 0; i--) {
+                if (liveLists.get(i).get() == null) liveLists.remove(i);
+            }
+            liveLists.add(new WeakReference<>(this));
         }
 
         @Override
@@ -1080,13 +1115,20 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     if (TextUtils.isEmpty(req.offset)) {
                         first = true;
                         gifts.clear();
+                        locallyOwnedFiltered.clear();
                     }
                     for (TL_stars.StarGift starGift : r.gifts) {
                         if (starGift instanceof TL_stars.TL_starGiftUnique) {
                             final TL_stars.TL_starGiftUnique gift = (TL_stars.TL_starGiftUnique) starGift;
+                            final long localUserId = UserConfig.getInstance(account).getClientUserId();
+                            if (LocalProfileGiftHelper.isLocallyOwnedGift(localUserId, gift.id)) {
+                                locallyOwnedFiltered.add(gift.id);
+                                continue;
+                            }
                             gifts.add(gift);
                         }
                     }
+                    totalCount = Math.max(0, r.count - locallyOwnedFiltered.size());
                     endReached = gifts.size() >= totalCount || TextUtils.isEmpty(r.next_offset);
                     last_offset = r.next_offset;
                     loading = false;
@@ -2138,40 +2180,46 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         private void buyGift(TL_stars.TL_starGiftUnique gift) {
             if (gift == null) return;
-            final AlertDialog progressDialog = new AlertDialog(getContext(), AlertDialog.ALERT_TYPE_SPINNER);
-            progressDialog.showDelayed(400);
             final long to = UserConfig.getInstance(currentAccount).getClientUserId();
             final AmountUtils.Currency currency = gift.resale_ton_only ? AmountUtils.Currency.TON : AmountUtils.Currency.STARS;
-            StarsController.getInstance(currentAccount, currency).getResellingGiftForm(gift, to, form -> {
-                progressDialog.dismiss();
-                if (form == null) return;
-                final StarGiftSheet.PaymentFormState initial = new StarGiftSheet.PaymentFormState(currency, form);
-                new StarGiftSheet.ResaleBuyTransferAlert(getContext(), resourcesProvider, gift, initial, currentAccount, to, gift.title + " #" + LocaleController.formatNumber(gift.num, ','), true, (state, progress) -> {
-                    progress.init();
-                    if (state.currency == AmountUtils.Currency.STARS && !LocalStarsHelper.spend(currentAccount, state.amount.asDecimal())) {
-                        progress.end();
-                        new StarsIntroActivity.StarsNeededSheet(
-                            getContext(), resourcesProvider, state.amount.asDecimal(),
-                            StarsIntroActivity.StarsNeededSheet.TYPE_STAR_GIFT_BUY_RESALE,
-                            null, null, 0
-                        ).show();
-                        return;
-                    }
-                    LocalProfileGiftHelper.addLocalGift(to, gift, "");
-                    LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, to);
+            final StarGiftSheet.PaymentFormState initial = new StarGiftSheet.PaymentFormState(currency, gift.getResellAmount(currency));
+            if (initial.amount == null || initial.amount.asNano() <= 0L) {
+                new AlertDialog.Builder(getContext(), resourcesProvider)
+                    .setTitle("礼物价格不可用")
+                    .setMessage("没有可用的本地标价，因此未扣款且归属未更改。")
+                    .setPositiveButton(getString(R.string.OK), null)
+                    .show();
+                return;
+            }
+            new StarGiftSheet.ResaleBuyTransferAlert(getContext(), resourcesProvider, gift, initial, currentAccount, to, gift.title + " #" + LocaleController.formatNumber(gift.num, ','), true, (state, progress) -> {
+                progress.init();
+                final long localAmount = state.currency == AmountUtils.Currency.TON
+                    ? Math.max(1L, (state.amount.asNano() + 999_999_999L) / 1_000_000_000L)
+                    : state.amount.asDecimal();
+                final boolean paidLocally = state.currency == AmountUtils.Currency.STARS
+                    ? LocalStarsHelper.spend(currentAccount, localAmount)
+                    : LocalGramHelper.spend(currentAccount, localAmount);
+                if (!paidLocally) {
                     progress.end();
-                    if (onSelect != null) {
-                        onSelect.run(gift);
-                    }
-                    final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
-                    if (lastFragment != null) {
-                        BulletinFactory.of(lastFragment)
-                            .createSimpleBulletin(gift.getDocument(), "购买成功")
-                            .show();
-                    }
-                    dismiss();
-                }).show();
-            });
+                    new AlertDialog.Builder(getContext(), resourcesProvider)
+                        .setTitle("本地余额不足")
+                        .setMessage("未扣款，礼物归属没有改变。")
+                        .setPositiveButton(getString(R.string.OK), null)
+                        .show();
+                    return;
+                }
+                LocalProfileGiftHelper.transferLocalOwnership(currentAccount, to, gift);
+                onLocalGiftPurchased(currentAccount, gift);
+                if (onSelect != null) onSelect.run(gift);
+                progress.end();
+                final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
+                if (lastFragment != null) {
+                    BulletinFactory.of(lastFragment)
+                        .createSimpleBulletin(gift.getDocument(), "本地模拟购买成功", "仅本机记录；服务器和 TON 链所有权未改变。")
+                        .show();
+                }
+                dismiss();
+            }).show();
         }
 
         @Override

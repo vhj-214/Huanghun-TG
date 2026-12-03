@@ -72,6 +72,22 @@ jobs:
           packages: "build-tools;36.0.0 ndk;27.2.12479018 platforms;android-37.0"
       - name: Install native build dependencies
         run: sudo apt-get update && sudo apt-get install --no-install-recommends --yes nasm
+      - name: Install Rust toolchain and Android targets
+        shell: bash
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          case "$NATIVE_TARGET" in
+            universal) targets='aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android' ;;
+            arm64-v8a) targets='aarch64-linux-android' ;;
+            armeabi-v7a) targets='armv7-linux-androideabi' ;;
+            x86) targets='i686-linux-android' ;;
+            x86_64) targets='x86_64-linux-android' ;;
+            *) echo "Unsupported native target: $NATIVE_TARGET" >&2; exit 1 ;;
+          esac
+          rustup target add --toolchain 1.99.1 $targets
+      - name: Build Nova Android static library
+        shell: bash
+        run: TMessagesProj/jni/prebuild/build_nova.sh "$NATIVE_TARGET"
       - name: Configure Android SDK path
         run: echo "sdk.dir=${ANDROID_HOME}" >> local.properties
       - name: Restore native build cache

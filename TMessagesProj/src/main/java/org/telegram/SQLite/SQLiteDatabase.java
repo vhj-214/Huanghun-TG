@@ -115,6 +115,22 @@ public class SQLiteDatabase {
         commitTransaction(sqliteHandle);
     }
 
+    public void rollbackTransaction() throws SQLiteException {
+        if (!inTransaction) {
+            return;
+        }
+        SQLitePreparedStatement statement = null;
+        try {
+            statement = executeFast("ROLLBACK");
+            statement.stepThis();
+        } finally {
+            if (statement != null) {
+                statement.dispose();
+            }
+            inTransaction = false;
+        }
+    }
+
 	native long opendb(String fileName, String tempDir) throws SQLiteException;
 	native void closedb(long sqliteHandle) throws SQLiteException;
     native void beginTransaction(long sqliteHandle);

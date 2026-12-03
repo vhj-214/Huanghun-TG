@@ -196,6 +196,7 @@ import org.telegram.ui.Components.RadialProgress2;
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ReplyMessageLine;
+import org.telegram.ui.Components.RichWidgetBlock;
 import org.telegram.ui.Components.RoundVideoPlayingDrawable;
 import org.telegram.ui.Components.SeekBar;
 import org.telegram.ui.Components.SeekBarAccessibilityDelegate;
@@ -2454,6 +2455,30 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             }
         }
+    }
+
+    // Widget-backed rich layouts keep their native pointer arbiter, while this cell retains chat-level gestures.
+    private long widgetTouchDownTime;
+
+    private RichWidgetBlock widgetBlock() {
+        if (currentMessageObject == null || currentMessageObject.richLayout == null) return null;
+        RichMessageLayout layout = currentMessageObject.richLayout;
+        return layout.blocks.size() == 1 && layout.blocks.get(0) instanceof RichWidgetBlock
+                ? (RichWidgetBlock) layout.blocks.get(0) : null;
+    }
+
+    public boolean widgetMayGiveSwipe() {
+        RichWidgetBlock block = widgetBlock();
+        return block != null && block.mayGiveSwipe();
+    }
+
+    public boolean isWidgetPress() {
+        RichWidgetBlock block = widgetBlock();
+        return block != null && widgetTouchDownTime != 0 && block.lastDownTime() == widgetTouchDownTime;
+    }
+
+    public void onWidgetHold() {
+        if (delegate != null) delegate.didLongPress(this, lastTouchX, lastTouchY);
     }
 
     private boolean checkRichLayoutMotionEvent(MotionEvent event) {
@@ -4996,6 +5021,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) widgetTouchDownTime = event.getDownTime();
         if (currentMessageObject == null || delegate != null && !delegate.canPerformActions() || animationRunning) {
             if (currentMessageObject != null && currentMessageObject.preview) {
                 return checkTextSelection(event);

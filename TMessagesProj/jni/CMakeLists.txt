@@ -365,6 +365,15 @@ add_library(${NATIVE_LIB} SHARED
         tde2e/bridge.cpp
 )
 
+# HTML widgets run in their own isolated-process library; client policy/bridge code
+# is linked into the existing tmessages library without replacing its JNI entrypoint.
+include(twidget/twidget.cmake)
+add_library(twidget SHARED twidget/twidget-onload.cpp twidget/twidget-seccomp.cpp)
+twidget_target_sources(twidget)
+twidget_client_sources(${NATIVE_LIB})
+target_link_options(twidget PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_options(twidget PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/twidget/exports.map")
+
 target_compile_options(${NATIVE_LIB} PUBLIC
         -ffast-math -Oz -funroll-loops -ffast-math -fno-strict-aliasing -fno-math-errno)
 

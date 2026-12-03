@@ -717,6 +717,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             dialogId,
             getMessage(),
             true,
+            getLocalStarGiftPrice(),
             (status, err) -> {
                 if (status) {
                     if (closeParentSheet != null) {

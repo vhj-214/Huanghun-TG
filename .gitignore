@@ -14,6 +14,8 @@ TMessagesProj/jniLibs/
 TMessagesProj/jniRes/
 TMessagesProj/afat/
 TMessagesProj/jni/ffmpeg/build_android
+TMessagesProj/jni/prebuild/lib/
+TMessagesProj/jni/prebuild/include/nova/
 server/app/config.php
 server/data/
 server/logs/
