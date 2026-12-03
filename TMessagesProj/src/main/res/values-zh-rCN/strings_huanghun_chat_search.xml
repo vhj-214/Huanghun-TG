@@ -2,4 +2,5 @@
 <resources>
     <string name="hh_chat_search_deduplicate">去重搜索</string>
     <string name="hh_chat_search_exact">精确搜索</string>
+    <string name="hh_chat_search_force_username">强制搜寻</string>
 </resources>

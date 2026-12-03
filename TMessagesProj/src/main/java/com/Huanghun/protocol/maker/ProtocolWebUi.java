@@ -324,11 +324,40 @@ public final class ProtocolWebUi {
 
     // ------------------------------------------------------------------ JS 桥
 
+    private interface FragmentAction {
+        void run(BaseFragment fragment);
+    }
+
+    /** Never leave a live page silently idle when its native action cannot start. */
+    private void runAction(String actionName, FragmentAction action) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (released || current != ProtocolWebUi.this) {
+                return;
+            }
+            BaseFragment fragment = fragmentRef.get();
+            Activity activity = fragment == null ? null : fragment.getParentActivity();
+            if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+                presentError("页面已失效，无法" + actionName + "。请关闭协议制作后重新打开。");
+                return;
+            }
+            try {
+                action.run(fragment);
+            } catch (Throwable error) {
+                FileLog.e(error);
+                presentError(actionName + "未能启动：" + ProtocolConverter.describe(error));
+            }
+        });
+    }
+
     private final class Bridge {
 
         @JavascriptInterface
         public void ready() {
             AndroidUtilities.runOnUIThread(() -> {
+                if (released || current != ProtocolWebUi.this) {
+                    return;
+                }
+                pageReady = true;
                 callJs("HH.setTheme(" + Theme.isCurrentThemeDark() + ")");
                 callJs("HH.setSettingsMode(" + settingsMode + ")");
             });
@@ -336,50 +365,40 @@ public final class ProtocolWebUi {
 
         @JavascriptInterface
         public void exportLocal() {
-            AndroidUtilities.runOnUIThread(() -> {
-                BaseFragment fragment = fragmentRef.get();
-                if (fragment != null) {
+            runAction("本机账号提取", fragment -> {
+                if (settingsMode) {
                     ProtocolBuildUi.exportCurrentAccount(fragment);
+                } else {
+                    presentError("本机账号提取仅能从设置页使用。");
                 }
             });
         }
 
         @JavascriptInterface
         public void convert(String kind) {
-            AndroidUtilities.runOnUIThread(() -> {
-                BaseFragment fragment = fragmentRef.get();
-                if (fragment != null) {
-                    ProtocolBuildUi.convertFromUi(fragment, kind);
-                }
-            });
+            runAction("协议转换", fragment -> ProtocolBuildUi.convertFromUi(fragment, kind));
         }
 
         @JavascriptInterface
         public void external(String mode) {
-            AndroidUtilities.runOnUIThread(() -> {
-                BaseFragment fragment = fragmentRef.get();
-                if (fragment != null) {
-                    ProtocolBuildUi.externalExtractFromUi(fragment, "qr".equalsIgnoreCase(mode));
-                }
-            });
+            runAction("外部账号提取", fragment ->
+                    ProtocolBuildUi.externalExtractFromUi(fragment, "qr".equalsIgnoreCase(mode)));
         }
 
         @JavascriptInterface
         public void passkey(String kind) {
-            AndroidUtilities.runOnUIThread(() -> {
-                BaseFragment fragment = fragmentRef.get();
-                if (fragment != null) {
-                    ProtocolBuildUi.externalPasskeyFromUi(fragment, kind);
-                }
-            });
+            runAction("外部通行密钥制作", fragment -> ProtocolBuildUi.externalPasskeyFromUi(fragment, kind));
         }
 
         @JavascriptInterface
         public void localPasskey() {
-            AndroidUtilities.runOnUIThread(() -> {
-                BaseFragment fragment = fragmentRef.get();
-                if (settingsMode && fragment instanceof com.Huanghun.HuanghunServiceActivity) {
+            runAction("本机密钥制作", fragment -> {
+                // Both SettingsActivity and the legacy service entry are validated
+                // by ProtocolBuildUi; the shortcut is no longer service-page-only.
+                if (settingsMode) {
                     ProtocolBuildUi.localPasskeyFromUi(fragment);
+                } else {
+                    presentError("本机密钥制作仅能从设置页使用。");
                 }
             });
         }

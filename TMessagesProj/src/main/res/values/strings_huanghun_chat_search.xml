@@ -2,4 +2,5 @@
 <resources>
     <string name="hh_chat_search_deduplicate">Deduplicate</string>
     <string name="hh_chat_search_exact">Exact search</string>
+    <string name="hh_chat_search_force_username">Force username search</string>
 </resources>

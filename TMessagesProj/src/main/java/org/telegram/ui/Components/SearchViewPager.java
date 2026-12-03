@@ -93,14 +93,18 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
     private final LinearLayout messageSearchOptionsRow;
     private final Switch deduplicateSearchSwitch;
     private final Switch exactSearchSwitch;
+    private final Switch forceUsernameSearchSwitch;
     private final TextView deduplicateSearchLabel;
     private final TextView exactSearchLabel;
+    private final TextView forceUsernameSearchLabel;
     public StickerEmptyView emptyView;
     private DefaultItemAnimator itemAnimator;
     public DialogsSearchAdapter dialogsSearchAdapter;
     private LinearLayoutManager searchLayoutManager;
     private RecyclerItemsEnterAnimator itemsEnterAnimator;
     private boolean attached;
+    private int forceUsernameSearchToken;
+    private Runnable forceUsernameSearchRunnable;
 
     private DefaultItemAnimator channelsItemAnimator;
     public FrameLayout channelsSearchContainer;
@@ -408,17 +412,22 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
         messageSearchOptionsRow.setVisibility(type == 0 ? View.GONE : View.VISIBLE);
         deduplicateSearchSwitch = new Switch(context, parent.getResourceProvider());
         exactSearchSwitch = new Switch(context, parent.getResourceProvider());
+        forceUsernameSearchSwitch = new Switch(context, parent.getResourceProvider());
         deduplicateSearchLabel = new TextView(context);
         exactSearchLabel = new TextView(context);
+        forceUsernameSearchLabel = new TextView(context);
         messageSearchOptionsRow.addView(createMessageSearchOption(context, deduplicateSearchLabel, deduplicateSearchSwitch, getString(R.string.hh_chat_search_deduplicate)), LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
         messageSearchOptionsRow.addView(createMessageSearchOption(context, exactSearchLabel, exactSearchSwitch, getString(R.string.hh_chat_search_exact)), LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
+        messageSearchOptionsRow.addView(createMessageSearchOption(context, forceUsernameSearchLabel, forceUsernameSearchSwitch, getString(R.string.hh_chat_search_force_username)), LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
         searchContainer.addView(messageSearchOptionsRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, MESSAGE_SEARCH_OPTIONS_HEIGHT, Gravity.TOP));
         // The adapter owns the per-pager defaults (deduplicate on, exact off).
         // Attach listeners only after both controls have their initial state.
         deduplicateSearchSwitch.setChecked(dialogsSearchAdapter.isDeduplicateSearchEnabled(), false);
         exactSearchSwitch.setChecked(dialogsSearchAdapter.isExactSearchEnabled(), false);
+        forceUsernameSearchSwitch.setChecked(true, false);
         deduplicateSearchSwitch.setOnCheckedChangeListener((button, checked) -> applyMessageSearchOptions());
         exactSearchSwitch.setOnCheckedChangeListener((button, checked) -> applyMessageSearchOptions());
+        forceUsernameSearchSwitch.setOnCheckedChangeListener((button, checked) -> onTextChanged(lastSearchString));
         applyMessageSearchOptions();
         updateMessageSearchOptionColors();
         searchListView.setEmptyView(emptyView);
@@ -719,11 +728,13 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
         int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, parent.getResourceProvider());
         deduplicateSearchLabel.setTextColor(textColor);
         exactSearchLabel.setTextColor(textColor);
+        forceUsernameSearchLabel.setTextColor(textColor);
         for (int i = 0; i < messageSearchOptionsRow.getChildCount(); i++) {
             messageSearchOptionsRow.getChildAt(i).setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, parent.getResourceProvider()), 2));
         }
         deduplicateSearchSwitch.invalidate();
         exactSearchSwitch.invalidate();
+        forceUsernameSearchSwitch.invalidate();
     }
 
     protected void onPageScrolled(int dx, int dy) {
@@ -744,15 +755,93 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
 
     public void onTextChanged(String text) {
         View view = getCurrentView();
+        String previousSearchString = lastSearchString;
+        lastSearchString = text;
+        if (forceUsernameSearchSwitch.isChecked() && view == searchContainer) {
+            String username = normalizeForceUsername(text);
+            if (username != null) {
+                beginForceUsernameSearch(text, username);
+                return;
+            }
+        }
+        cancelForceUsernameSearch();
+        searchListView.setVisibility(View.VISIBLE);
         boolean reset = false;
         if (!attached) {
             reset = true;
         }
-        if (TextUtils.isEmpty(lastSearchString)) {
+        if (TextUtils.isEmpty(previousSearchString)) {
             reset = true;
         }
-        lastSearchString = text;
         search(view, getCurrentPosition(), text, reset);
+    }
+
+    /** Returns the username portion only for a complete Telegram username query. */
+    @Nullable
+    static String normalizeForceUsername(String query) {
+        if (query == null) {
+            return null;
+        }
+        String value = query.trim();
+        if (!value.startsWith("@")) {
+            return null;
+        }
+        value = value.substring(1);
+        if (!value.matches("[A-Za-z][A-Za-z0-9_]{3,31}")) {
+            return null;
+        }
+        return value.toLowerCase(java.util.Locale.US);
+    }
+
+    private void cancelForceUsernameSearch() {
+        forceUsernameSearchToken++;
+        if (forceUsernameSearchRunnable != null) {
+            removeCallbacks(forceUsernameSearchRunnable);
+            forceUsernameSearchRunnable = null;
+        }
+    }
+
+    private void beginForceUsernameSearch(String query, String username) {
+        cancelForceUsernameSearch();
+        final int token = forceUsernameSearchToken;
+        forceUsernameSearchRunnable = () -> {
+            forceUsernameSearchRunnable = null;
+            if (token != forceUsernameSearchToken || !forceUsernameSearchSwitch.isChecked()) {
+                return;
+            }
+            searchListView.setVisibility(View.GONE);
+            noMediaFiltersSearchView.setVisibility(View.GONE);
+            emptyView.setVisibility(View.VISIBLE);
+            emptyView.showProgress(true, false);
+            MessagesController controller = MessagesController.getInstance(currentAccount);
+            if (controller == null || controller.getUserNameResolver() == null) {
+                finishForceUsernameSearch(query, token, null);
+                return;
+            }
+            controller.getUserNameResolver().resolve(username, peerId -> {
+                if (token != forceUsernameSearchToken || !query.equals(lastSearchString) || !forceUsernameSearchSwitch.isChecked()) {
+                    return;
+                }
+                finishForceUsernameSearch(query, token, peerId);
+            });
+        };
+        postDelayed(forceUsernameSearchRunnable, 280);
+    }
+
+    private void finishForceUsernameSearch(String query, int token, Long peerId) {
+        if (token != forceUsernameSearchToken || !query.equals(lastSearchString)) {
+            return;
+        }
+        emptyView.showProgress(false, false);
+        if (peerId == null || peerId == 0 || MessagesController.getInstance(currentAccount).getUserOrChat(peerId) == null) {
+            emptyView.title.setText(getString(R.string.NoResult));
+            emptyView.subtitle.setVisibility(View.VISIBLE);
+            emptyView.subtitle.setText(LocaleController.formatString(R.string.NoResultFoundFor2, query));
+            return;
+        }
+        cancelForceUsernameSearch();
+        parent.closeSearching();
+        parent.presentFragment(ChatActivity.of(peerId));
     }
 
     protected long getDialogId(String query) {

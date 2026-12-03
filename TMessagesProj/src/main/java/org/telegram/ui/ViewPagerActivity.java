@@ -3,6 +3,7 @@ package org.telegram.ui;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Path;
 import android.util.SparseArray;
@@ -248,6 +249,16 @@ public abstract class ViewPagerActivity extends BaseFragment {
     public boolean isLightStatusBar() {
         final BaseFragment fragment = getCurrentVisibleFragment();
         return fragment != null && fragment.fragmentView != null ? fragment.isLightStatusBar() : super.isLightStatusBar();
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        // LaunchActivity dispatches to this container, not its embedded tab.
+        // Forward just like permission results so file pickers reach SettingsActivity.
+        final BaseFragment fragment = getCurrentVisibleFragment();
+        if (fragment != null) {
+            fragment.onActivityResultFragment(requestCode, resultCode, data);
+        }
     }
 
     @Override

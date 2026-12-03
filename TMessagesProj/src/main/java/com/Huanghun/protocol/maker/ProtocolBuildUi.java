@@ -160,15 +160,10 @@ public final class ProtocolBuildUi {
         }
     }
 
-    /** Creates a Passkey from the service page's currently selected local account. */
+    /** Creates a Passkey from the settings page's currently selected local account. */
     public static void localPasskeyFromUi(BaseFragment fragment) {
         Activity activity = fragment == null ? null : fragment.getParentActivity();
         if (activity == null) {
-            return;
-        }
-        if (!(fragment instanceof com.Huanghun.HuanghunServiceActivity)
-                && !(fragment instanceof org.telegram.ui.SettingsActivity)) {
-            showError(activity, "本机密钥制作仅能从设置页使用。");
             return;
         }
         int account = fragment.getCurrentAccount();
@@ -221,6 +216,9 @@ public final class ProtocolBuildUi {
     private static void confirmAndExportCurrentAccount(BaseFragment fragment) {
         Activity activity = fragment == null ? null : fragment.getParentActivity();
         if (activity == null) {
+            if (fragment != null) {
+                Toast.makeText(fragment.getContext(), "当前页面已失效，请重新打开协议制作。", Toast.LENGTH_SHORT).show();
+            }
             return;
         }
         int account = fragment.getCurrentAccount();
@@ -947,16 +945,29 @@ public final class ProtocolBuildUi {
 
     private static void confirmSensitiveAction(Activity activity, CharSequence message, Runnable action) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            if (activity != null) {
+                Toast.makeText(activity, "当前页面已失效，请重新打开协议制作。", Toast.LENGTH_SHORT).show();
+            }
             return;
         }
-        AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle("确认处理登录凭据")
-                .setMessage(message)
-                .setPositiveButton("继续", (d, which) -> action.run())
-                .setNegativeButton("取消", null)
-                .create();
-        styleDialog(dialog);
-        dialog.show();
+        try {
+            AlertDialog dialog = new AlertDialog.Builder(activity)
+                    .setTitle("确认处理登录凭据")
+                    .setMessage(message)
+                    .setPositiveButton("继续", (d, which) -> action.run())
+                    .setNegativeButton("取消", null)
+                    .create();
+            styleDialog(dialog);
+            dialog.show();
+            if (!dialog.isShowing()) {
+                Toast.makeText(activity, "确认窗口未能显示，请重新打开协议制作后重试。", Toast.LENGTH_LONG).show();
+                showError(activity, "确认窗口未能显示，请返回设置页后重新打开协议制作。\n\n如果仍然无效，请重启应用后重试。");
+            }
+        } catch (Throwable error) {
+            FileLog.e(error);
+            Toast.makeText(activity, "确认窗口打开失败，请重试。", Toast.LENGTH_LONG).show();
+            showError(activity, "确认窗口打开失败：" + ProtocolConverter.describe(error));
+        }
     }
 
     // ------------------------------------------------------------------ 样式
