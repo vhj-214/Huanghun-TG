@@ -260,8 +260,12 @@ public class RichMessageLayout {
         isPart = richMessage.part;
 
         this.prev = prev;
-        for (int i = 0; i < richMessage.blocks.size(); ++i) {
-            emitBlock(richMessage.blocks.get(i), 0, new Rect(), 0);
+        // pageBlockGroup is a transport/layout grouping wrapper in layer 236;
+        // unwrap it before entering the Huanghun renderer so grouped channel
+        // articles use the existing text, translation and bubble code paths.
+        final ArrayList<TL_iv.PageBlock> displayBlocks = TL_iv.pageBlockGroup.unwrap(richMessage.blocks);
+        for (int i = 0; i < displayBlocks.size(); ++i) {
+            emitBlock(displayBlocks.get(i), 0, new Rect(), 0);
         }
         this.prev = null;
 

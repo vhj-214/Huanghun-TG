@@ -110,6 +110,7 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_bots;
+import org.telegram.tgnet.tl.TL_keyboard;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
@@ -2785,8 +2786,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 req.bot = MessagesController.getInstance(currentAccount).getInputUser(botUser);
                 req.webapp_req_id = requestId;
                 ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
-                    if (res instanceof TLRPC.TL_keyboardButtonRequestPeer) {
-                        final TLRPC.TL_keyboardButtonRequestPeer btn = (TLRPC.TL_keyboardButtonRequestPeer) res;
+                    if (res != null && res.getType() instanceof TL_keyboard.TL_buttonTypeRequestPeer) {
+                        final TL_keyboard.TL_buttonTypeRequestPeer btn = (TL_keyboard.TL_buttonTypeRequestPeer) res.getType();
                         if (btn.peer_type instanceof TLRPC.TL_requestPeerTypeCreateBot) {
                             final TLRPC.TL_requestPeerTypeCreateBot peerType = (TLRPC.TL_requestPeerTypeCreateBot) btn.peer_type;
                             CreateBotAlert.show(getContext(), currentAccount, botUser, peerType, false, newBot -> {
