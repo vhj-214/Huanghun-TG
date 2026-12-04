@@ -158,8 +158,11 @@ public class GlassEngine {
         if (viewPagerFixed == null) {
             return;
         }
-        viewPagerFixed.addOnScrollListener(dx ->
-                GlassEngine.this.onScrolled(dx, 0));
+        final int[] lastPosition = {viewPagerFixed.getCurrentPosition()};
+        viewPagerFixed.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int position = viewPagerFixed.getCurrentPosition();
+            if (position != lastPosition[0]) { lastPosition[0] = position; invalidate(); }
+        });
     }
 
     /** Scroll of content the engine does not track itself, e.g. pages moved by translation. */
@@ -232,18 +235,7 @@ public class GlassEngine {
                 scrollGenerationId++;
             }
         });
-        scrollView.addOnOverscrollChangedListener(new SectionsScrollView.OnOverscrollChangedListener() {
-            boolean lastActive;
 
-            @Override
-            public void onOverscrollChanged(boolean active) {
-                if (lastActive != active) {
-                    lastActive = active;
-                    scrollEdgesGenerationId++;
-                    scrollEdgesCount += (active ? 1 : -1);
-                }
-            }
-        });
     }
 
     public int getScrollOffsetX() {
@@ -331,7 +323,7 @@ public class GlassEngine {
             externalCapturePositionInvalidated = true;
         }
 
-        final long themeGenerationId = Theme.getThemeGenerationId();
+        final long themeGenerationId = Theme.getColor(Theme.key_windowBackgroundWhite);
         if (lastThemeGenerationId != themeGenerationId) {
             lastThemeGenerationId = themeGenerationId;
             flags |= FLAG_INVALIDATED_THEMED;
@@ -385,16 +377,6 @@ public class GlassEngine {
         }
 
 
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            for (int a = 0, N = downscaleScrollableNoiseSuppressors.size(); a < N; a++) {
-                final DownscaleScrollableNoiseSuppressor s = downscaleScrollableNoiseSuppressors.get(a);
-                if (s.hasLostDisplayLists) {
-                    s.hasLostDisplayLists = false;
-                    otherGenerationId++;
-                }
-            }
-        }
 
         if (captureSignatureWriter != null && captureSignature != null) {
             captureSignature.begin();

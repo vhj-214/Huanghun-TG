@@ -289,7 +289,7 @@ object LocalProfileGiftHelper {
             removeLocalGift(previousOwnerId, gift.id)
         }
         gift.owner_id = MessagesController.getInstance(currentAccount).getPeer(recipientId)
-        gift.owner_name = MessagesController.getInstance(currentAccount).getUser(recipientId)?.let { UserObject.getName(it) } ?: ""
+        gift.owner_name = MessagesController.getInstance(currentAccount).getUser(recipientId)?.let { UserObject.getUserName(it) } ?: ""
         gift.owner_address = null
         gift.onchain_sale = false
         gift.fixed_sale = false

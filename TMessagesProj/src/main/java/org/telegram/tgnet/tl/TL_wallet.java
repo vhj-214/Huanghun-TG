@@ -912,8 +912,7 @@ public class TL_wallet {
                 this.traceSucceeded == t.traceSucceeded && //custom
                 this.traceIncomplete == t.traceIncomplete && //custom
                 Objects.equals(this.operationId, t.operationId) && //custom
-                Objects.equals(this.messageHash, t.messageHash) && //custom
-                this.phase == t.phase; //custom
+                Objects.equals(this.messageHash, t.messageHash); //custom
         }
 
         private static boolean peerEquals(WalletTransactionPeer a, WalletTransactionPeer b) {
@@ -944,8 +943,7 @@ public class TL_wallet {
                 this.traceSucceeded != t.traceSucceeded || //custom
                 this.traceIncomplete != t.traceIncomplete || //custom
                 !TextUtils.equals(this.operationId, t.operationId) || //custom
-                !TextUtils.equals(this.messageHash, t.messageHash) || //custom
-                this.phase != t.phase //custom
+                !TextUtils.equals(this.messageHash, t.messageHash) //custom
             ) {
                 this.incoming = t.incoming;
                 this.pending = t.pending;
@@ -969,7 +967,6 @@ public class TL_wallet {
                 this.traceIncomplete = t.traceIncomplete; //custom
                 this.operationId = t.operationId; //custom
                 this.messageHash = t.messageHash; //custom
-                this.phase = t.phase; //custom
                 return true;
             }
             return false;

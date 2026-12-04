@@ -11,6 +11,8 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableRenderNode;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.source.BlurredBackgroundSource;
+import org.telegram.utils.glass.GlassEngine;
+import org.telegram.utils.glass.GlassSettings;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 
 import me.vkryl.core.reference.ReferenceList;
@@ -23,10 +25,22 @@ public class BlurredBackgroundDrawableViewFactory {
     }
 
     private final BlurredBackgroundSource source;
+    private final BlurredBackgroundSource frostedSource;
+    private final BlurredBackgroundSource staticSource;
 
     public BlurredBackgroundDrawableViewFactory(BlurredBackgroundSource source) {
-        this.source = source;
+        this(source, source, source);
     }
+
+    private @Nullable GlassEngine engine;
+
+    public BlurredBackgroundDrawableViewFactory(BlurredBackgroundSource source, BlurredBackgroundSource frostedSource, BlurredBackgroundSource staticSource) {
+        this.source = source;
+        this.frostedSource = frostedSource;
+        this.staticSource = staticSource;
+    }
+
+    public void setGlassEngine(GlassEngine engine) { this.engine = engine; }
 
     public BlurredBackgroundDrawableViewFactory(ViewPositionWatcher watcher, ViewGroup parent, BlurredBackgroundSource source) {
         this(source);
@@ -83,7 +97,10 @@ public class BlurredBackgroundDrawableViewFactory {
     }
 
     public BlurredBackgroundDrawable create(View view, BlurredBackgroundColorProvider provider, boolean multiwindow) {
-        final BlurredBackgroundDrawable drawable = source.createDrawable();
+        final GlassSettings settings = GlassEngine.getCurrentGlassSettings();
+        final BlurredBackgroundSource selectedSource = settings.isLiquidGlassEnabled ? source
+                : settings.isBlurEnabled ? frostedSource : staticSource;
+        final BlurredBackgroundDrawable drawable = selectedSource.createDrawable();
         if ((isLiquidGlassEffectAllowed || LiteMode.isLiquidGlassEnabled())
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (drawable instanceof BlurredBackgroundDrawableRenderNode) {

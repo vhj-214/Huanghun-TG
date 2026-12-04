@@ -177,7 +177,7 @@ public final class WidgetSandboxTheme {
 
     /** A gradient colour as MessageDrawable reads it: 0 when the theme has none (no default to fall back to). */
     private static int gradientColor(int key, Theme.ResourcesProvider resourcesProvider) {
-        return resourcesProvider != null ? resourcesProvider.getCurrentColor(key) : Theme.getCurrentColor(key);
+        return resourcesProvider != null ? resourcesProvider.getCurrentColor(key) : Theme.getColor(key);
     }
 
     private static int opaque(int color, boolean dark) {

@@ -25,6 +25,9 @@ import java.util.List;
 
 @RequiresApi(api = Build.VERSION_CODES.S)
 public class DownscaleScrollableNoiseSuppressor {
+    public boolean hasLostDisplayLists;
+    public int getDownsample(int index) { return k; }
+
     public final boolean isLiquidGlassEnabled;
     public final boolean allowNoiseSuppress;
     private final boolean simpleMode;

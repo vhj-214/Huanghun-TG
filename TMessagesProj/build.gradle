@@ -232,7 +232,8 @@ android {
         }
     }
 
-    sourceSets.main.jniLibs.srcDirs = ['./jni/']
+    // Native libraries are built by externalNativeBuild; ./jni is a source/static-archive tree.
+    sourceSets.main.jniLibs.setSrcDirs([])
 
     namespace = 'org.telegram.messenger'
 }

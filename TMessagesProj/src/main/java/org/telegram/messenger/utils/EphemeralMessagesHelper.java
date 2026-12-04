@@ -11,11 +11,40 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_bots;
+import org.telegram.tgnet.tl.TL_ephemeral;
 
 import java.util.Collections;
 import java.util.List;
 
 public class EphemeralMessagesHelper extends BaseController {
+    /**
+     * The update schema has moved to TL_ephemeral while the local message database still stores the
+     * older TLRPC representation. Copy the fields both schemas share rather than casting the wire
+     * object (which would make the database serialize a constructor it cannot read back).
+     */
+    public static TLRPC.EphemeralMessage toLegacyEphemeral(TL_ephemeral.EphemeralMessage source) {
+        if (source == null) return null;
+        TLRPC.TL_ephemeralMessage result = new TLRPC.TL_ephemeralMessage();
+        result.flags = source.flags;
+        result.out = source.out;
+        result.id = source.id;
+        result.from_id = source.from_id;
+        result.peer_id = source.peer_id;
+        result.receiver_id = source.receiver_id;
+        result.top_msg_id = source.top_msg_id;
+        result.date = source.date;
+        result.message = source.message;
+        result.entities = source.entities;
+        result.media = source.media;
+        result.reply_markup = source.reply_markup;
+        result.reply_to = source.reply_to;
+        return result;
+    }
+
+    public static TLRPC.TL_message convertEphemeralToFakeDefault(TL_ephemeral.EphemeralMessage ephemeralMessage) {
+        return convertEphemeralToFakeDefault(toLegacyEphemeral(ephemeralMessage));
+    }
+
     public static TLRPC.TL_message convertEphemeralToFakeDefault(TLRPC.EphemeralMessage ephemeralMessage) {
         TLRPC.TL_message message = new TLRPC.TL_message();
         message.out = ephemeralMessage.out;

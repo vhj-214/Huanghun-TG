@@ -6583,8 +6583,18 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         if (req.stargift == null) {
             return;
         }
-        req.password = password;
-        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        TL_account.getTmpPassword tmpPasswordRequest = new TL_account.getTmpPassword();
+        tmpPasswordRequest.password = password;
+        tmpPasswordRequest.period = 60 * 30;
+        ConnectionsManager.getInstance(currentAccount).sendRequest(tmpPasswordRequest, (tmpResponse, tmpError) -> AndroidUtilities.runOnUIThread(() -> {
+            if (getContext() == null) return;
+            if (tmpError != null || !(tmpResponse instanceof TL_account.tmpPassword)) {
+                if (passwordFragment != null) passwordFragment.needHideProgress();
+                if (tmpError != null) BulletinFactory.showError(tmpError);
+                return;
+            }
+            req.tmp_password = ((TL_account.tmpPassword) tmpResponse).tmp_password;
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (getContext() == null) return;
             if (error != null) {
                 if ("PASSWORD_MISSING".equals(error.text) || error.text.startsWith("PASSWORD_TOO_FRESH_") || error.text.startsWith("SESSION_TOO_FRESH_")) {
@@ -6692,6 +6702,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                     Browser.openUrlInSystemBrowser(getContext(), ((TL_stars.starGiftWithdrawalUrl) response).url);
                 }
             }
+            }));
         }));
     }
 

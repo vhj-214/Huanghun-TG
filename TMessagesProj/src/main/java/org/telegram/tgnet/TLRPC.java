@@ -42,6 +42,7 @@ import org.telegram.tgnet.tl.TL_bots;
 import org.telegram.tgnet.tl.TL_communities;
 import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.tgnet.tl.TL_update;
+import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.tgnet.tl.legacy.TL_legacy_message;
 import org.telegram.tgnet.tl.TL_payments;
 import org.telegram.tgnet.tl.TL_stars;
@@ -45046,10 +45047,16 @@ public class TLRPC {
         public TLRPC.Document saved_music;
         public TL_textWithEntities note;
         public long bot_manager_id;
+        public TL_wallet.card wallet_card;
         public ShareTheme share_theme;
+        public TL_bots.TL_botProfileWidget bot_profile_widget;
 
         private static UserFull fromConstructor(int constructor) {
             switch (constructor) {
+                case TL_userFull_legacy.constructor:
+                    return new TL_userFull_legacy();
+                case TL_userFull_layer234_old.constructor:
+                    return new TL_userFull_layer234_old();
                 case TL_userFull.constructor:
                     return new TL_userFull();
                 case TL_userFull_layer223.constructor:
@@ -45118,7 +45125,7 @@ public class TLRPC {
     }
 
     public static class TL_userFull extends UserFull {
-        public static final int constructor = 0x06cbe645;
+        public static final int constructor = 0x12c774ad;
 
         public void readParams(InputSerializedData stream, boolean exception) {
             flags = stream.readInt32(exception);
@@ -45245,13 +45252,23 @@ public class TLRPC {
             if (hasFlag(flags2, FLAG_25)) {
                 bot_manager_id = stream.readInt64(exception);
             }
+            if (hasFlag(flags2, FLAG_19)) {
+                wallet_card = TL_wallet.card.TLdeserialize(stream, stream.readInt32(exception), exception);
+            }
             if (hasFlag(flags2, FLAG_27)) {
                 share_theme = ShareTheme.TLdeserialize(stream, stream.readInt32(exception), exception);
+            }
+            if (hasFlag(flags2, FLAG_28)) {
+                bot_profile_widget = TL_bots.TL_botProfileWidget.TLdeserialize(stream, stream.readInt32(exception), exception);
             }
         }
 
         public void serializeToStream(OutputSerializedData stream) {
             stream.writeInt32(constructor);
+            writeFields(stream, true, true);
+        }
+
+        protected void writeFields(OutputSerializedData stream, boolean withWalletCard, boolean withWidget) {
             flags = setFlag(flags, FLAG_0, blocked);
             flags = setFlag(flags, FLAG_4, phone_calls_available);
             flags = setFlag(flags, FLAG_5, phone_calls_private);
@@ -45277,7 +45294,9 @@ public class TLRPC {
             flags2 = setFlag(flags2, FLAG_23, noforwards_my_enabled);
             flags2 = setFlag(flags2, FLAG_24, noforwards_peer_enabled);
             flags2 = setFlag(flags2, FLAG_26, unofficial_security_risk);
+            flags2 = setFlag(flags2, FLAG_19, withWalletCard && wallet_card != null);
             flags2 = setFlag(flags2, FLAG_27, share_theme != null);
+            flags2 = setFlag(flags2, FLAG_28, withWidget && bot_profile_widget != null);
             stream.writeInt32(flags2);
             stream.writeInt64(id);
             if (hasFlag(flags, FLAG_1)) {
@@ -45381,9 +45400,37 @@ public class TLRPC {
             if (hasFlag(flags2, FLAG_25)) {
                 stream.writeInt64(bot_manager_id);
             }
+            if (hasFlag(flags2, FLAG_19)) {
+                wallet_card.serializeToStream(stream);
+            }
             if (hasFlag(flags2, FLAG_27)) {
                 share_theme.serializeToStream(stream);
             }
+            if (hasFlag(flags2, FLAG_28)) {
+                bot_profile_widget.serializeToStream(stream);
+            }
+        }
+    }
+
+    /** Legacy userFull constructor used by this branch before the layer 234 schema. */
+    public static class TL_userFull_legacy extends TL_userFull {
+        public static final int constructor = 0x06cbe645;
+
+        @Override
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            writeFields(stream, false, false);
+        }
+    }
+
+    /** Layer 234 userFull constructor before bot_profile_widget was added. */
+    public static class TL_userFull_layer234_old extends TL_userFull {
+        public static final int constructor = 0xb90c2afd;
+
+        @Override
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            writeFields(stream, true, false);
         }
     }
 

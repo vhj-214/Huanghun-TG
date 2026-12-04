@@ -16,6 +16,7 @@ import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.RenderNodeWithHash;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableRenderNode;
 import org.telegram.utils.glass.GlassCaptureSourceCanvas;
 import org.telegram.utils.glass.fade.GlassFadeBlurredDrawable;
 
@@ -233,7 +234,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     /** A glass drawable over this source: it draws the node itself, so it can show the liquid glass effect. */
     @Override
     public BlurredBackgroundDrawable createDrawable() {
-        final BlurredBackgroundDrawable d = new BlurredBackgroundDrawable(this);
+        final BlurredBackgroundDrawable d = new BlurredBackgroundDrawableRenderNode(this);
         attachDrawable(d);
         return d;
     }

@@ -42,10 +42,12 @@ jobs:
             universal)
               glob='*-universal.apk'
               abis='armeabi-v7a arm64-v8a x86 x86_64'
+              nova_target=all
               ;;
             arm64-v8a|armeabi-v7a|x86|x86_64)
               glob="*-${target}.apk"
               abis="$target"
+              nova_target="$target"
               ;;
             *)
               echo "Unsupported native target: $target" >&2
@@ -55,6 +57,7 @@ jobs:
           echo "NATIVE_TARGET=$target" >> "$GITHUB_ENV"
           echo "APK_GLOB=$glob" >> "$GITHUB_ENV"
           echo "EXPECTED_ABIS=$abis" >> "$GITHUB_ENV"
+          echo "NOVA_TARGET=$nova_target" >> "$GITHUB_ENV"
           echo "构建目标: $target | 产物匹配: $glob | 期望 ABI: $abis"
       - name: Check APK artifact download contract
         run: |
@@ -87,7 +90,7 @@ jobs:
           rustup target add --toolchain 1.99.1 $targets
       - name: Build Nova Android static library
         shell: bash
-        run: TMessagesProj/jni/prebuild/build_nova.sh "$NATIVE_TARGET"
+        run: TMessagesProj/jni/prebuild/build_nova.sh "$NOVA_TARGET"
       - name: Configure Android SDK path
         run: echo "sdk.dir=${ANDROID_HOME}" >> local.properties
       - name: Restore native build cache

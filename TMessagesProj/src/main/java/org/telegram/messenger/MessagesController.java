@@ -20022,7 +20022,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (ephemeralMessagesArr == null) {
                     ephemeralMessagesArr = new ArrayList<>();
                 }
-                ephemeralMessagesArr.add(updateNewEphemeralMessage.message);
+                ephemeralMessagesArr.add(EphemeralMessagesHelper.toLegacyEphemeral(updateNewEphemeralMessage.message));
 
 
                 final TLRPC.TL_message convertedMessage = EphemeralMessagesHelper.convertEphemeralToFakeDefault(updateNewEphemeralMessage.message);
@@ -20050,7 +20050,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (ephemeralMessagesEditedArr == null) {
                     ephemeralMessagesEditedArr = new ArrayList<>();
                 }
-                ephemeralMessagesEditedArr.add(updateEditEphemeralMessage.message);
+                ephemeralMessagesEditedArr.add(EphemeralMessagesHelper.toLegacyEphemeral(updateEditEphemeralMessage.message));
 
                 final TLRPC.TL_message convertedMessage = EphemeralMessagesHelper.convertEphemeralToFakeDefault(updateEditEphemeralMessage.message);
                 convertedMessage.edit_date = getConnectionsManager().getCurrentTime();

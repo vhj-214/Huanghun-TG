@@ -19,7 +19,6 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ChatMessageCell;
-import org.telegram.ui.Cells.ChatMessageTransitionParams;
 import org.telegram.ui.Cells.TextSelectionHelper;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -140,8 +139,7 @@ public final class RichWidgetBlock extends RichMessageLayout.RichBlock
     private void estimateSafeArea() {
         org.telegram.messenger.MessageObject object = root.messageObject;
         if (message == null || object == null || object.messageOwner == null) return;
-        boolean over = !(object.isCompactMode() && !object.isOutOwner())
-                && (android.text.TextUtils.isEmpty(object.messageOwner.message) || object.messageOwner.invert_media);
+        boolean over = android.text.TextUtils.isEmpty(object.messageOwner.message) || object.messageOwner.invert_media;
         if (!over) {
             message.setSafeArea(0, 0, false);
             return;
@@ -149,7 +147,7 @@ public final class RichWidgetBlock extends RichMessageLayout.RichBlock
         // The cell's own time text (ChatMessageCell#measureTime): "today at …" in Saved Messages, the edit date.
         boolean edited = !object.scheduled && !object.messageOwner.edit_hide
                 && ((object.messageOwner.flags & org.telegram.tgnet.TLRPC.MESSAGE_FLAG_EDITED) != 0 || object.isEditing());
-        String time = ChatMessageCell.timeString(object, object, edited, object.messageOwner.edit_date);
+        String time = android.text.format.DateFormat.format("HH:mm", new java.util.Date((edited ? object.messageOwner.edit_date : object.messageOwner.date) * 1000L)).toString();
         Paint paint = Theme.chat_timePaint;
         if (paint == null) {
             paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -340,7 +338,7 @@ public final class RichWidgetBlock extends RichMessageLayout.RichBlock
         // While the bubble animates to a new height of the widget, the frame keeps to the bubble's drawn bounds
         // and moves with its anchored edge: the bottom for `bottom`, the top for `top`.
         float top = 0, bottom = laidOutHeight, shift = 0;
-        ChatMessageTransitionParams transition = resizeAnimationSince != 0 && root.getCell() != null ? root.getCell().getTransitionParams() : null;
+        ChatMessageCell.TransitionParams transition = resizeAnimationSince != 0 && root.getCell() != null ? root.getCell().getTransitionParams() : null;
         if (transition != null && transition.animateBackgroundBoundsInner) {
             resizeAnimating = true;
             top += transition.deltaTop;
@@ -576,7 +574,7 @@ public final class RichWidgetBlock extends RichMessageLayout.RichBlock
             // changes height as any message does, and what is on screen stays.
             boolean keepTop = changed && !anchorBottom() && shownInList(cell);
             if (animated) delegate.forceUpdate(cell, keepTop, keepTop);
-            else delegate.forceUpdateNoAnimation(cell, keepTop, keepTop);
+            else delegate.forceUpdateNoAnimation(cell, keepTop);
         } else if (view != null) view.requestLayout();
     }
 

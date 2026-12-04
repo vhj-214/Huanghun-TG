@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableRenderNode;
 import org.telegram.utils.glass.fade.GlassFadeBlurredDrawable;
 
 import me.vkryl.core.reference.ReferenceList;
@@ -112,7 +113,7 @@ public final class GlassSourceCrossfade implements GlassSource, BlurredBackgroun
 
     @Override
     public BlurredBackgroundDrawable createDrawable() {
-        final BlurredBackgroundDrawable drawable = new BlurredBackgroundDrawable(this);
+        final BlurredBackgroundDrawable drawable = new BlurredBackgroundDrawableRenderNode(this);
         attachDrawable(drawable);
         return drawable;
     }

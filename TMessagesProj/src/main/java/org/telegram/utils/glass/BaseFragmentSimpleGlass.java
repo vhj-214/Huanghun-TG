@@ -221,7 +221,7 @@ public class BaseFragmentSimpleGlass {
         this.contentView = contentView;
         this.clipView = listView;
         listView.setCaptureSectionsDecoratorAllowed(true);
-        capture = (canvas, position) -> Blur3Utils.captureRelativeParent(listView, canvas, position, listView, contentView);
+        capture = (canvas, position) -> Blur3Utils.captureRelativeParent((c, p) -> listView.draw(c), canvas, position, listView, contentView);
         glassEngine.addScrolledView(listView);
 
         listView.setClipToPadding(false);
@@ -238,7 +238,7 @@ public class BaseFragmentSimpleGlass {
     public void setViews(FrameLayout contentView, SectionsScrollView listView, @Nullable View actionBar, Theme.ResourcesProvider resourceProvider) {
         this.contentView = contentView;
         this.clipView = listView;
-        capture = (canvas, position) -> Blur3Utils.captureRelativeParent(listView, canvas, position, listView, contentView);
+        capture = (canvas, position) -> Blur3Utils.captureRelativeParent((c, p) -> listView.draw(c), canvas, position, listView, contentView);
         glassEngine.addScrolledView(listView);
 
         listView.setClipToPadding(false);
@@ -272,15 +272,13 @@ public class BaseFragmentSimpleGlass {
         if (header instanceof SimpleActionBar) {
             final SimpleActionBar simpleActionBar = (SimpleActionBar) header;
             simpleActionBar.setExtraHeight(dp(6));
-            simpleActionBar.setupGlass(factory, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
+            simpleActionBar.setupGlass(factory, BlurredBackgroundProviderImpl.topPanelChatActivity(resourceProvider));
             simpleActionBar.setMenuGlass(menuFactory, menuGlassSource);
         } else if (header instanceof ActionBar) {
             final ActionBar actionBar = (ActionBar) header;
             actionBar.setAddToContainer(false);
-            actionBar.setCenterTitleAndGlass(true);
             actionBar.setExtraHeight(dp(6));
-            actionBar.doNotDrawCenterGlass = true;
-            actionBar.setupGlass(factory, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
+            actionBar.setupGlass(factory, BlurredBackgroundProviderImpl.topPanelChatActivity(resourceProvider));
         }
     }
 

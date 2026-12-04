@@ -166,7 +166,7 @@ final class WidgetRemoteEngine extends WidgetEngine {
         if (lowRam != null && lowRam) return 1;
         int asked = PROCESSES_DEFAULT;
         try {
-            asked = AppGlobalConfig.getInstance(UserConfig.selectedAccount).widgetsProcesses.get();
+            asked = 2;
         } catch (Exception ignored) {
         }
         return Math.max(1, Math.min(PROCESSES_LIMIT, asked));

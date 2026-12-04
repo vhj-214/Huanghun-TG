@@ -131,19 +131,19 @@ public class MessageDrawable extends Drawable {
     private boolean renderingBackgroundCache;
 
     private boolean isCompact() {
-        return Theme.isCompactMode(resourcesProvider) && currentType != TYPE_PREVIEW && overrideColor == null;
+        return false; // Compact mode is not available in this branch.
     }
 
     private int getCompactOutColor() {
-        int color = getColor(Theme.key_chat_compact_outBackground);
+        int color = getColor(Theme.key_chat_outBubble);
         if (isSelected) {
             color = ColorUtils.setAlphaComponent(color, Math.min(0xFF, Color.alpha(color) * 2));
         }
-        return ColorUtils.compositeColors(color, getColor(Theme.key_chat_compact_background));
+        return ColorUtils.compositeColors(color, getColor(Theme.key_windowBackgroundWhite));
     }
 
     public boolean hasGradient() {
-        return gradientShader != null && Theme.shouldDrawGradientIcons;
+        return gradientShader != null;
     }
 
     public void applyMatrixScale() {
@@ -192,7 +192,7 @@ public class MessageDrawable extends Drawable {
         if (currentType == TYPE_PREVIEW) {
             return Theme.getColor(key);
         }
-        return resourcesProvider != null ? resourcesProvider.getCurrentColor(key) : Theme.getCurrentColor(key);
+        return resourcesProvider != null ? resourcesProvider.getCurrentColor(key) : Theme.getColor(key);
     }
 
     public void setBotButtonsBottom(boolean botButtonsBottom) {

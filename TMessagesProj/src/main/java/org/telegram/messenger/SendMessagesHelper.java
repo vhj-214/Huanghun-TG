@@ -2628,7 +2628,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                         } else if (update instanceof TL_update.TL_updateNewEphemeralMessage) {
                                             final TL_update.TL_updateNewEphemeralMessage updateNewEphemeralMessage = (TL_update.TL_updateNewEphemeralMessage) update;
                                             message = EphemeralMessagesHelper.convertEphemeralToFakeDefault(updateNewEphemeralMessage.message);
-                                            ephemeralMessages.add(updateNewEphemeralMessage.message);
+                                            ephemeralMessages.add(EphemeralMessagesHelper.toLegacyEphemeral(updateNewEphemeralMessage.message));
                                         } else {
                                             TL_update.TL_updateNewChannelMessage updateNewChannelMessage = (TL_update.TL_updateNewChannelMessage) update;
                                             message = updateNewChannelMessage.message;
@@ -7626,7 +7626,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             final TL_update.TL_updateNewEphemeralMessage updateNewEphemeralMessage = (TL_update.TL_updateNewEphemeralMessage) update;
                             final TLRPC.TL_message convertedMessage = EphemeralMessagesHelper.convertEphemeralToFakeDefault(updateNewEphemeralMessage.message);
                             newMessages.put(convertedMessage.id, convertedMessage);
-                            ephemeralMessages.add(updateNewEphemeralMessage.message);
+                            ephemeralMessages.add(EphemeralMessagesHelper.toLegacyEphemeral(updateNewEphemeralMessage.message));
                             updatesArr.remove(a);
                             a--;
                         } else if (update instanceof TL_update.TL_updateNewChannelMessage) {
@@ -8151,7 +8151,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                     final TL_update.TL_updateNewEphemeralMessage updateNewEphemeralMessage = (TL_update.TL_updateNewEphemeralMessage) update;
                                     final TLRPC.TL_message convertedMessage = EphemeralMessagesHelper.convertEphemeralToFakeDefault(updateNewEphemeralMessage.message);
                                     sentMessages.add(message = convertedMessage);
-                                    ephemeralMessages.add(updateNewEphemeralMessage.message);
+                                    ephemeralMessages.add(EphemeralMessagesHelper.toLegacyEphemeral(updateNewEphemeralMessage.message));
                                     updatesArr.remove(a);
                                     a--;
                                 } else if (update instanceof TL_update.TL_updateNewChannelMessage) {
