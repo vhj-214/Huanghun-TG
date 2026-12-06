@@ -445,8 +445,12 @@ public class ConnectionsManager extends BaseController {
                             if (BuildVars.DEBUG_PRIVATE_VERSION) {
                                 throw e2;
                             }
-                            FileLog.fatal(e2);
-                            return;
+                            // Report schema failures to the request owner instead
+                            // of leaving profile/dialog loading state stuck forever.
+                            FileLog.e("RPC response decode failed: " + object.getClass().getName() + " constructor=" + Integer.toHexString(magic), e2);
+                            error = new TLRPC.TL_error();
+                            error.code = -500;
+                            error.text = "RPC_RESPONSE_DECODE_FAILED";
                         }
                     } else if (errorText != null) {
                         error = new TLRPC.TL_error();
