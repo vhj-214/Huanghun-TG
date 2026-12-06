@@ -14104,7 +14104,13 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 int totalDialogsLoadCount = getUserConfig().getTotalDialogsCount(folderId);
                 long[] dialogsLoadOffset2 = getUserConfig().getDialogLoadOffsets(folderId);
-                if (!fromCache && !migrate && totalDialogsLoadCount < 400 && dialogsLoadOffset2[UserConfig.i_dialogsLoadOffsetId] != -1 && dialogsLoadOffset2[UserConfig.i_dialogsLoadOffsetId] != Integer.MAX_VALUE) {
+                if (loadType == DIALOGS_LOAD_TYPE_CACHE && folderId == 0 && offset == 0) {
+                    // The home screen initially loads cached dialogs only. Start
+                    // server synchronization as soon as that first cache page is
+                    // merged instead of waiting for the user to scroll through
+                    // every cached page before the empty-cache callback can run.
+                    loadDialogs(folderId, 0, count, false);
+                } else if (!fromCache && !migrate && totalDialogsLoadCount < 400 && dialogsLoadOffset2[UserConfig.i_dialogsLoadOffsetId] != -1 && dialogsLoadOffset2[UserConfig.i_dialogsLoadOffsetId] != Integer.MAX_VALUE) {
                     loadDialogs(folderId, 0, 100, false);
                 }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
@@ -14115,7 +14121,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     migratingDialogs = false;
                     getNotificationCenter().postNotificationName(NotificationCenter.needReloadRecentDialogsSearch);
                 } else {
-                    if (!added && loadType == DIALOGS_LOAD_TYPE_CACHE && dialogsEndReached.get(folderId)) {
+                    if (!added && loadType == DIALOGS_LOAD_TYPE_CACHE && dialogsEndReached.get(folderId) && !(folderId == 0 && offset == 0)) {
                         loadDialogs(folderId, 0, count, false);
                     }
                 }
