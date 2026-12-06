@@ -15120,13 +15120,14 @@ public class MessagesStorage extends BaseController {
         if (message == null) {
             return;
         }
+        boolean ok = false;
         if (message.media instanceof TLRPC.TL_messageMediaUnsupported_old) {
-            if (message.media.bytes == null || message.media.bytes.length == 0) {
-                message.media.bytes = UnsupportedMessageCompatibility.cacheMarker(TLRPC.LAYER);
+            if (message.media.bytes.length == 0) {
+                message.media.bytes = Utilities.intToBytes(TLRPC.LAYER);
             }
         } else if (message.media instanceof TLRPC.TL_messageMediaUnsupported) {
             message.media = new TLRPC.TL_messageMediaUnsupported_old();
-            message.media.bytes = UnsupportedMessageCompatibility.cacheMarker(TLRPC.LAYER);
+            message.media.bytes = Utilities.intToBytes(TLRPC.LAYER);
             message.flags |= TLRPC.MESSAGE_FLAG_HAS_MEDIA;
         }
     }

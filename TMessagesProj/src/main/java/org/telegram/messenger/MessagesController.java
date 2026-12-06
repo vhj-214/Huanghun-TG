@@ -355,7 +355,6 @@ public class MessagesController extends BaseController implements NotificationCe
     private LongSparseArray<Long> lastServerQueryTime = new LongSparseArray<>();
 
     private LongSparseArray<ArrayList<Integer>> reloadingMessages = new LongSparseArray<>();
-    private final UnsupportedMessageCompatibility unsupportedMessageCompatibility = new UnsupportedMessageCompatibility();
 
     private ArrayList<ReadTask> readTasks = new ArrayList<>();
     private LongSparseArray<ReadTask> readTasksMap = new LongSparseArray<>();
@@ -6833,7 +6832,6 @@ public class MessagesController extends BaseController implements NotificationCe
         loadingFullUsers.clear();
         loadedFullUsers.clear();
         reloadingMessages.clear();
-        unsupportedMessageCompatibility.clear();
         loadingFullChats.clear();
         loadingFullParticipants.clear();
         loadedFullParticipants.clear();
@@ -8150,7 +8148,7 @@ public class MessagesController extends BaseController implements NotificationCe
         ArrayList<Integer> arrayList = reloadingMessages.get(dialogId);
         for (int a = 0; a < mids.size(); a++) {
             Integer mid = mids.get(a);
-            if (mid == null || mid <= 0 || result.contains(mid) || arrayList != null && arrayList.contains(mid)) {
+            if (arrayList != null && arrayList.contains(mid)) {
                 continue;
             }
             result.add(mid);
@@ -8164,10 +8162,6 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         arrayList.addAll(result);
         getConnectionsManager().sendRequest(request, (response, error) -> {
-            if (error != null || !(response instanceof TLRPC.messages_Messages)) {
-                AndroidUtilities.runOnUIThread(() -> finishReloadingMessages(dialogId, result));
-                return;
-            }
             if (error == null) {
                 TLRPC.messages_Messages messagesRes = (TLRPC.messages_Messages) response;
 
@@ -8208,7 +8202,13 @@ public class MessagesController extends BaseController implements NotificationCe
                 getMessagesStorage().putMessages(messagesRes, dialogId, -1, 0, false, mode, 0);
 
                 AndroidUtilities.runOnUIThread(() -> {
-                    finishReloadingMessages(dialogId, result);
+                    ArrayList<Integer> arrayList1 = reloadingMessages.get(dialogId);
+                    if (arrayList1 != null) {
+                        arrayList1.removeAll(result);
+                        if (arrayList1.isEmpty()) {
+                            reloadingMessages.remove(dialogId);
+                        }
+                    }
                     ArrayList<MessageObject> dialogObjs = dialogMessage.get(dialogId);
                     if (dialogObjs != null) {
                         for (int i = 0; i < dialogObjs.size(); ++i) {
@@ -8234,16 +8234,6 @@ public class MessagesController extends BaseController implements NotificationCe
                 });
             }
         });
-    }
-
-    private void finishReloadingMessages(long dialogId, ArrayList<Integer> ids) {
-        ArrayList<Integer> loading = reloadingMessages.get(dialogId);
-        if (loading != null) {
-            loading.removeAll(ids);
-            if (loading.isEmpty()) {
-                reloadingMessages.remove(dialogId);
-            }
-        }
     }
 
     public void hidePeerSettingsBar(final long dialogId, TLRPC.User currentUser, TLRPC.Chat currentChat) {
@@ -12454,8 +12444,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (message.legacy && message.layer < TLRPC.LAYER) {
                     messagesToReload.add(message.id);
                 } else if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaUnsupported) {
-                    if (!DialogObject.isEncryptedDialog(dialogId) && message.ephemeralReceiverBotId == 0 && !messageObject.isAyuDeleted()
-                            && unsupportedMessageCompatibility.tryAcquire(dialogId, message.id, mode, MessageObject.getMedia(message).bytes, TLRPC.LAYER)) {
+                    if (MessageObject.getMedia(message).bytes != null && (MessageObject.getMedia(message).bytes.length == 0 || MessageObject.getMedia(message).bytes.length == 1 && MessageObject.getMedia(message).bytes[0] < TLRPC.LAYER || MessageObject.getMedia(message).bytes.length == 4 && Utilities.bytesToInt(MessageObject.getMedia(message).bytes) < TLRPC.LAYER)) {
                         messagesToReload.add(message.id);
                     }
                 }
