@@ -179,7 +179,7 @@ public class CloudSettingsHelper {
                 } else {
                     AlertDialog restart = new AlertDialog(context, 0);
                     restart.setTitle(getString(R.string.NagramX));
-                    restart.setMessage(getString(R.string.RestartAppToTakeEffect));
+                    restart.setMessage((error == null ? "" : error + "\n\n") + getString(R.string.RestartAppToTakeEffect));
                     restart.setPositiveButton(getString(R.string.OK), (__, ___) -> AppRestartHelper.triggerRebirth(context, new Intent(context, LaunchActivity.class)));
                     restart.show();
                 }
@@ -307,10 +307,10 @@ public class CloudSettingsHelper {
                     } else {
                         json = payload;
                     }
-                    SettingsBackupHelper.importSettings(GsonUtil.toJsonObject(json));
+                    String importReport = SettingsBackupHelper.importSettings(GsonUtil.toJsonObject(json));
                     localSyncedDate = System.currentTimeMillis();
                     preferences.edit().putLong("updated_at", localSyncedDate).apply();
-                    callback.run(true, null);
+                    callback.run(true, importReport);
                 } catch (Exception e) {
                     FileLog.e(e);
                     callback.run(false, e.getLocalizedMessage());

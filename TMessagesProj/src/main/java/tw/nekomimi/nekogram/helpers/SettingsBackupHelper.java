@@ -20,6 +20,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.PushListenerController;
 import org.telegram.messenger.R;
@@ -34,7 +35,10 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import kotlin.text.StringsKt;
@@ -57,23 +61,26 @@ public final class SettingsBackupHelper {
     private static final String HUANGHUN_BUILTIN_VIDEO_LIBRARY_PREFS = "huanghun_builtin_video_library";
     private static final String HUANGHUN_CALL_VIDEO_LIBRARY_PREFS = "huanghun_call_virtual_video_library";
     private static final String HUANGHUN_SIGN_IN_PREFS = "huanghun_sign_in";
+    private static final String BACKUP_FORMAT = "huanghun-tg-settings-backup";
+    private static final int BACKUP_VERSION = 1;
 
     public static String backupSettingsJson(boolean isCloud, int indentSpaces) throws JSONException {
         return backupSettingsJson(isCloud, indentSpaces, true);
     }
 
     public static String backupSettingsJson(boolean isCloud, int indentSpaces, boolean includeApiKeys) throws JSONException {
+        JSONObject backup = new JSONObject();
+        backup.put("format", BACKUP_FORMAT);
+        backup.put("version", BACKUP_VERSION);
 
-        JSONObject configJson = new JSONObject();
-
+        JSONObject global = new JSONObject();
         ArrayList<String> userconfig = new ArrayList<>();
         userconfig.add("saveIncomingPhotos");
         userconfig.add("passcodeHash");
         userconfig.add("passcodeType");
-        userconfig.add("passcodeHash");
         userconfig.add("autoLockIn");
         userconfig.add("useFingerprint");
-        spToJSON("userconfing", configJson, userconfig::contains, isCloud);
+        spToJSON("userconfing", global, userconfig::contains, isCloud);
 
         ArrayList<String> mainconfig = new ArrayList<>();
         mainconfig.add("saveToGallery");
@@ -117,7 +124,6 @@ public final class SettingsBackupHelper {
         mainconfig.add("lockRecordAudioVideoHint");
         mainconfig.add("disableVoiceAudioEffects");
         mainconfig.add("chatSwipeAction");
-
         if (!isCloud) mainconfig.add("theme");
         mainconfig.add("selectedAutoNightType");
         mainconfig.add("autoNightScheduleByLocation");
@@ -130,27 +136,76 @@ public final class SettingsBackupHelper {
         mainconfig.add("autoNightLocationLatitude3");
         mainconfig.add("autoNightLocationLongitude3");
         mainconfig.add("autoNightLastSunCheckDay");
-
         mainconfig.add("lang_code");
-
         mainconfig.add("web_restricted_domains2");
+        spToJSON("mainconfig", global, mainconfig::contains);
+        if (!isCloud) spToJSON("themeconfig", global, null);
+        spToJSON("nkmrcfg", global, null, includeApiKeys);
+        backup.put("globalPreferences", global);
+        backup.put("accountsByTelegramId", buildAccountBackups(includeApiKeys));
+        return backup.toString(indentSpaces);
+    }
 
-        spToJSON("mainconfig", configJson, mainconfig::contains);
-        if (!isCloud) spToJSON("themeconfig", configJson, null);
-        // NaConfig shares nkmrcfg; localProfileGift_ records are included here and retained by the import prefix allowlist.
-        spToJSON("nkmrcfg", configJson, null, includeApiKeys);
-        // Auto sign-in tasks and their enable/status state live outside nkmrcfg.
-        spToJSON(HUANGHUN_SIGN_IN_PREFS, configJson, null, includeApiKeys);
-        // Special-attention selections use one stable, user-scoped preferences file per account.
+    private static JSONObject buildAccountBackups(boolean includeApiKeys) throws JSONException {
+        JSONObject accounts = new JSONObject();
+        Set<String> seenUserIds = new HashSet<>();
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
-            spToJSON(HuanghunSpecialAttentionHelper.getPreferencesName(account), configJson, null, includeApiKeys);
-        }
-        // Preserve the selected-video order for same-device restore. On another device, helpers
-        // validate each path and silently omit entries whose private media file is not present.
-        spToJSON(HUANGHUN_BUILTIN_VIDEO_LIBRARY_PREFS, configJson, null, includeApiKeys);
-        spToJSON(HUANGHUN_CALL_VIDEO_LIBRARY_PREFS, configJson, null, includeApiKeys);
+            UserConfig userConfig = UserConfig.getInstance(account);
+            long userId = userConfig.getClientUserId();
+            if (!userConfig.isClientActivated() || userId <= 0) continue;
+            String id = Long.toString(userId);
+            if (!seenUserIds.add(id)) {
+                FileLog.e("Skipping duplicate Telegram user ID in settings backup: " + id);
+                continue;
+            }
 
-        return configJson.toString(indentSpaces);
+            JSONObject accountData = new JSONObject();
+            JSONObject signIn = new JSONObject();
+            SharedPreferences signInPrefs = ApplicationLoader.applicationContext.getSharedPreferences(HUANGHUN_SIGN_IN_PREFS, Activity.MODE_PRIVATE);
+            copyPreference(signInPrefs, "enabled_" + account, signIn, "enabled", includeApiKeys);
+            copyPreference(signInPrefs, "tasks_" + account, signIn, "tasks", includeApiKeys);
+            if (!signIn.has("enabled")) signIn.put("enabled", false);
+            if (!signIn.has("tasks")) signIn.put("tasks", "[]");
+            accountData.put("signIn", signIn);
+
+            JSONObject specialAttention = preferencesToJson(HuanghunSpecialAttentionHelper.getPreferencesName(account), null, includeApiKeys);
+            if (!specialAttention.has("dialogs")) specialAttention.put("dialogs", "");
+            if (!specialAttention.has("filter")) specialAttention.put("filter", HuanghunSpecialAttentionHelper.FILTER_ALL);
+            accountData.put("specialAttention", specialAttention);
+
+            SharedPreferences videoPrefs = ApplicationLoader.applicationContext.getSharedPreferences(HUANGHUN_BUILTIN_VIDEO_LIBRARY_PREFS, Activity.MODE_PRIVATE);
+            JSONObject videos = new JSONObject();
+            copyPreference(videoPrefs, "videos_" + account, videos, "paths", includeApiKeys);
+            if (!videos.has("paths")) videos.put("paths", "[]");
+            accountData.put("videoLibrary", videos);
+
+            SharedPreferences callVideoPrefs = ApplicationLoader.applicationContext.getSharedPreferences(HUANGHUN_CALL_VIDEO_LIBRARY_PREFS, Activity.MODE_PRIVATE);
+            JSONObject callVideos = new JSONObject();
+            copyPreference(callVideoPrefs, "call_videos_" + account, callVideos, "paths", includeApiKeys);
+            if (!callVideos.has("paths")) callVideos.put("paths", "[]");
+            accountData.put("callVideoLibrary", callVideos);
+            accounts.put(id, accountData);
+        }
+        return accounts;
+    }
+
+    private static JSONObject preferencesToJson(String preferencesName, Function<String, Boolean> filter, boolean includeApiKeys) throws JSONException {
+        JSONObject container = new JSONObject();
+        spToJSON(preferencesName, container, filter, includeApiKeys);
+        return container.optJSONObject(preferencesName);
+    }
+
+    private static void copyPreference(SharedPreferences source, String sourceKey, JSONObject destination, String destinationKey, boolean includeApiKeys) throws JSONException {
+        if (!source.contains(sourceKey)) return;
+        if (!includeApiKeys && (sourceKey.endsWith("Key") || sourceKey.contains("Token") || sourceKey.contains("AccountID"))) return;
+        Object value = source.getAll().get(sourceKey);
+        if (value instanceof Long) {
+            destination.put(destinationKey + "_long", value);
+        } else if (value instanceof Float) {
+            destination.put(destinationKey + "_float", value);
+        } else if (value instanceof Boolean || value instanceof Integer || value instanceof String) {
+            destination.put(destinationKey, value);
+        }
     }
 
     private static void spToJSON(String sp, JSONObject object, Function<String, Boolean> filter) throws JSONException {
@@ -193,11 +248,11 @@ public final class SettingsBackupHelper {
     public static void importSettingsConfirmed(Context context, File settingsFile) {
         try {
             JsonObject configJson = GsonUtil.toJsonObject(FileUtil.readUtf8String(settingsFile));
-            importSettings(configJson);
+            String importReport = importSettings(configJson);
 
             AlertDialog restart = new AlertDialog(context, 0);
             restart.setTitle(getString(R.string.NagramX));
-            restart.setMessage(getString(R.string.RestartAppToTakeEffect));
+            restart.setMessage(importReport + "\n\n" + getString(R.string.RestartAppToTakeEffect));
             restart.setPositiveButton(getString(R.string.OK), (__, ___) -> AppRestartHelper.triggerRebirth(context, new Intent(context, LaunchActivity.class)));
             restart.show();
         } catch (Exception e) {
@@ -206,7 +261,26 @@ public final class SettingsBackupHelper {
     }
 
     @SuppressLint("ApplySharedPref")
-    public static void importSettings(JsonObject configJson) throws JSONException {
+    public static String importSettings(JsonObject backup) throws JSONException {
+        boolean supportedVersion = false;
+        if (backup.has("version") && backup.get("version").isJsonPrimitive()
+                && backup.get("version").getAsJsonPrimitive().isNumber()) {
+            try {
+                supportedVersion = backup.get("version").getAsDouble() == BACKUP_VERSION;
+            } catch (RuntimeException ignored) {
+            }
+        }
+        if (!backup.has("format") || !backup.get("format").isJsonPrimitive()
+                || !BACKUP_FORMAT.equals(backup.get("format").getAsString()) || !supportedVersion) {
+            throw new JSONException("不支持的设置备份格式");
+        }
+        if (!backup.has("globalPreferences") || !backup.get("globalPreferences").isJsonObject()) {
+            throw new JSONException("设置备份缺少 globalPreferences 配置区");
+        }
+        if (!backup.has("accountsByTelegramId") || !backup.get("accountsByTelegramId").isJsonObject()) {
+            throw new JSONException("设置备份缺少 accountsByTelegramId 账号区");
+        }
+
         Map<String, Integer> configTypes = new HashMap<>();
         try {
             configTypes.putAll(NekoConfig.getConfigTypes());
@@ -226,18 +300,24 @@ public final class SettingsBackupHelper {
                 BookmarksHelper.KEY_PREFIX
         };
 
-        for (Map.Entry<String, JsonElement> element : configJson.entrySet()) {
+        importGlobalPreferences(backup.getAsJsonObject("globalPreferences"), configTypes, preservePrefixes);
+        String report = importAccountPreferences(backup.getAsJsonObject("accountsByTelegramId"));
+        PushListenerController.reconcilePushRegistration();
+        HuanghunSignInScheduler.scheduleAll();
+        return report;
+    }
+
+    @SuppressLint("ApplySharedPref")
+    private static void importGlobalPreferences(JsonObject global, Map<String, Integer> configTypes, String[] preservePrefixes) {
+        for (Map.Entry<String, JsonElement> element : global.entrySet()) {
             String spName = element.getKey();
+            if (!element.getValue().isJsonObject()) continue;
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences(spName, Activity.MODE_PRIVATE);
             SharedPreferences.Editor editor = preferences.edit();
-            for (Map.Entry<String, JsonElement> config : ((JsonObject) element.getValue()).entrySet()) {
+            for (Map.Entry<String, JsonElement> config : element.getValue().getAsJsonObject().entrySet()) {
                 String key = config.getKey();
-                if ("nkmrcfg".equals(spName) && isDeviceSpecificPushKey(key)) {
-                    continue;
-                }
-                if (!config.getValue().isJsonPrimitive()) {
-                    continue;
-                }
+                if ("nkmrcfg".equals(spName) && isDeviceSpecificPushKey(key)) continue;
+                if (!config.getValue().isJsonPrimitive()) continue;
                 JsonPrimitive value = config.getValue().getAsJsonPrimitive();
                 if ("nkmrcfg".equals(spName)) {
                     boolean shouldSkip = true;
@@ -249,46 +329,272 @@ public final class SettingsBackupHelper {
                     }
                     if (shouldSkip) {
                         String actualKey = key;
-                        if (key.endsWith("_long")) {
-                            actualKey = StringsKt.substringBeforeLast(key, "_long", key);
-                        } else if (key.endsWith("_float")) {
-                            actualKey = StringsKt.substringBeforeLast(key, "_float", key);
-                        }
+                        if (key.endsWith("_long")) actualKey = StringsKt.substringBeforeLast(key, "_long", key);
+                        else if (key.endsWith("_float")) actualKey = StringsKt.substringBeforeLast(key, "_float", key);
                         Integer type = configTypes.get(actualKey);
                         shouldSkip = type == null || !isCompatibleConfigValue(key, value, type);
                     }
-                    if (shouldSkip) {
-                        continue;
-                    }
+                    if (shouldSkip) continue;
                 }
-                if (value.isBoolean()) {
-                    editor.putBoolean(key, value.getAsBoolean());
-                } else if (value.isNumber()) {
-                    boolean isLong = false;
-                    boolean isFloat = false;
-                    if (key.endsWith("_long")) {
-                        key = StringsKt.substringBeforeLast(key, "_long", key);
-                        isLong = true;
-                    } else if (key.endsWith("_float")) {
-                        key = StringsKt.substringBeforeLast(key, "_float", key);
-                        isFloat = true;
-                    }
-                    if (isLong) {
-                        editor.putLong(key, value.getAsLong());
-                    } else if (isFloat) {
-                        editor.putFloat(key, value.getAsFloat());
-                    } else {
-                        editor.putInt(key, value.getAsInt());
-                    }
-                } else {
-                    editor.putString(key, value.getAsString());
-                }
+                putJsonPreference(editor, key, value);
             }
             editor.commit();
         }
-        PushListenerController.reconcilePushRegistration();
-        // Recreate AlarmManager entries from the restored automatic sign-in preferences.
-        HuanghunSignInScheduler.scheduleAll();
+    }
+
+    private static String importAccountPreferences(JsonObject accounts) {
+        Map<String, Integer> targetSlots = new HashMap<>();
+        Set<String> duplicateIds = new HashSet<>();
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            UserConfig config = UserConfig.getInstance(account);
+            long userId = config.getClientUserId();
+            if (!config.isClientActivated() || userId <= 0) continue;
+            String id = Long.toString(userId);
+            if (targetSlots.put(id, account) != null) duplicateIds.add(id);
+        }
+        for (String duplicate : duplicateIds) targetSlots.remove(duplicate);
+
+        int restored = 0;
+        int skipped = 0;
+        int partial = 0;
+        for (Map.Entry<String, JsonElement> entry : accounts.entrySet()) {
+            String userId = entry.getKey();
+            if (!isValidTelegramUserId(userId) || !entry.getValue().isJsonObject()) {
+                skipped++;
+                continue;
+            }
+            Integer slot = targetSlots.get(userId);
+            if (slot == null) {
+                skipped++;
+                continue;
+            }
+            JsonObject data = entry.getValue().getAsJsonObject();
+            boolean accountPartial = restoreSignIn(getJsonObjectOrNull(data, "signIn"), slot);
+            accountPartial |= restoreVideoLibrary(getJsonObjectOrNull(data, "videoLibrary"), HUANGHUN_BUILTIN_VIDEO_LIBRARY_PREFS, "videos_" + slot, "huanghun_builtin_videos");
+            accountPartial |= restoreVideoLibrary(getJsonObjectOrNull(data, "callVideoLibrary"), HUANGHUN_CALL_VIDEO_LIBRARY_PREFS, "call_videos_" + slot, "huanghun_call_virtual_videos");
+            accountPartial |= restoreSpecialAttention(getJsonObjectOrNull(data, "specialAttention"), userId);
+            if (accountPartial) partial++;
+            restored++;
+        }
+        return "按 Telegram 账号 ID 恢复了 " + restored + " 个账号的设置，未匹配或无效账号 " + skipped
+                + " 个，存在被跳过字段（包括本机不存在的视频路径）的账号 " + partial + " 个。视频文件本体不在设置备份中。";
+    }
+
+    private static boolean restoreSignIn(JsonObject signIn, int slot) {
+        if (signIn == null) return true;
+        SharedPreferences.Editor editor = ApplicationLoader.applicationContext
+                .getSharedPreferences(HUANGHUN_SIGN_IN_PREFS, Activity.MODE_PRIVATE).edit();
+        boolean changed = false;
+        boolean partial = false;
+        JsonElement enabled = signIn.get("enabled");
+        if (enabled != null && enabled.isJsonPrimitive() && enabled.getAsJsonPrimitive().isBoolean()) {
+            editor.putBoolean("enabled_" + slot, enabled.getAsBoolean());
+            changed = true;
+        } else {
+            partial = true;
+        }
+        JsonElement tasks = signIn.get("tasks");
+        if (tasks != null && tasks.isJsonPrimitive() && tasks.getAsJsonPrimitive().isString()) {
+            String raw = tasks.getAsString();
+            try {
+                SanitizedTasks sanitized = sanitizeTasks(raw);
+                editor.putString("tasks_" + slot, sanitized.tasks.toString());
+                changed = true;
+                partial |= sanitized.hadInvalidItems;
+            } catch (JSONException e) {
+                FileLog.e("Skipping invalid sign-in task array during restore");
+                partial = true;
+            }
+        } else {
+            partial = true;
+        }
+        if (changed) editor.commit();
+        return partial;
+    }
+
+    private static boolean restoreVideoLibrary(JsonObject section, String preferencesName, String key, String directoryName) {
+        if (section == null) return true;
+        JsonElement paths = section.get("paths");
+        if (paths == null || !paths.isJsonPrimitive() || !paths.getAsJsonPrimitive().isString()) return true;
+        String raw = paths.getAsString();
+        try {
+            org.json.JSONArray input = new org.json.JSONArray(raw);
+            org.json.JSONArray safePaths = new org.json.JSONArray();
+            boolean partial = false;
+            for (int i = 0; i < input.length(); i++) {
+                Object item = input.opt(i);
+                if (!(item instanceof String) || !isOwnedVideoFile((String) item, directoryName)) {
+                    partial = true;
+                    continue;
+                }
+                safePaths.put(item);
+            }
+            ApplicationLoader.applicationContext.getSharedPreferences(preferencesName, Activity.MODE_PRIVATE)
+                    .edit().putString(key, safePaths.toString()).commit();
+            return partial;
+        } catch (JSONException e) {
+            FileLog.e("Skipping invalid video path array during restore");
+            return true;
+        }
+    }
+
+    private static boolean isOwnedVideoFile(String path, String directoryName) {
+        if (path == null || path.isEmpty()) return false;
+        try {
+            File directory = new File(ApplicationLoader.applicationContext.getFilesDir(), directoryName).getCanonicalFile();
+            File file = new File(path).getCanonicalFile();
+            return file.getPath().startsWith(directory.getPath() + File.separator)
+                    && file.isFile() && file.length() > 0;
+        } catch (Exception e) {
+            FileLog.e(e);
+            return false;
+        }
+    }
+
+    private static boolean restoreSpecialAttention(JsonObject section, String userId) {
+        if (section == null) return true;
+        SharedPreferences.Editor editor = ApplicationLoader.applicationContext
+                .getSharedPreferences("huanghun_special_attention_" + userId, Activity.MODE_PRIVATE).edit();
+        boolean partial = false;
+        JsonElement dialogs = section.get("dialogs");
+        if (dialogs != null && dialogs.isJsonPrimitive() && dialogs.getAsJsonPrimitive().isString()) {
+            String rawDialogs = dialogs.getAsString();
+            String safeDialogs = sanitizeDialogIds(rawDialogs);
+            editor.putString("dialogs", safeDialogs);
+            partial |= !safeDialogs.equals(rawDialogs);
+        } else {
+            partial = true;
+        }
+        JsonElement filter = section.get("filter");
+        if (filter != null && filter.isJsonPrimitive() && filter.getAsJsonPrimitive().isNumber()) {
+            try {
+                double numericFilter = filter.getAsDouble();
+                if (Double.isFinite(numericFilter) && numericFilter == Math.rint(numericFilter)
+                        && numericFilter >= Integer.MIN_VALUE && numericFilter <= Integer.MAX_VALUE) {
+                    int rawFilter = (int) numericFilter;
+                    editor.putInt("filter", rawFilter & HuanghunSpecialAttentionHelper.FILTER_ALL_TYPES);
+                    partial |= rawFilter < 0 || (rawFilter & ~HuanghunSpecialAttentionHelper.FILTER_ALL_TYPES) != 0;
+                } else {
+                    partial = true;
+                }
+            } catch (RuntimeException e) {
+                partial = true;
+            }
+        } else {
+            partial = true;
+        }
+        editor.commit();
+        return partial;
+    }
+
+    private static String sanitizeDialogIds(String encoded) {
+        LinkedHashSet<Long> ids = new LinkedHashSet<>();
+        if (encoded != null && !encoded.isEmpty()) {
+            for (String token : encoded.split(",")) {
+                try {
+                    long id = Long.parseLong(token.trim());
+                    if (id != 0) ids.add(id);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        StringBuilder result = new StringBuilder();
+        for (Long id : ids) {
+            if (result.length() > 0) result.append(',');
+            result.append(id);
+        }
+        return result.toString();
+    }
+
+    private static SanitizedTasks sanitizeTasks(String raw) throws JSONException {
+        org.json.JSONArray input = new org.json.JSONArray(raw);
+        org.json.JSONArray safe = new org.json.JSONArray();
+        boolean invalid = false;
+        for (int i = 0; i < input.length(); i++) {
+            JSONObject task = input.optJSONObject(i);
+            Object dialogId = task == null ? null : task.opt("dialogId");
+            Object taskId = task == null ? null : task.opt("id");
+            Object lastRunDay = task == null ? null : task.opt("lastRunDay");
+            Object retryDay = task == null ? null : task.opt("retryDay");
+            Object pendingMessageId = task == null ? null : task.opt("pendingMessageId");
+            Object target = task == null ? null : task.opt("target");
+            Object content = task == null ? null : task.opt("content");
+            Object time = task == null ? null : task.opt("time");
+            Object status = task == null ? null : task.opt("status");
+            if (!isIntegralJsonNumber(dialogId) || ((Number) dialogId).longValue() == 0
+                    || !(content instanceof String) || ((String) content).isEmpty()
+                    || (task.has("id") && !isIntegralJsonNumber(taskId))
+                    || (task.has("lastRunDay") && !isIntegralJsonNumber(lastRunDay))
+                    || (task.has("retryDay") && !isIntegralJsonNumber(retryDay))
+                    || (task.has("pendingMessageId") && (!isIntegralJsonNumber(pendingMessageId)
+                    || ((Number) pendingMessageId).longValue() < Integer.MIN_VALUE
+                    || ((Number) pendingMessageId).longValue() > Integer.MAX_VALUE))
+                    || (task.has("target") && !(target instanceof String))
+                    || (task.has("time") && !(time instanceof String))
+                    || (task.has("status") && !(status instanceof String))) {
+                invalid = true;
+                continue;
+            }
+            safe.put(task);
+        }
+        return new SanitizedTasks(safe, invalid);
+    }
+
+    private static boolean isIntegralJsonNumber(Object value) {
+        if (!(value instanceof Number)) return false;
+        Number number = (Number) value;
+        if (number instanceof Byte || number instanceof Short || number instanceof Integer || number instanceof Long) return true;
+        double numeric = number.doubleValue();
+        return Double.isFinite(numeric) && numeric == Math.rint(numeric)
+                && numeric >= Long.MIN_VALUE && numeric <= Long.MAX_VALUE;
+    }
+
+    private static final class SanitizedTasks {
+        final org.json.JSONArray tasks;
+        final boolean hadInvalidItems;
+
+        SanitizedTasks(org.json.JSONArray tasks, boolean hadInvalidItems) {
+            this.tasks = tasks;
+            this.hadInvalidItems = hadInvalidItems;
+        }
+    }
+
+    private static JsonObject getJsonObjectOrNull(JsonObject source, String key) {
+        JsonElement value = source.get(key);
+        return value != null && value.isJsonObject() ? value.getAsJsonObject() : null;
+    }
+
+    private static void putJsonPreference(SharedPreferences.Editor editor, String key, JsonPrimitive value) {
+        if (value.isBoolean()) {
+            editor.putBoolean(key, value.getAsBoolean());
+        } else if (value.isNumber()) {
+            boolean isLong = false;
+            boolean isFloat = false;
+            if (key.endsWith("_long")) {
+                key = StringsKt.substringBeforeLast(key, "_long", key);
+                isLong = true;
+            } else if (key.endsWith("_float")) {
+                key = StringsKt.substringBeforeLast(key, "_float", key);
+                isFloat = true;
+            }
+            if (isLong) editor.putLong(key, value.getAsLong());
+            else if (isFloat) editor.putFloat(key, value.getAsFloat());
+            else editor.putInt(key, value.getAsInt());
+        } else {
+            editor.putString(key, value.getAsString());
+        }
+    }
+
+    private static boolean isValidTelegramUserId(String userId) {
+        if (userId == null || userId.isEmpty()) return false;
+        for (int i = 0; i < userId.length(); i++) {
+            if (userId.charAt(i) < '0' || userId.charAt(i) > '9') return false;
+        }
+        try {
+            return Long.parseLong(userId) > 0;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private static boolean isCompatibleConfigValue(String key, JsonPrimitive value, int type) {

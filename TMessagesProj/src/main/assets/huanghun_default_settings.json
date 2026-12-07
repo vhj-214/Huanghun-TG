@@ -1,4 +1,7 @@
 {
+    "format": "huanghun-tg-settings-backup",
+    "version": 1,
+    "globalPreferences": {
     "userconfing": {
         "passcodeType": 0,
         "autoLockIn": 3600,
@@ -485,4 +488,6 @@
         "useLocalQuoteColorData_8586944720": "{\"colorId\":20,\"emojiId\":5301222298877967960,\"profileColorId\":4,\"profileEmojiId\":0}",
         "uploadBoost": true
     }
+    },
+    "accountsByTelegramId": {}
 }
