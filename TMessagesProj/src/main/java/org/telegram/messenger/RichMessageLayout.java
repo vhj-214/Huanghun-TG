@@ -262,6 +262,10 @@ public class RichMessageLayout {
         isPart = richMessage.part;
 
         this.prev = prev;
+        if (richMessage.blocks == null) {
+            this.prev = null;
+            return;
+        }
         for (int i = 0; i < richMessage.blocks.size(); ++i) {
             emitBlock(richMessage.blocks.get(i), 0, new Rect(), 0);
         }
@@ -666,11 +670,12 @@ public class RichMessageLayout {
     }
 
     private RichBlock emitBlock(TL_iv.PageBlock pageBlock, int level, Rect padding, int textFlags) {
-        if (padding.left + padding.right >= maxWidth) return null;
+        if (pageBlock == null || padding == null || padding.left + padding.right >= maxWidth) return null;
         if (pageBlock instanceof TL_iv.pageBlockGroup) {
             // Groups carry streaming metadata, not an additional visual container.
             final TL_iv.pageBlockGroup group = (TL_iv.pageBlockGroup) pageBlock;
             RichBlock last = null;
+            if (group.blocks == null) return null;
             for (int i = 0; i < group.blocks.size(); ++i) {
                 final RichBlock block = emitBlock(group.blocks.get(i), level, new Rect(padding), textFlags);
                 if (block != null) last = block;
@@ -707,8 +712,10 @@ public class RichMessageLayout {
             level++;
             numTextPaint.setTextSize(dp(SharedConfig.fontSize));
             int maxNumWidth = dp(20);
+            if (list.items == null) return null;
             for (int i = 0; i < list.items.size(); ++i) {
                 final TL_iv.PageListItem item = list.items.get(i);
+                if (item == null) continue;
                 int numWidth;
                 if (item.checkbox) {
                     numWidth = dp(26);
@@ -726,6 +733,7 @@ public class RichMessageLayout {
 
             for (int i = 0; i < list.items.size(); ++i) {
                 final TL_iv.PageListItem item = list.items.get(i);
+                if (item == null) continue;
                 if (item instanceof TL_iv.TL_pageListItemText) {
                     final TL_iv.TL_pageListItemText itemText = (TL_iv.TL_pageListItemText) item;
 
@@ -763,8 +771,10 @@ public class RichMessageLayout {
             level++;
             numTextPaint.setTextSize(dp(SharedConfig.fontSize));
             int maxNumWidth = dp(20);
+            if (list.items == null) return null;
             for (int i = 0; i < list.items.size(); ++i) {
                 final TL_iv.PageListOrderedItem item = list.items.get(i);
+                if (item == null) continue;
                 int numWidth;
                 String num;
                 if (!TextUtils.isEmpty(item.num)) {
@@ -793,6 +803,7 @@ public class RichMessageLayout {
 
             for (int i = 0; i < list.items.size(); ++i) {
                 final TL_iv.PageListOrderedItem item = list.items.get(i);
+                if (item == null) continue;
                 if (item instanceof TL_iv.TL_pageListOrderedItemText) {
                     final TL_iv.TL_pageListOrderedItemText itemText = (TL_iv.TL_pageListOrderedItemText) item;
 
@@ -877,6 +888,7 @@ public class RichMessageLayout {
             final int startIndex = blocks.size();
             final TL_iv.pageBlockBlockquoteBlocks quote = (TL_iv.pageBlockBlockquoteBlocks) pageBlock;
             final boolean hasCaption = quote.caption != null && !TextUtils.isEmpty(getString(quote.caption));
+            if (quote.blocks == null) return null;
             for (int i = 0; i < quote.blocks.size(); ++i) {
                 final boolean first = i == 0;
                 final boolean last = i == quote.blocks.size() - 1;
@@ -993,6 +1005,7 @@ public class RichMessageLayout {
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockCover) {
             final TL_iv.pageBlockCover cover = (TL_iv.pageBlockCover) pageBlock;
+            if (cover.cover == null) return null;
             return emitBlock(cover.cover, level, padding, textFlags);
         } else if (pageBlock instanceof TL_iv.pageBlockAnchor) {
             final TL_iv.pageBlockAnchor anchor = (TL_iv.pageBlockAnchor) pageBlock;
@@ -1007,6 +1020,7 @@ public class RichMessageLayout {
             final RichDetailsBlock header = new RichDetailsBlock(this, padding, maxWidth, details, formatText(details.title, setBlockFlags(textFlags, TEXT_FLAG_BOLD)));
             blocks.add(header);
             final int childStart = blocks.size();
+            if (details.blocks == null) return header;
             for (int i = 0; i < details.blocks.size(); ++i) {
                 emitBlock(details.blocks.get(i), level + 1, padding, textFlags);
             }
@@ -1728,6 +1742,9 @@ public class RichMessageLayout {
         return run;
     }
     public CharSequence formatText(TL_iv.RichText text, SpannableStringBuilder out, int flags) {
+        if (text == null || out == null) {
+            return out;
+        }
         if (text instanceof TL_iv.textEmpty) {
 
         } else if (text instanceof TL_iv.textPlain) {

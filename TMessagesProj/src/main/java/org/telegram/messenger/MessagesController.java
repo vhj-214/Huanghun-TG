@@ -8164,16 +8164,24 @@ public class MessagesController extends BaseController implements NotificationCe
         getConnectionsManager().sendRequest(request, (response, error) -> {
             if (error == null && response instanceof TLRPC.messages_Messages) {
                 TLRPC.messages_Messages messagesRes = (TLRPC.messages_Messages) response;
+                if (messagesRes.messages == null) {
+                    AndroidUtilities.runOnUIThread(() -> finishReloadingMessages(dialogId, result));
+                    return;
+                }
 
                 LongSparseArray<TLRPC.User> usersLocal = new LongSparseArray<>();
                 for (int a = 0; a < messagesRes.users.size(); a++) {
                     TLRPC.User u = messagesRes.users.get(a);
-                    usersLocal.put(u.id, u);
+                    if (u != null) {
+                        usersLocal.put(u.id, u);
+                    }
                 }
                 LongSparseArray<TLRPC.Chat> chatsLocal = new LongSparseArray<>();
                 for (int a = 0; a < messagesRes.chats.size(); a++) {
                     TLRPC.Chat c = messagesRes.chats.get(a);
-                    chatsLocal.put(c.id, c);
+                    if (c != null) {
+                        chatsLocal.put(c.id, c);
+                    }
                 }
 
                 Integer inboxValue = dialogs_read_inbox_max.get(dialogId);
@@ -8191,6 +8199,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 ArrayList<MessageObject> objects = new ArrayList<>();
                 for (int a = 0; a < messagesRes.messages.size(); a++) {
                     TLRPC.Message message = messagesRes.messages.get(a);
+                    if (message == null) {
+                        continue;
+                    }
                     message.dialog_id = dialogId;
                     if (!scheduled) {
                         message.unread = (message.out ? outboxValue : inboxValue) < message.id;
@@ -8211,7 +8222,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 MessageObject obj = objects.get(a);
                                 if (dialogObj.getId() == obj.getId()) {
                                     dialogObjs.set(i, obj);
-                                    if (obj.messageOwner.peer_id.channel_id == 0) {
+                                    if (obj.messageOwner != null && (obj.messageOwner.peer_id == null || obj.messageOwner.peer_id.channel_id == 0)) {
                                         MessageObject obj2 = dialogMessagesByIds.get(obj.getId());
                                         dialogMessagesByIds.remove(obj.getId());
                                         if (obj2 != null) {
@@ -12276,6 +12287,17 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void processLoadedMessages(TLRPC.messages_Messages messagesRes, int resCount, long dialogId, long mergeDialogId, int count, int max_id, int offset_date, boolean isCache, int classGuid,
                                       int first_unread, int last_message_id, int unread_count, int last_date, int load_type, boolean isEnd, int mode, long threadMessageId, int loadIndex, boolean queryFromServer, int mentionsCount, boolean needProcess, boolean isTopic, Timer loaderLogger) {
+        if (messagesRes == null || messagesRes.messages == null) {
+            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, null, null));
+            return;
+        }
+        // A partially decoded vector must not poison the UI thread. Keep valid service/bot
+        // messages, but discard only null entries so pagination can continue normally.
+        for (int i = messagesRes.messages.size() - 1; i >= 0; i--) {
+            if (messagesRes.messages.get(i) == null) {
+                messagesRes.messages.remove(i);
+            }
+        }
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("processLoadedMessages size " + messagesRes.messages.size() + " in chat " + dialogId + " topic_id " + threadMessageId + " count " + count + " max_id " + max_id + " cache " + isCache + " guid " + classGuid + " load_type " + load_type + " last_message_id " + last_message_id + " index " + loadIndex + " firstUnread " + first_unread + " unread_count " + unread_count + " last_date " + last_date + " queryFromServer " + queryFromServer + " isTopic " + isTopic + " mode " + mode);
         }
@@ -12310,11 +12332,17 @@ public class MessagesController extends BaseController implements NotificationCe
         final LongSparseArray<TLRPC.Chat> chatsDict = new LongSparseArray<>();
         for (int a = 0; a < messagesRes.users.size(); a++) {
             final TLRPC.User u = messagesRes.users.get(a);
+            if (u == null) {
+                continue;
+            }
             extendUserChatFromMessage(dialogId, u, messagesRes.messages);
             usersDict.put(u.id, u);
         }
         for (int a = 0; a < messagesRes.chats.size(); a++) {
             final TLRPC.Chat c = messagesRes.chats.get(a);
+            if (c == null) {
+                continue;
+            }
             extendUserChatFromMessage(dialogId, c, messagesRes.messages);
             chatsDict.put(c.id, c);
         }
