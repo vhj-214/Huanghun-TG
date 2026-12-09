@@ -5,7 +5,9 @@ import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.tgnet.TLObject.hasFlag;
 import static org.telegram.tgnet.TLObject.setFlag;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -665,7 +667,16 @@ public class RichMessageLayout {
 
     private RichBlock emitBlock(TL_iv.PageBlock pageBlock, int level, Rect padding, int textFlags) {
         if (padding.left + padding.right >= maxWidth) return null;
-        if (pageBlock instanceof TL_iv.pageBlockThinking) {
+        if (pageBlock instanceof TL_iv.pageBlockGroup) {
+            // Groups carry streaming metadata, not an additional visual container.
+            final TL_iv.pageBlockGroup group = (TL_iv.pageBlockGroup) pageBlock;
+            RichBlock last = null;
+            for (int i = 0; i < group.blocks.size(); ++i) {
+                final RichBlock block = emitBlock(group.blocks.get(i), level, new Rect(padding), textFlags);
+                if (block != null) last = block;
+            }
+            return last;
+        } else if (pageBlock instanceof TL_iv.pageBlockThinking) {
             final RichThinkingBlock block = new RichThinkingBlock(this, new Rect(), maxWidth, formatText(pageBlock.text));
             blocks.add(block);
             return block;
@@ -973,6 +984,12 @@ public class RichMessageLayout {
             final RichBlock block = new RichAudioBlock(this, padding, maxWidth, blockAudio);
             blocks.add(block);
             emitCaption(blockAudio.caption, padding, textFlags);
+            return block;
+        } else if (pageBlock instanceof TL_iv.pageBlockDocument) {
+            final TL_iv.pageBlockDocument document = (TL_iv.pageBlockDocument) pageBlock;
+            final RichBlock block = new RichDocumentBlock(this, padding, maxWidth, document);
+            blocks.add(block);
+            emitCaption(document.caption, padding, textFlags);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockCover) {
             final TL_iv.pageBlockCover cover = (TL_iv.pageBlockCover) pageBlock;
@@ -1717,6 +1734,9 @@ public class RichMessageLayout {
             String plainText = ((TL_iv.textPlain) text).text;
             String translatedText = RichMessageTransHelper.getCachedTranslation(messageObject, plainText);
             out.append(translatedText != null ? translatedText : (plainText == null ? "" : plainText));
+        } else if (text instanceof TL_iv.textButton || text instanceof TL_iv.textTonAddress) {
+            // Preserve readable text and nested formatting; button actions are not supported here.
+            formatText(text.text, out, flags);
         } else if (text instanceof TL_iv.textDiff) {
             final TL_iv.textDiff textDiff = (TL_iv.textDiff) text;
             final boolean textEmpty = RichTextStyle.isEmpty(textDiff.text);
@@ -5524,6 +5544,228 @@ public class RichMessageLayout {
         @Override public void onProgressDownload(String fileName, long downloadSize, long totalSize) {
             radialProgress.setProgress(Math.min(1f, totalSize <= 0 ? 0 : downloadSize / (float) totalSize), true);
             if (buttonState != 3) updateButtonState(true);
+        }
+    }
+
+    public static class RichDocumentBlock extends RichBlock implements DownloadController.FileDownloadProgressListener {
+        public final TL_iv.pageBlockDocument block;
+        private final TLRPC.Document document;
+        private final RadialProgress2 radialProgress;
+        private final ImageReceiver previewImage = new ImageReceiver();
+        private final Paint previewBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint sizePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private StaticLayout titleLayout;
+        private StaticLayout sizeLayout;
+        private final int buttonX = dp(16);
+        private final int previewX;
+        private final int buttonY = dp(9);
+        private final int buttonSize = dp(42);
+        private final int buttonTextSpacing = dp(14);
+        private final boolean hasPreview;
+        private int buttonState = -1;
+        private boolean pressed;
+        private int layoutWidth = -1;
+        private final int observerTag;
+
+        private static final int MIN_WIDTH_DP = 220;
+
+        public RichDocumentBlock(RichMessageLayout root, Rect padding, int maxWidth, TL_iv.pageBlockDocument block) {
+            super(root, padding, maxWidth);
+            this.block = block;
+            this.document = root.getDocument(block.document_id);
+            this.previewX = root.padLeft + dp(10);
+            this.hasPreview = MessageObject.isDocumentHasThumb(document);
+            observerTag = DownloadController.getInstance(root.currentAccount).generateObserverTag();
+            radialProgress = new RadialProgress2(null);
+            radialProgress.setCircleRadius(buttonSize / 2);
+            final int progressX = hasPreview ? previewX + (dp(86) - buttonSize) / 2 : buttonX;
+            final int progressY = hasPreview ? dp(10) + (dp(86) - buttonSize) / 2 : buttonY;
+            radialProgress.setProgressRect(progressX, progressY, progressX + buttonSize, progressY + buttonSize);
+            previewImage.setRoundRadius(dp(6));
+            previewImage.setAllowLoadingOnAttachedOnly(true);
+            if (hasPreview) {
+                final TLRPC.PhotoSize thumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 320, false, null, true);
+                previewImage.setImageCoords(previewX, dp(10), dp(86), dp(86));
+                previewImage.setImage(
+                    thumb == null ? null : ImageLocation.getForDocument(thumb, document), "86_86",
+                    ImageLoader.createStripedBitmap(document.thumbs), null,
+                    root.messageObject, 1
+                );
+            }
+            rebuildLayouts();
+            updateButtonState(false);
+        }
+
+        private String fileName() {
+            final String name = document == null ? null : FileLoader.getDocumentFileName(document);
+            return TextUtils.isEmpty(name) ? LocaleController.getString(R.string.AttachDocument) : name;
+        }
+
+        private void rebuildLayouts() {
+            layoutWidth = getLayoutWidth();
+            final int textX = hasPreview ? previewX + dp(86 + 11) : buttonX + buttonSize + buttonTextSpacing;
+            final int width = Math.max(dp(40), layoutWidth - textX - dp(16));
+            titlePaint.setTextSize(dp(root.fontSize - 1));
+            titlePaint.setTypeface(AndroidUtilities.bold());
+            sizePaint.setTextSize(dp(root.fontSize - 3));
+            final CharSequence title = TextUtils.ellipsize(fileName(), titlePaint, width, TextUtils.TruncateAt.END);
+            titleLayout = new StaticLayout(title, titlePaint, width, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
+            sizeLayout = new StaticLayout(document == null ? "" : AndroidUtilities.formatFileSize(document.size), sizePaint, width, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
+        }
+
+        @Override public int getHeight() { return padding.top + dp(hasPreview ? 106 : 60) + padding.bottom; }
+        @Override public int getMinWidth() {
+            final String size = document == null ? "" : AndroidUtilities.formatFileSize(document.size);
+            final int textWidth = (int) Math.ceil(Math.max(titlePaint.measureText(fileName()), sizePaint.measureText(size)));
+            final int textX = hasPreview ? dp(10 + 86 + 11) : buttonX + buttonSize + buttonTextSpacing;
+            final int contentWidth = Math.min(maxWidth, Math.max(dp(MIN_WIDTH_DP), textX + textWidth + dp(16)));
+            return padding.left + contentWidth + padding.right;
+        }
+        @Override public int getLastLineWidth() {
+            final int contentRight;
+            if (hasPreview) {
+                contentRight = previewX - root.padLeft + dp(86);
+            } else {
+                final int sizeWidth = sizeLayout != null && sizeLayout.getLineCount() > 0
+                    ? (int) Math.ceil(sizeLayout.getLineWidth(sizeLayout.getLineCount() - 1))
+                    : 0;
+                contentRight = buttonX - root.padLeft + buttonSize + buttonTextSpacing + sizeWidth;
+            }
+            return padding.left + contentRight + padding.right;
+        }
+
+        private int getLayoutWidth() {
+            final int rootWidth = root.getMinWidth();
+            final int contentWidth = rootWidth > 0
+                ? Math.min(maxWidth, Math.max(0, rootWidth - padding.left - padding.right))
+                : maxWidth;
+            return contentWidth + root.padLeft + root.padRight;
+        }
+
+        private File path() {
+            if (document == null) return null;
+            final File stored = FileLoader.getInstance(root.currentAccount).getPathToAttach(document, false);
+            if (stored != null && stored.exists()) return stored;
+            return FileLoader.getInstance(root.currentAccount).getPathToAttach(document, true);
+        }
+
+        public void updateButtonState(boolean animated) {
+            if (hasPreview) {
+                radialProgress.setColorKeys(Theme.key_chat_mediaLoaderPhoto, Theme.key_chat_mediaLoaderPhotoSelected, Theme.key_chat_mediaLoaderPhotoIcon, Theme.key_chat_mediaLoaderPhotoIconSelected);
+                radialProgress.setProgressColor(root.getThemedColor(Theme.key_chat_mediaProgress));
+            } else {
+                radialProgress.setColorKeys(
+                    root.isOut() ? Theme.key_chat_outLoader : Theme.key_chat_inLoader,
+                    root.isOut() ? Theme.key_chat_outLoaderSelected : Theme.key_chat_inLoaderSelected,
+                    root.isOut() ? Theme.key_chat_outMediaIcon : Theme.key_chat_inMediaIcon,
+                    root.isOut() ? Theme.key_chat_outMediaIconSelected : Theme.key_chat_inMediaIconSelected);
+                radialProgress.setProgressColor(root.getThemedColor(root.isOut() ? Theme.key_chat_outFileProgress : Theme.key_chat_inFileProgress));
+            }
+            final String name = FileLoader.getAttachFileName(document);
+            final File file = path();
+            if (file != null && file.exists()) {
+                DownloadController.getInstance(root.currentAccount).removeLoadingFileObserver(this);
+                buttonState = 0;
+                radialProgress.setIcon(hasPreview ? MediaActionDrawable.ICON_NONE : MediaActionDrawable.ICON_FILE, false, animated);
+            } else if (!TextUtils.isEmpty(name)) {
+                if (view != null) DownloadController.getInstance(root.currentAccount).addLoadingFileObserver(name, null, this);
+                if (FileLoader.getInstance(root.currentAccount).isLoadingFile(name)) {
+                    buttonState = 2;
+                    final Float progress = ImageLoader.getInstance().getFileProgress(name);
+                    radialProgress.setProgress(progress == null ? 0 : progress, animated);
+                    radialProgress.setIcon(MediaActionDrawable.ICON_CANCEL, true, animated);
+                } else {
+                    buttonState = 1;
+                    radialProgress.setProgress(0, animated);
+                    radialProgress.setIcon(MediaActionDrawable.ICON_DOWNLOAD, false, animated);
+                }
+            } else {
+                buttonState = -1;
+                DownloadController.getInstance(root.currentAccount).removeLoadingFileObserver(this);
+                radialProgress.setIcon(MediaActionDrawable.ICON_NONE, false, animated);
+            }
+            if (view != null) view.invalidate();
+        }
+
+        private void press() {
+            if (buttonState == 0 && document != null) {
+                final Activity activity = findActivity(view == null ? null : view.getContext());
+                final File file = path();
+                if (activity != null && file != null && file.exists()) AndroidUtilities.openForView(file, FileLoader.getDocumentFileName(document), document.mime_type, activity, root.resourcesProvider, false);
+            } else if (buttonState == 1 && document != null) {
+                FileLoader.getInstance(root.currentAccount).loadFile(document, root.messageObject, 1, 1);
+                buttonState = 2;
+                radialProgress.setIcon(MediaActionDrawable.ICON_CANCEL, true, true);
+            } else if (buttonState == 2 && document != null) {
+                FileLoader.getInstance(root.currentAccount).cancelLoadFile(document);
+                buttonState = 1;
+                radialProgress.setIcon(MediaActionDrawable.ICON_DOWNLOAD, false, true);
+            }
+            if (view != null) view.invalidate();
+        }
+
+        private static Activity findActivity(Context context) {
+            while (context instanceof ContextWrapper) {
+                if (context instanceof Activity) return (Activity) context;
+                final Context base = ((ContextWrapper) context).getBaseContext();
+                if (base == context) break;
+                context = base;
+            }
+            return context instanceof Activity ? (Activity) context : null;
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (document == null) return;
+            if (layoutWidth != getLayoutWidth()) rebuildLayouts();
+            canvas.save();
+            canvas.translate(-root.padLeft, 0);
+            if (hasPreview && !previewImage.draw(canvas)) {
+                previewBackgroundPaint.setColor(root.getThemedColor(root.isOut() ? Theme.key_chat_outFileBackground : Theme.key_chat_inFileBackground));
+                canvas.drawRoundRect(previewX, dp(10), previewX + dp(86), dp(96), dp(6), dp(6), previewBackgroundPaint);
+            }
+            radialProgress.draw(canvas);
+            titlePaint.setColor(root.getThemedColor(root.isOut() ? Theme.key_chat_outFileNameText : Theme.key_chat_inFileNameText));
+            sizePaint.setColor(root.getThemedColor(root.isOut() ? Theme.key_chat_outTimeText : Theme.key_chat_inTimeText));
+            final int textX = hasPreview ? previewX + dp(86 + 11) : buttonX + buttonSize + buttonTextSpacing;
+            final int titleY = dp(11);
+            final int sizeY = titleY + titleLayout.getHeight() + dp(2);
+            canvas.save(); canvas.translate(textX, titleY); titleLayout.draw(canvas); canvas.restore();
+            canvas.save(); canvas.translate(textX, sizeY); sizeLayout.draw(canvas); canvas.restore();
+            canvas.restore();
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            if (document == null || buttonState < 0) return false;
+            final float x = event.getX() + root.padLeft;
+            final float y = event.getY();
+            final boolean inside = x >= (hasPreview ? previewX : buttonX) && x <= layoutWidth - dp(12) && y >= dp(10) && y <= dp(hasPreview ? 96 : 53);
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN && inside) { pressed = true; return true; }
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE && pressed && !inside) { pressed = false; return true; }
+            if (event.getActionMasked() == MotionEvent.ACTION_UP && pressed) {
+                pressed = false;
+                if (inside) { if (view != null) view.playSoundEffect(SoundEffectConstants.CLICK); press(); }
+                return true;
+            }
+            if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) pressed = false;
+            return pressed;
+        }
+
+        @Override protected void onAttachedToWindow() { if (view != null) { radialProgress.setParent(view); previewImage.setParentView(view); } previewImage.onAttachedToWindow(); updateButtonState(false); }
+        @Override protected void onDetachedFromWindow() {
+            pressed = false;
+            previewImage.onDetachedFromWindow();
+            previewImage.setParentView(null);
+            radialProgress.setParent(null);
+            DownloadController.getInstance(root.currentAccount).removeLoadingFileObserver(this);
+        }
+        @Override public int getObserverTag() { return observerTag; }
+        @Override public void onFailedDownload(String fileName, boolean canceled) { updateButtonState(true); }
+        @Override public void onSuccessDownload(String fileName) { radialProgress.setProgress(1, true); updateButtonState(true); }
+        @Override public void onProgressUpload(String fileName, long uploadedSize, long totalSize, boolean isEncrypted) {}
+        @Override public void onProgressDownload(String fileName, long downloadSize, long totalSize) {
+            radialProgress.setProgress(totalSize <= 0 ? 0 : Math.min(1f, downloadSize / (float) totalSize), true);
+            if (buttonState != 2) updateButtonState(true);
         }
     }
 

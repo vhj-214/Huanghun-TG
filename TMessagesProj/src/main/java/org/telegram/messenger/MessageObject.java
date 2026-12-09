@@ -6169,8 +6169,9 @@ public class MessageObject {
     public static CharSequence formatRichMessage(TL_iv.RichMessage richMessage, boolean isOut, boolean photoViewer, int maxLength) {
         final SpannableStringBuilder out = new SpannableStringBuilder();
         if (richMessage != null) {
-            for (int i = 0 ; i < richMessage.blocks.size(); ++i) {
-                final TL_iv.PageBlock block = richMessage.blocks.get(i);
+            final ArrayList<TL_iv.PageBlock> blocks = TL_iv.pageBlockGroup.unwrap(richMessage.blocks);
+            for (int i = 0 ; i < blocks.size(); ++i) {
+                final TL_iv.PageBlock block = blocks.get(i);
                 if (i > 0) out.append("  ");
                 formatRichBlock(block, isOut, photoViewer, maxLength, out, richMessage);
                 if (out.length() >= maxLength) {
@@ -6183,7 +6184,7 @@ public class MessageObject {
         return out;
     }
     public static boolean isBlueBlock(TL_iv.PageBlock block) {
-        return block instanceof TL_iv.pageBlockTable || block instanceof TL_iv.pageBlockMath || block instanceof TL_iv.pageBlockAudio || block instanceof TL_iv.pageBlockMap || block instanceof TL_iv.pageBlockPhoto || block instanceof TL_iv.pageBlockVideo || block instanceof TL_iv.pageBlockCollage || block instanceof TL_iv.pageBlockSlideshow;
+        return block instanceof TL_iv.pageBlockTable || block instanceof TL_iv.pageBlockMath || block instanceof TL_iv.pageBlockAudio || block instanceof TL_iv.pageBlockDocument || block instanceof TL_iv.pageBlockMap || block instanceof TL_iv.pageBlockPhoto || block instanceof TL_iv.pageBlockVideo || block instanceof TL_iv.pageBlockCollage || block instanceof TL_iv.pageBlockSlideshow;
     }
     public static SpannableStringBuilder span(String str, int icon) {
         final SpannableStringBuilder sb = new SpannableStringBuilder(str);
@@ -6215,11 +6216,13 @@ public class MessageObject {
             block instanceof TL_iv.pageBlockKicker
         ) {
             formatRichText(block.text, isOut, photoViewer, maxLength, out, 0);
-        } else if (block instanceof TL_iv.pageBlockBlockquoteBlocks) {
-            final TL_iv.pageBlockBlockquoteBlocks quote = (TL_iv.pageBlockBlockquoteBlocks) block;
-            for (int i = 0; i < quote.blocks.size(); ++i) {
+        } else if (block instanceof TL_iv.pageBlockBlockquoteBlocks || block instanceof TL_iv.pageBlockGroup) {
+            final ArrayList<TL_iv.PageBlock> children = block instanceof TL_iv.pageBlockGroup
+                ? ((TL_iv.pageBlockGroup) block).blocks
+                : ((TL_iv.pageBlockBlockquoteBlocks) block).blocks;
+            for (int i = 0; i < children.size(); ++i) {
                 if (i > 0) out.append("  ");
-                formatRichBlock(quote.blocks.get(i), isOut, photoViewer, maxLength, out, richMessage);
+                formatRichBlock(children.get(i), isOut, photoViewer, maxLength, out, richMessage);
                 if (out.length() >= maxLength) {
                     out.delete(maxLength, out.length());
                     out.append("…");
@@ -6346,6 +6349,12 @@ public class MessageObject {
                     out.append(span("🎵", R.drawable.iv_audio_preview)).append(" ").append(fileAttr.file_name);
                 }
             }
+        } else if (block instanceof TL_iv.pageBlockDocument) {
+            final TLRPC.Document document = AndroidUtilities.findDocument(richMessage.documents, ((TL_iv.pageBlockDocument) block).document_id);
+            if (document != null) {
+                final String name = FileLoader.getDocumentFileName(document);
+                out.append(span("📎", R.drawable.msg_filled_data_files)).append(" ").append(TextUtils.isEmpty(name) ? getString(R.string.AttachDocument) : name);
+            }
         } else if (block instanceof TL_iv.pageBlockCover) {
             formatRichBlock(((TL_iv.pageBlockCover) block).cover, isOut, photoViewer, maxLength, out, richMessage);
         } else if (block instanceof TL_iv.pageBlockPhoto) {
@@ -6366,6 +6375,8 @@ public class MessageObject {
         int start = out.length();
         if (text instanceof TL_iv.textPlain) {
             out.append(((TL_iv.textPlain) text).text);
+        } else if (text instanceof TL_iv.textButton || text instanceof TL_iv.textTonAddress) {
+            formatRichText(text.text, isOut, photoViewer, maxLength, out, flags);
         } else if (text instanceof TL_iv.textBold) {
             formatRichText(text.text, isOut, photoViewer, maxLength, out, flags | TextStyleSpan.FLAG_STYLE_BOLD);
         } else if (text instanceof TL_iv.textItalic) {

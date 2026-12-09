@@ -8122,7 +8122,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void reloadMessages(ArrayList<Integer> mids, long dialogId, int mode) {
-        if (mids.isEmpty()) {
+        if (mids == null || mids.isEmpty() || dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)) {
             return;
         }
         final boolean scheduled = mode == ChatActivity.MODE_SCHEDULED;
@@ -8148,7 +8148,7 @@ public class MessagesController extends BaseController implements NotificationCe
         ArrayList<Integer> arrayList = reloadingMessages.get(dialogId);
         for (int a = 0; a < mids.size(); a++) {
             Integer mid = mids.get(a);
-            if (arrayList != null && arrayList.contains(mid)) {
+            if (mid == null || mid <= 0 || result.contains(mid) || arrayList != null && arrayList.contains(mid)) {
                 continue;
             }
             result.add(mid);
@@ -8162,7 +8162,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         arrayList.addAll(result);
         getConnectionsManager().sendRequest(request, (response, error) -> {
-            if (error == null) {
+            if (error == null && response instanceof TLRPC.messages_Messages) {
                 TLRPC.messages_Messages messagesRes = (TLRPC.messages_Messages) response;
 
                 LongSparseArray<TLRPC.User> usersLocal = new LongSparseArray<>();
@@ -8202,13 +8202,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 getMessagesStorage().putMessages(messagesRes, dialogId, -1, 0, false, mode, 0);
 
                 AndroidUtilities.runOnUIThread(() -> {
-                    ArrayList<Integer> arrayList1 = reloadingMessages.get(dialogId);
-                    if (arrayList1 != null) {
-                        arrayList1.removeAll(result);
-                        if (arrayList1.isEmpty()) {
-                            reloadingMessages.remove(dialogId);
-                        }
-                    }
+                    finishReloadingMessages(dialogId, result);
                     ArrayList<MessageObject> dialogObjs = dialogMessage.get(dialogId);
                     if (dialogObjs != null) {
                         for (int i = 0; i < dialogObjs.size(); ++i) {
@@ -8232,8 +8226,21 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                     getNotificationCenter().postNotificationName(NotificationCenter.replaceMessagesObjects, dialogId, objects);
                 });
+            } else {
+                AndroidUtilities.runOnUIThread(() -> finishReloadingMessages(dialogId, result));
             }
         });
+    }
+
+    // Called on the UI thread for both successful and failed requests.
+    private void finishReloadingMessages(long dialogId, ArrayList<Integer> mids) {
+        ArrayList<Integer> loading = reloadingMessages.get(dialogId);
+        if (loading != null) {
+            loading.removeAll(mids);
+            if (loading.isEmpty()) {
+                reloadingMessages.remove(dialogId);
+            }
+        }
     }
 
     public void hidePeerSettingsBar(final long dialogId, TLRPC.User currentUser, TLRPC.Chat currentChat) {
@@ -12440,13 +12447,14 @@ public class MessagesController extends BaseController implements NotificationCe
             final MessageObject messageObject = new MessageObject(currentAccount, message, usersDict, chatsDict, true, false, mode == ChatActivity.MODE_SAVED);
             messageObject.scheduled = mode == 1;
             objects.add(messageObject);
-            if (isCache) {
-                if (message.legacy && message.layer < TLRPC.LAYER) {
-                    messagesToReload.add(message.id);
-                } else if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaUnsupported) {
-                    if (MessageObject.getMedia(message).bytes != null && (MessageObject.getMedia(message).bytes.length == 0 || MessageObject.getMedia(message).bytes.length == 1 && MessageObject.getMedia(message).bytes[0] < TLRPC.LAYER || MessageObject.getMedia(message).bytes.length == 4 && Utilities.bytesToInt(MessageObject.getMedia(message).bytes) < TLRPC.LAYER)) {
+            if (isCache && message.id > 0 && !DialogObject.isEncryptedDialog(dialogId)
+                    && !messageObject.deleted && !messageObject.deletedByThanos && !messageObject.isAyuDeleted()) {
+                if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaUnsupported) {
+                    if (UnsupportedMessageCompatibility.needsReload(MessageObject.getMedia(message).bytes, TLRPC.LAYER)) {
                         messagesToReload.add(message.id);
                     }
+                } else if (message.legacy && message.layer < TLRPC.LAYER) {
+                    messagesToReload.add(message.id);
                 }
                 if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaWebPage) {
                     if (MessageObject.getMedia(message).webpage instanceof TLRPC.TL_webPagePending && MessageObject.getMedia(message).webpage.date <= getConnectionsManager().getCurrentTime()) {

@@ -66,6 +66,11 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: gradle
+      - name: Validate rich message compatibility
+        run: |
+          python3 .github/test_rich_message_cache.py
+          python3 .github/test_rich_message_protocol.py
+          python3 .github/test_rich_message_rendering.py
       - name: Set up Android SDK build tools
         uses: android-actions/setup-android@v4
         with:
@@ -127,9 +132,9 @@ jobs:
             echo "Unexpected APK package; expected com.Huanghun: $package_info" >&2
             exit 1
           fi
-          version_code="$(sed -nE "s/.*versionCode='([0-9]+)'.*/\\1/p" <<< "$package_info")"
-          if [[ -z "$version_code" || "$version_code" -lt 1263 ]]; then
-            echo "APK versionCode must be at least 1263; refusing a downgrade: $package_info" >&2
+          version_code="$(sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p" <<< "$package_info")"
+          if [[ -z "$version_code" || "$version_code" -lt 1264 ]]; then
+            echo "APK versionCode must be at least 1264; refusing a downgrade: $package_info" >&2
             exit 1
           fi
           for abi in $EXPECTED_ABIS; do
