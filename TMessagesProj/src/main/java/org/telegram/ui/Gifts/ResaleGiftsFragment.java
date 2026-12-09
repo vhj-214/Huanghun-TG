@@ -86,6 +86,7 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stars.StarGiftSheet;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
+import xyz.nextalone.nagram.helper.LocalGramHelper;
 import xyz.nextalone.nagram.helper.LocalStarsHelper;
 import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
 
@@ -2138,17 +2139,19 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         private void buyGift(TL_stars.TL_starGiftUnique gift) {
             if (gift == null) return;
-            final AlertDialog progressDialog = new AlertDialog(getContext(), AlertDialog.ALERT_TYPE_SPINNER);
-            progressDialog.showDelayed(400);
             final long to = UserConfig.getInstance(currentAccount).getClientUserId();
             final AmountUtils.Currency currency = gift.resale_ton_only ? AmountUtils.Currency.TON : AmountUtils.Currency.STARS;
-            StarsController.getInstance(currentAccount, currency).getResellingGiftForm(gift, to, form -> {
-                progressDialog.dismiss();
-                if (form == null) return;
-                final StarGiftSheet.PaymentFormState initial = new StarGiftSheet.PaymentFormState(currency, form);
-                new StarGiftSheet.ResaleBuyTransferAlert(getContext(), resourcesProvider, gift, initial, currentAccount, to, gift.title + " #" + LocaleController.formatNumber(gift.num, ','), true, (state, progress) -> {
+            final StarGiftSheet.PaymentFormState initial = StarGiftSheet.PaymentFormState.fromLocalGift(gift, currency);
+            if (initial == null || initial.amount.isZero()) return;
+            final StarGiftSheet.ResaleBuyTransferAlert alert = new StarGiftSheet.ResaleBuyTransferAlert(getContext(), resourcesProvider, gift, initial, currentAccount, to, gift.title + " #" + LocaleController.formatNumber(gift.num, ','), true, (state, progress) -> {
                     progress.init();
-                    if (state.currency == AmountUtils.Currency.STARS && !LocalStarsHelper.spend(currentAccount, state.amount.asDecimal())) {
+                    final long localAmount = state.currency == AmountUtils.Currency.TON
+                        ? Math.max(1L, (state.amount.asNano() + 999_999_999L) / 1_000_000_000L)
+                        : state.amount.asDecimal();
+                    final boolean paidLocally = state.currency == AmountUtils.Currency.STARS
+                        ? LocalStarsHelper.spend(currentAccount, localAmount)
+                        : LocalGramHelper.spend(currentAccount, localAmount);
+                    if (!paidLocally) {
                         progress.end();
                         new StarsIntroActivity.StarsNeededSheet(
                             getContext(), resourcesProvider, state.amount.asDecimal(),
@@ -2170,8 +2173,12 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                             .show();
                     }
                     dismiss();
-                }).show();
-            });
+                });
+            final StarGiftSheet.PaymentFormState localTonState = StarGiftSheet.PaymentFormState.fromLocalGift(gift, AmountUtils.Currency.TON);
+            if (!gift.resale_ton_only && localTonState != null && !localTonState.amount.isZero()) {
+                alert.putLocalCurrencyState(localTonState);
+            }
+            alert.show();
         }
 
         @Override

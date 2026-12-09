@@ -6960,11 +6960,12 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         final long to = slugStarGift != null && resale && dialogId != 0 ? dialogId : UserConfig.getInstance(currentAccount).getClientUserId();
         final AmountUtils.Currency currency = gift.resale_ton_only ?
             AmountUtils.Currency.TON : AmountUtils.Currency.STARS;
-        StarsController.getInstance(currentAccount, currency).getResellingGiftForm(gift, to, form -> {
+        final PaymentFormState initial = PaymentFormState.fromLocalGift(gift, currency);
+        if (initial == null || initial.amount.isZero()) {
             button.setLoading(false);
-            if (form == null) return;
-            final PaymentFormState initial = new PaymentFormState(currency, form);
-            new ResaleBuyTransferAlert(getContext(), resourcesProvider, gift, initial, currentAccount, to, getGiftName(), false, (state, progress) -> {
+            return;
+        }
+        final ResaleBuyTransferAlert resaleAlert = new ResaleBuyTransferAlert(getContext(), resourcesProvider, gift, initial, currentAccount, to, getGiftName(), false, (state, progress) -> {
                 progress.init();
                 final long localAmount = state.currency == AmountUtils.Currency.TON
                         ? Math.max(1L, (state.amount.asNano() + 999_999_999L) / 1_000_000_000L)
@@ -6996,8 +6997,14 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                         .hideAfterBottomSheet(false)
                         .show();
                 dismiss();
-            }).show();
-        });
+            });
+        final PaymentFormState localTonState = PaymentFormState.fromLocalGift(gift, AmountUtils.Currency.TON);
+        if (!gift.resale_ton_only && localTonState != null && !localTonState.amount.isZero()) {
+            // ResaleBuyTransferAlert can switch to Gram without falling back
+            // to payments.getPaymentForm, which is unavailable to this app.
+            resaleAlert.putLocalCurrencyState(localTonState);
+        }
+        resaleAlert.show();
     }
 
     @Override
@@ -7759,6 +7766,22 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 this.amount = AmountUtils.Amount.fromNano(0, AmountUtils.Currency.STARS);
             }
         }
+
+        /**
+         * Local Huanghun purchases do not need a Telegram payment form.  The
+         * resale price is already carried by the gift object, so keeping a
+         * form-less state prevents payments.getPaymentForm from rejecting an
+         * otherwise local-only purchase with API_GIFT_RESTRICTED_UPDATE_APP.
+         */
+        public PaymentFormState(AmountUtils.Currency currency, AmountUtils.Amount amount) {
+            this.currency = currency;
+            this.form = null;
+            this.amount = amount != null ? amount : AmountUtils.Amount.fromNano(0, currency);
+        }
+
+        public static PaymentFormState fromLocalGift(TL_stars.StarGift gift, AmountUtils.Currency currency) {
+            return gift == null ? null : new PaymentFormState(currency, gift.getResellAmount(currency));
+        }
     }
 
     public static class ResaleBuyTransferAlert {
@@ -7933,6 +7956,12 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             }
 
             onUpdateCurrency(false);
+        }
+
+        public void putLocalCurrencyState(PaymentFormState state) {
+            if (state != null && state.amount != null && !state.amount.isZero()) {
+                forms.put(state.currency, state);
+            }
         }
 
         private void onUpdateCurrency(boolean animated) {
