@@ -23756,12 +23756,31 @@ public class ChatActivity extends BaseFragment implements
                 messageEnterTransitionContainer.invalidate();
             }
         } else if (id == NotificationCenter.loadingMessagesFailed) {
-            if ((Integer) args[0] == classGuid && args[2] instanceof TLRPC.TL_error) {
-                TLRPC.TL_error e = (TLRPC.TL_error) args[2];
-                if ("FROZEN_METHOD_INVALID".equals(e.text)) {
-                    finishFragment();
-                    AccountFrozenAlert.show(currentAccount);
-                    return;
+            if ((Integer) args[0] == classGuid) {
+                // A failed history request must release the same UI state as a
+                // successful request. Otherwise checkScrollForLoad() is blocked
+                // by loading == true and this chat can never request history again.
+                loading = false;
+                loadingForward = false;
+                firstLoading = false;
+                if (onChatMessagesLoaded != null) {
+                    onChatMessagesLoaded.run();
+                    onChatMessagesLoaded = null;
+                }
+                checkDispatchHideSkeletons(false);
+
+                if (args.length > 2 && args[2] instanceof TLRPC.TL_error) {
+                    TLRPC.TL_error e = (TLRPC.TL_error) args[2];
+                    if (BuildVars.LOGS_ENABLED) {
+                        FileLog.d("history load failed for dialog " + dialog_id + ": " + e.text);
+                    }
+                    if ("FROZEN_METHOD_INVALID".equals(e.text)) {
+                        finishFragment();
+                        AccountFrozenAlert.show(currentAccount);
+                        return;
+                    }
+                } else if (BuildVars.LOGS_ENABLED) {
+                    FileLog.d("history load failed without RPC error for dialog " + dialog_id);
                 }
             }
         } else if (id == NotificationCenter.customStickerCreated) {
