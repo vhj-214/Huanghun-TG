@@ -17,8 +17,25 @@ public final class LegacyKeyboardCompat {
     }
 
     public static TLRPC.KeyboardButton readButton(InputSerializedData stream, int constructor, boolean exception) {
-        return TLRPC.KeyboardButton.fromConstructor(constructor) == null ? null :
-            TLRPC.KeyboardButton.TLdeserialize(stream, constructor, exception);
+        TLRPC.KeyboardButton legacy = TLRPC.KeyboardButton.fromConstructor(constructor);
+        if (legacy != null) {
+            return TLRPC.KeyboardButton.TLdeserialize(stream, constructor, exception);
+        }
+
+        // Current inline markup uses TL_keyboard.KeyboardInlineButton. Consume
+        // the modern wire object and retain it behind the old source API. If
+        // this returned null without reading the payload, the next row would
+        // read button fields as its constructor and report magic 0.
+        TL_keyboard.KeyboardInlineButton modern =
+            TL_keyboard.KeyboardInlineButton.TLdeserialize(stream, constructor, exception);
+        if (modern != null) {
+            TLRPC.TL_keyboardButtonModernCompat result = new TLRPC.TL_keyboardButtonModernCompat();
+            result.protocolButton = modern;
+            result.text = modern.text;
+            result.flags = modern.flags;
+            return result;
+        }
+        return null;
     }
 
     public static TL_keyboard.ButtonTypeProto typeOf(TLRPC.KeyboardButton button) {

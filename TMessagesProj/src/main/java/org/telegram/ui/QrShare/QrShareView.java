@@ -55,6 +55,8 @@ import org.telegram.ui.Stars.StarGiftPatterns;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Stars.StarsController;
+import xyz.nextalone.nagram.helper.LocalProfileGiftData;
+import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
 
 import java.util.ArrayList;
 import java.util.Random;
@@ -1486,6 +1488,30 @@ public class QrShareView extends View {
                 giftSavedIds.put(sg.gift.id, sg.saved_id);
             }
         }
+        // Huanghun also keeps locally mounted collectibles in its local
+        // profile store. They are visual-only and have no server ownership,
+        // but should remain selectable in this local QR theme picker.
+        final long selfId = org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId();
+        if (giftsOwner == selfId) {
+            final TLRPC.User self = org.telegram.messenger.MessagesController.getInstance(currentAccount).getUser(selfId);
+            for (LocalProfileGiftData data : LocalProfileGiftHelper.getMountedGiftData(self)) {
+                final TL_stars.TL_starGiftUnique localGift = LocalProfileGiftHelper.getLocalStyleGift(currentAccount, selfId, data);
+                if (localGift == null) {
+                    continue;
+                }
+                boolean duplicate = false;
+                for (TL_stars.TL_starGiftUnique gift : gifts) {
+                    if (gift.id == localGift.id) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate) {
+                    gifts.add(localGift);
+                    giftSavedIds.put(localGift.id, data.getCollectibleId());
+                }
+            }
+        }
         if (selected != null) {
             // the gift of the theme keeps its place in the list, so the pattern still points at it
             int at = -1;
@@ -1511,6 +1537,13 @@ public class QrShareView extends View {
             postDelayed(prewarmGiftsRunnable, 900);
         }
         invalidate();
+    }
+
+    /** Refreshes the owner's collectible gifts after returning from the gift store. */
+    public void refreshGifts() {
+        if (giftsList == null) return;
+        giftsList.invalidate(true);
+        loadGifts();
     }
 
     // the fee code is cached across opens (the first frame only draws); the free code is built off the UI thread
@@ -1613,7 +1646,8 @@ public class QrShareView extends View {
     private void openLayer(int t) {
         if (!themeEditable) return;
         // gifts as a theme are for Premium only; the colours and the emoji presets are for everyone
-        if (t == SCENE_GIFT && !org.telegram.messenger.UserConfig.getInstance(currentAccount).isPremium()) {
+        if (t == SCENE_GIFT && !org.telegram.messenger.UserConfig.getInstance(currentAccount).isPremium()
+            && !tw.nekomimi.nekogram.NekoConfig.localPremium.Bool()) {
             showToast(0, org.telegram.messenger.LocaleController.getString(R.string.QrPremiumGiftsToast), org.telegram.messenger.LocaleController.getString(R.string.QrPremiumSubscribe));
             haptic();
             return;

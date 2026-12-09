@@ -696,7 +696,8 @@ public class QrShareActivity extends BaseFragment {
                 public void onEmojiPicked(long documentId, @Nullable TLRPC.Document document) {
                     if (view == null) return;
                     // without Premium only the presets apply; any other custom emoji: the Premium toast, nothing applied
-                    if (!getUserConfig().isPremium() && (emojiView == null || !emojiView.isPreset(documentId))) {
+                    if (!getUserConfig().isPremium() && !tw.nekomimi.nekogram.NekoConfig.localPremium.Bool()
+                        && (emojiView == null || !emojiView.isPreset(documentId))) {
                         view.showPremiumEmojiToast();
                         return;
                     }
@@ -1107,6 +1108,9 @@ public class QrShareActivity extends BaseFragment {
         applyWhiteBars();
         if (getParentActivity() != null)
             org.telegram.messenger.AndroidUtilities.setLightNavigationBar(getParentActivity(), false);
+        if (view != null) {
+            view.refreshGifts();
+        }
     }
 
     @Override

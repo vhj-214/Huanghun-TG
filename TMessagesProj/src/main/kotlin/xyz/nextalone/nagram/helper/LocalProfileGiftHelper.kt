@@ -10,6 +10,7 @@ import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.SerializedData
 import org.telegram.ui.Stars.StarsController
+import org.telegram.ui.Components.AnimatedEmojiDrawable
 import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.tl.TL_stars
 import tw.nekomimi.nekogram.NekoConfig
@@ -84,6 +85,109 @@ object LocalProfileGiftHelper {
     fun getMountedGiftData(user: TLRPC.User?): ArrayList<LocalProfileGiftData> {
         if (user == null) return arrayListOf()
         return ArrayList(getDataForUser(user.id))
+    }
+
+    /** Restores a locally stored collectible for visual-only surfaces such as the QR theme picker. */
+    @JvmStatic
+    fun getLocalStyleGift(currentAccount: Int, userId: Long, data: LocalProfileGiftData): TL_stars.TL_starGiftUnique? {
+        if (data.collectibleId == 0L || !isLocalUser(userId)) return null
+        val sessionGift = getSessionGift(currentAccount, userId, data)
+        val restored = when (sessionGift) {
+            is TL_stars.TL_starGiftUnique -> sessionGift
+            else -> TL_stars.TL_starGiftUnique().apply {
+                id = data.collectibleId
+                gift_id = data.catalogGiftId
+                title = data.title
+                slug = data.slug
+                num = data.giftNum
+                sticker = AnimatedEmojiDrawable.findDocument(currentAccount, data.documentId)
+                value_amount = data.valueAmount
+                value_currency = data.valueCurrency
+                value_usd_amount = data.valueUsdAmount
+                availability_issued = data.availabilityIssued
+                availability_total = data.availabilityTotal
+            }
+        }
+
+        if (restored.sticker == null && data.catalogGiftId != 0L) {
+            val catalog = StarsController.getInstance(currentAccount).getStarGift(data.catalogGiftId)
+            if (catalog != null) {
+                restored.sticker = catalog.getDocument()
+                if (restored.stars == 0L) restored.stars = catalog.stars
+                if (restored.availability_issued == 0) restored.availability_issued = catalog.availability_issued
+                if (restored.availability_total == 0) restored.availability_total = catalog.availability_total
+                if (restored.background == null) restored.background = catalog.background
+                if (restored.value_amount == 0L) restored.value_amount = catalog.value_amount
+                if (restored.value_currency.isNullOrEmpty()) restored.value_currency = catalog.value_currency
+                if (restored.value_usd_amount == 0L) restored.value_usd_amount = catalog.value_usd_amount
+            }
+        }
+        if (restored.value_amount != 0L && !restored.value_currency.isNullOrEmpty()) restored.flags = restored.flags or 256
+
+        restored.attributes.removeAll {
+            (it is TL_stars.starGiftAttributeModel && it.document == null) ||
+                (it is TL_stars.starGiftAttributePattern && it.document == null)
+        }
+        if (restored.attributes.none { it is TL_stars.starGiftAttributeBackdrop }) {
+            restored.attributes.add(TL_stars.starGiftAttributeBackdrop().apply {
+                name = data.backdropName.ifEmpty { data.title }
+                center_color = data.centerColor
+                edge_color = data.edgeColor
+                pattern_color = data.patternColor
+                text_color = data.textColor
+                rarity = TL_stars.TL_starGiftAttributeRarity()
+            })
+        }
+        if (restored.attributes.none { it is TL_stars.starGiftAttributeModel } && restored.sticker != null) {
+            restored.attributes.add(TL_stars.starGiftAttributeModel().apply {
+                name = data.modelName.ifEmpty { data.title }
+                document = restored.sticker
+                rarity = TL_stars.TL_starGiftAttributeRarity()
+            })
+        }
+        if (restored.attributes.none { it is TL_stars.starGiftAttributePattern } && data.patternDocumentId != 0L) {
+            val patternDocument = AnimatedEmojiDrawable.findDocument(currentAccount, data.patternDocumentId)
+                ?: getPersistedPatternDocument(data)
+            if (patternDocument != null) {
+                restored.attributes.add(TL_stars.starGiftAttributePattern().apply {
+                    name = data.patternName.ifEmpty { data.title }
+                    document = patternDocument
+                    rarity = TL_stars.TL_starGiftAttributeRarity()
+                })
+            }
+        }
+        if (data.originalDate != 0 && data.originalRecipientId != 0L &&
+            restored.attributes.none { it is TL_stars.starGiftAttributeOriginalDetails }) {
+            restored.attributes.add(TL_stars.starGiftAttributeOriginalDetails().apply {
+                if (data.originalSenderId != 0L) {
+                    sender_id = TLRPC.TL_peerUser().apply { user_id = data.originalSenderId }
+                    flags = flags or 1
+                }
+                recipient_id = TLRPC.TL_peerUser().apply { user_id = data.originalRecipientId }
+                date = data.originalDate
+                if (data.originalMessage.isNotEmpty()) {
+                    message = TLRPC.TL_textWithEntities().apply {
+                        text = data.originalMessage
+                        entities = arrayListOf()
+                    }
+                    flags = flags or 2
+                }
+            })
+        }
+        restored.resell_amount = null
+        restored.resale_ton_only = false
+        if (data.giftNum > 0) restored.num = data.giftNum
+        val currentUserId = UserConfig.getInstance(currentAccount).getClientUserId()
+        restored.owner_id = TLRPC.TL_peerUser().apply { user_id = currentUserId }
+        restored.flags = restored.flags or 1
+        restored.owner_name = DialogObject.getShortName(currentAccount, currentUserId)
+        restored.flags = restored.flags or 2
+        return restored
+    }
+
+    @JvmStatic
+    fun isLocalGift(userId: Long, collectibleId: Long): Boolean {
+        return isLocalUser(userId) && collectibleId != 0L && getDataForUser(userId).any { it.collectibleId == collectibleId }
     }
 
     /**

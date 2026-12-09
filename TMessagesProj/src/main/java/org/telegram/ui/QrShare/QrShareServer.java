@@ -24,6 +24,8 @@ import org.telegram.tgnet.tl.TL_stars;
 import java.util.ArrayList;
 import java.util.Arrays;
 
+import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
+
 /**
  * The server side of the QR screen ({@link QrShareView}). Anyone's theme is shown; the own one is set, and so is that of a
  * public chat whose info one can change (an admin right). The rest is only for the own QR:
@@ -566,6 +568,21 @@ final class QrShareServer implements NotificationCenter.NotificationCenterDelega
         final TL_stars.TL_starGiftUnique gift = view.getThemeGift();
         final ArrayList<TLRPC.Reaction> emoji = view.getPickedEmoji();
         if (gift != null) {
+            // This gift exists only in Huanghun's local profile store. It must
+            // affect the local QR immediately, but must not be submitted as a
+            // server-owned saved gift.
+            if (link.self && LocalProfileGiftHelper.isLocalGift(link.peerId, gift.id)) {
+                final TLRPC.TL_shareThemeGift shownGift = new TLRPC.TL_shareThemeGift();
+                shownGift.stargift = gift;
+                loadedTheme = shownGift;
+                final LocalTheme local = new LocalTheme();
+                local.theme = shownGift;
+                localThemes(account).put(link.peerId, local);
+                putFullTheme(shownGift);
+                pendingTheme = null;
+                AndroidUtilities.cancelRunOnUIThread(saveTheme);
+                return;
+            }
             final TL_stars.InputSavedStarGift input = getInputGift(gift);
             if (input == null) {
                 // cannot be saved; an earlier choice still waiting is outdated

@@ -73301,6 +73301,23 @@ public class TLRPC {
         @Override public TL_keyboard.ButtonTypeProto getType() { return LegacyKeyboardCompat.typeOf(this); }
     }
 
+    /**
+     * Source-compatible wrapper for a modern TL_keyboard inline button.
+     * The fork still exposes TLRPC.KeyboardButton to UI code, while the wire
+     * object is retained so parsing and re-serialization remain lossless.
+     */
+    public static class TL_keyboardButtonModernCompat extends KeyboardButton {
+        public void readParams(InputSerializedData stream, boolean exception) {
+            // Parsed by LegacyKeyboardCompat.readButton.
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            if (protocolButton != null) {
+                protocolButton.serializeToStream(stream);
+            }
+        }
+    }
+
     public static class TL_keyboardButtonRequestPhone extends KeyboardButton {
         public static final int constructor = 0x417EFD8F;
 
