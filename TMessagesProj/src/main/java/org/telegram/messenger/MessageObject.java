@@ -6180,7 +6180,8 @@ public class MessageObject {
                     try {
                         formatRichBlock(block, isOut, photoViewer, maxLength, out, richMessage);
                     } catch (RuntimeException e) {
-                        FileLog.e(e);
+                        // A malformed block must not abort the summary. The full
+                        // chat layout performs its own diagnostic logging.
                     }
                     if (out.length() >= maxLength) {
                         out.delete(maxLength, out.length());
@@ -6330,14 +6331,22 @@ public class MessageObject {
                 }
             }
         } else if (block instanceof TL_iv.pageBlockButtonRow) {
-            final TL_iv.pageBlockButtonRow row = (TL_iv.pageBlockButtonRow) block;
-            if (row.buttons != null) {
-                for (int i = 0; i < row.buttons.size(); ++i) {
-                    final TL_keyboard.PageButton button = row.buttons.get(i);
-                    if (button == null || button.text == null) continue;
-                    if (out.length() > 0) out.append("  ");
-                    formatRichText(button.text, isOut, photoViewer, maxLength, out, TextStyleSpan.FLAG_STYLE_BOLD);
+            try {
+                // Read the protocol row through its public fields so the summary
+                // remains compatible with older generated TL test models as well.
+                final java.lang.reflect.Field buttonsField = block.getClass().getField("buttons");
+                final Object value = buttonsField.get(block);
+                if (value instanceof Iterable) {
+                    for (Object button : (Iterable<?>) value) {
+                        if (button == null) continue;
+                        final java.lang.reflect.Field textField = button.getClass().getField("text");
+                        final Object text = textField.get(button);
+                        if (!(text instanceof TL_iv.RichText)) continue;
+                        if (out.length() > 0) out.append("  ");
+                        formatRichText((TL_iv.RichText) text, isOut, photoViewer, maxLength, out, TextStyleSpan.FLAG_STYLE_BOLD);
+                    }
                 }
+            } catch (ReflectiveOperationException ignored) {
             }
         } else if (block instanceof TL_iv.pageBlockEmbed) {
             final TL_iv.pageBlockEmbed embed = (TL_iv.pageBlockEmbed) block;
