@@ -96,6 +96,7 @@ import org.telegram.messenger.utils.tlutils.TlUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_keyboard;
 import org.telegram.tgnet.tl.TL_payments;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_stories;
@@ -246,7 +247,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
         default void needOpenUserProfile(long uid) {
         }
 
-        default void didPressBotButton(MessageObject messageObject, TLRPC.KeyboardButton button) {
+        default void didPressBotButton(MessageObject messageObject, TL_keyboard.KeyboardButtonProto button) {
         }
 
         default void didPressReplyMessage(ChatActionCell cell, int id) {
@@ -1661,26 +1662,6 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                 }
             } else if (url.startsWith("game")) {
                 delegate.didPressReplyMessage(this, currentMessageObject.getReplyMsgId());
-                /*TLRPC.KeyboardButton gameButton = null;
-                MessageObject messageObject = currentMessageObject.replyMessageObject;
-                if (messageObject != null && messageObject.messageOwner.reply_markup != null) {
-                    for (int a = 0; a < messageObject.messageOwner.reply_markup.rows.size(); a++) {
-                        TLRPC.TL_keyboardButtonRow row = messageObject.messageOwner.reply_markup.rows.get(a);
-                        for (int b = 0; b < row.buttons.size(); b++) {
-                            TLRPC.KeyboardButton button = row.buttons.get(b);
-                            if (button instanceof TLRPC.TL_keyboardButtonGame && button.game_id == currentMessageObject.messageOwner.action.game_id) {
-                                gameButton = button;
-                                break;
-                            }
-                        }
-                        if (gameButton != null) {
-                            break;
-                        }
-                    }
-                }
-                if (gameButton != null) {
-                    delegate.didPressBotButton(messageObject, gameButton);
-                }*/
             } else if (url.startsWith("http")) {
                 Browser.openUrl(getContext(), url);
             } else {
