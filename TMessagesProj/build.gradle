@@ -11,7 +11,7 @@ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
 def verName = APP_VERSION_NAME
 // Keep installable Staging builds newer than the last distributed version.
 // Native DC initialization is keyed by versionCode, not by TLRPC.LAYER.
-def verCode = 1264
+def verCode = 1265
 
 def officialVer = APP_VERSION_NAME
 def officialCode = APP_VERSION_CODE

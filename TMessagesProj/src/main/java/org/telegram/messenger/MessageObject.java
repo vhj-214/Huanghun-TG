@@ -6172,14 +6172,21 @@ public class MessageObject {
         final SpannableStringBuilder out = new SpannableStringBuilder();
         if (richMessage != null) {
             final ArrayList<TL_iv.PageBlock> blocks = TL_iv.pageBlockGroup.unwrap(richMessage.blocks);
-            for (int i = 0 ; i < blocks.size(); ++i) {
-                final TL_iv.PageBlock block = blocks.get(i);
-                if (i > 0) out.append("  ");
-                formatRichBlock(block, isOut, photoViewer, maxLength, out, richMessage);
-                if (out.length() >= maxLength) {
-                    out.delete(maxLength, out.length());
-                    out.append("…");
-                    break;
+            if (blocks != null) {
+                for (int i = 0 ; i < blocks.size(); ++i) {
+                    final TL_iv.PageBlock block = blocks.get(i);
+                    if (block == null) continue;
+                    if (out.length() > 0) out.append("  ");
+                    try {
+                        formatRichBlock(block, isOut, photoViewer, maxLength, out, richMessage);
+                    } catch (RuntimeException e) {
+                        FileLog.e(e);
+                    }
+                    if (out.length() >= maxLength) {
+                        out.delete(maxLength, out.length());
+                        out.append("…");
+                        break;
+                    }
                 }
             }
         }
@@ -6198,6 +6205,7 @@ public class MessageObject {
         return span(enabled ? "✅" : "☑️", enabled ? R.drawable.iv_checkbox_on : R.drawable.iv_checkbox_off);
     }
     public static CharSequence formatRichBlock(TL_iv.PageBlock block, boolean isOut, boolean photoViewer, int maxLength, SpannableStringBuilder out, TL_iv.RichMessage richMessage) {
+        if (block == null) return out;
         if (
             block instanceof TL_iv.pageBlockTitle ||
             block instanceof TL_iv.pageBlockHeader ||
@@ -6222,7 +6230,9 @@ public class MessageObject {
             final ArrayList<TL_iv.PageBlock> children = block instanceof TL_iv.pageBlockGroup
                 ? ((TL_iv.pageBlockGroup) block).blocks
                 : ((TL_iv.pageBlockBlockquoteBlocks) block).blocks;
+            if (children == null) return out;
             for (int i = 0; i < children.size(); ++i) {
+                if (children.get(i) == null) continue;
                 if (i > 0) out.append("  ");
                 formatRichBlock(children.get(i), isOut, photoViewer, maxLength, out, richMessage);
                 if (out.length() >= maxLength) {

@@ -267,7 +267,12 @@ public class RichMessageLayout {
             return;
         }
         for (int i = 0; i < richMessage.blocks.size(); ++i) {
-            emitBlock(richMessage.blocks.get(i), 0, new Rect(), 0);
+            try {
+                emitBlock(richMessage.blocks.get(i), 0, new Rect(), 0);
+            } catch (RuntimeException e) {
+                // A malformed or newer server block must not crash the whole chat window.
+                FileLog.e(e);
+            }
         }
         this.prev = null;
 
@@ -747,7 +752,7 @@ public class RichMessageLayout {
                     blocks.add(block);
                 } else if (item instanceof TL_iv.TL_pageListItemBlocks) {
                     final TL_iv.TL_pageListItemBlocks itemBlocks = (TL_iv.TL_pageListItemBlocks) item;
-                    if (itemBlocks.blocks.isEmpty()) continue;
+                    if (itemBlocks.blocks == null || itemBlocks.blocks.isEmpty()) continue;
 
                     boolean gotFirstBlock = false;
                     for (int j = 0; j < itemBlocks.blocks.size(); ++j) {
@@ -827,7 +832,7 @@ public class RichMessageLayout {
                     blocks.add(block);
                 } else if (item instanceof TL_iv.TL_pageListOrderedItemBlocks) {
                     final TL_iv.TL_pageListOrderedItemBlocks itemBlocks = (TL_iv.TL_pageListOrderedItemBlocks) item;
-                    if (itemBlocks.blocks.isEmpty()) continue;
+                    if (itemBlocks.blocks == null || itemBlocks.blocks.isEmpty()) continue;
 
                     boolean gotFirstBlock = false;
                     for (int j = 0; j < itemBlocks.blocks.size(); ++j) {
@@ -922,7 +927,23 @@ public class RichMessageLayout {
 
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockTable) {
-            final RichBlock block = new RichTableBlock(this, padding, maxWidth, (TL_iv.pageBlockTable) pageBlock);
+            final TL_iv.pageBlockTable table = (TL_iv.pageBlockTable) pageBlock;
+            if (table.rows == null) return null;
+            for (int i = 0; i < table.rows.size(); ++i) {
+                final TL_iv.pageTableRow row = table.rows.get(i);
+                if (row == null || row.cells == null) return null;
+                for (int j = 0; j < row.cells.size(); ++j) {
+                    if (row.cells.get(j) == null) return null;
+                }
+            }
+            final RichBlock block;
+            // Official Telegram skips malformed tables instead of crashing while opening a chat.
+            try {
+                block = new RichTableBlock(this, padding, maxWidth, table);
+            } catch (IllegalArgumentException e) {
+                FileLog.e(e);
+                return null;
+            }
             block.accessibilityLabelResId = R.string.AccDescrIVTable;
             blocks.add(block);
             return block;
@@ -6254,6 +6275,7 @@ public class RichMessageLayout {
             super(root, padding, maxWidth);
             this.block = block;
             this.first = first;
+            if (block.items == null) return;
             for (int i = 0; i < block.items.size(); ++i) {
                 final MediaCell cell = MediaCell.forPageBlock(root, block.items.get(i));
                 if (cell != null) cells.add(cell);
@@ -6480,6 +6502,7 @@ public class RichMessageLayout {
             super(root, padding, maxWidth);
             this.block = block;
             this.first = first;
+            if (block.items == null) return;
             for (int i = 0; i < block.items.size(); ++i) {
                 final MediaCell cell = MediaCell.forPageBlock(root, block.items.get(i));
                 if (cell != null) cells.add(cell);
