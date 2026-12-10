@@ -83,6 +83,12 @@ if (nativeTarget == 'SKIP') {
 android {
     defaultConfig.applicationId = APP_PACKAGE
 
+    // AGP 9 no longer enables AIDL generation implicitly. The official widget
+    // sandbox communicates through these two Binder interfaces.
+    buildFeatures {
+        aidl = true
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true

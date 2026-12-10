@@ -66,6 +66,7 @@ import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tgnet.tl.TL_keyboard;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ArticleViewer;
@@ -81,6 +82,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LoadingDrawable;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
+import org.telegram.ui.Components.RichWidgetBlock;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ReplyMessageLine;
 import org.telegram.ui.Components.UItem;
@@ -926,6 +928,12 @@ public class RichMessageLayout {
             blocks.add(block);
 
             return block;
+        } else if (pageBlock instanceof TL_iv.pageBlockButtonRow) {
+            final TL_iv.pageBlockButtonRow buttonRow = (TL_iv.pageBlockButtonRow) pageBlock;
+            if (buttonRow.buttons == null || buttonRow.buttons.isEmpty()) return null;
+            final RichBlock block = new RichButtonRowBlock(this, padding, maxWidth, buttonRow);
+            blocks.add(block);
+            return block;
         } else if (pageBlock instanceof TL_iv.pageBlockTable) {
             final TL_iv.pageBlockTable table = (TL_iv.pageBlockTable) pageBlock;
             if (table.rows == null) return null;
@@ -1034,8 +1042,17 @@ public class RichMessageLayout {
                 anchors.put(anchor.name.toLowerCase(), blocks.size());
             }
             return null;
+        } else if (pageBlock instanceof TL_iv.pageBlockEmbed && RichWidgetBlock.supports((TL_iv.pageBlockEmbed) pageBlock)) {
+            final TL_iv.pageBlockEmbed embed = (TL_iv.pageBlockEmbed) pageBlock;
+            final RichBlock block = new RichWidgetBlock(this, padding, RichWidgetBlock.contentWidth(embed, maxWidth), embed, blocks.isEmpty());
+            blocks.add(block);
+            emitCaption(embed.caption, padding, textFlags);
+            return block;
         } else if (pageBlock instanceof TL_iv.pageBlockUnsupported) {
-            // TODO
+            final RichBlock block = new RichTextBlock(this, padding, maxWidth,
+                    LocaleController.getString(R.string.UnsupportedMedia2));
+            blocks.add(block);
+            return block;
         } else if (pageBlock instanceof TL_iv.pageBlockDetails) {
             final TL_iv.pageBlockDetails details = (TL_iv.pageBlockDetails) pageBlock;
             final RichDetailsBlock header = new RichDetailsBlock(this, padding, maxWidth, details, formatText(details.title, setBlockFlags(textFlags, TEXT_FLAG_BOLD)));
@@ -1657,6 +1674,7 @@ public class RichMessageLayout {
     public static final int TEXT_FLAG_BLOCK_CAPTION  = 10;
     public static final int TEXT_FLAG_BLOCK_QUOTE_CAPTION = 11;
     public static final int TEXT_FLAG_BLOCK_PULLQUOTE = 12;
+    public static final int TEXT_FLAG_BLOCK_BUTTON   = 13;
 
     public static final int TEXT_FLAG_BOLD           = 1 << 4;
     public static final int TEXT_FLAG_ITALIC         = 1 << 5;
@@ -3678,7 +3696,138 @@ public class RichMessageLayout {
 
         @Override
         public int getHeight() {
-            return padding.top + dp(2 + 16) + padding.bottom;
+            return padding.top + dp(12) + padding.bottom;
+        }
+    }
+
+    public static class RichButtonRowBlock extends RichBlock {
+        private static final int GAP_DP = 7;
+        private final ArrayList<TL_keyboard.PageButton> buttons = new ArrayList<>();
+        private final ArrayList<Text> labels = new ArrayList<>();
+        private final ArrayList<RectF> hitRects = new ArrayList<>();
+        private final boolean alignLeft, alignRight, alignCenter;
+        private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int pressed = -1;
+
+        public RichButtonRowBlock(RichMessageLayout root, Rect padding, int maxWidth, TL_iv.pageBlockButtonRow block) {
+            super(root, padding, maxWidth);
+            alignLeft = block.align_left;
+            alignRight = block.align_right;
+            alignCenter = block.align_center;
+            for (int i = 0; i < block.buttons.size(); ++i) {
+                final TL_keyboard.PageButton button = block.buttons.get(i);
+                if (button == null || button.text == null || button.type == null) continue;
+                final CharSequence label = root.formatText(button.text, setBlockFlags(TEXT_FLAG_BOLD, TEXT_FLAG_BLOCK_BUTTON));
+                final int preferred = Math.max(dp(48), (int) Math.ceil(Layout.getDesiredWidth(label, root.textPaint)) + dp(32));
+                final Text text = new Text(root, label, Math.max(1, Math.min(this.maxWidth, preferred)), Layout.Alignment.ALIGN_CENTER);
+                text.setDrawAtOrigin(true);
+                buttons.add(button);
+                labels.add(text);
+                hitRects.add(new RectF());
+            }
+            layoutButtons();
+        }
+
+        private void layoutButtons() {
+            final int gap = dp(GAP_DP);
+            int preferred = 0;
+            for (int i = 0; i < labels.size(); ++i) {
+                preferred += Math.max(dp(48), labels.get(i).right - labels.get(i).left + dp(32));
+            }
+            preferred += Math.max(0, labels.size() - 1) * gap;
+            final float scale = preferred > maxWidth && preferred > 0 ? maxWidth / (float) preferred : 1f;
+            int rowWidth = Math.round(preferred * scale);
+            float x;
+            if (alignRight) x = Math.max(0, maxWidth - rowWidth);
+            else if (alignCenter) x = Math.max(0, (maxWidth - rowWidth) / 2f);
+            else x = 0;
+            final int height = dp(38);
+            for (int i = 0; i < labels.size(); ++i) {
+                final Text text = labels.get(i);
+                final float natural = Math.max(dp(48), text.right - text.left + dp(32));
+                final float width = Math.max(dp(40), natural * scale);
+                hitRects.get(i).set(x, 0, x + width, height);
+                x += width + gap * scale;
+            }
+        }
+
+        @Override
+        public int getHeight() {
+            return padding.top + dp(38) + padding.bottom;
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            final int textColor = root.getThemedColor(root.isOut() ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn);
+            final int buttonColor = root.getThemedColor(root.isOut() ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
+            backgroundPaint.setColor(Theme.multAlpha(textColor, 0.10f));
+            borderPaint.setStyle(Paint.Style.STROKE);
+            borderPaint.setStrokeWidth(dp(1));
+            borderPaint.setColor(Theme.multAlpha(textColor, 0.24f));
+            for (int i = 0; i < labels.size(); ++i) {
+                final RectF rect = hitRects.get(i);
+                backgroundPaint.setColor(pressed == i ? Theme.multAlpha(textColor, 0.22f) : Theme.multAlpha(buttonColor, 0.12f));
+                canvas.drawRoundRect(rect, dp(19), dp(19), backgroundPaint);
+                canvas.drawRoundRect(rect, dp(19), dp(19), borderPaint);
+                canvas.save();
+                canvas.clipRect(rect);
+                canvas.translate(rect.left + (rect.width() - labels.get(i).layout.getWidth()) / 2f, (rect.height() - labels.get(i).layout.getHeight()) / 2f);
+                root.textPaint.setColor(textColor);
+                labels.get(i).draw(canvas);
+                canvas.restore();
+            }
+        }
+
+        @Override
+        protected boolean onTouchEvent(MotionEvent event) {
+            final int action = event.getActionMasked();
+            int hit = -1;
+            for (int i = 0; i < hitRects.size(); ++i) {
+                if (hitRects.get(i).contains(event.getX(), event.getY())) {
+                    hit = i;
+                    break;
+                }
+            }
+            if (action == MotionEvent.ACTION_DOWN) {
+                if (hit < 0 || buttons.get(hit).type instanceof TL_keyboard.TL_inlineButtonTypeDisabled) return false;
+                pressed = hit;
+                if (root.view != null) root.view.invalidate();
+                return true;
+            }
+            if (pressed < 0) return false;
+            if (action == MotionEvent.ACTION_MOVE) {
+                if (hit != pressed) {
+                    pressed = -1;
+                    if (root.view != null) root.view.invalidate();
+                }
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP) {
+                final int clicked = pressed;
+                pressed = -1;
+                if (root.view != null) root.view.invalidate();
+                if (clicked >= 0 && clicked == hit && root.getCell() != null && root.getDelegate() != null) {
+                    root.getDelegate().didPressBotButton(root.getCell(), buttons.get(clicked));
+                }
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                pressed = -1;
+                if (root.view != null) root.view.invalidate();
+                return true;
+            }
+            return true;
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            for (Text label : labels) label.attach(view);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            for (Text label : labels) label.detach(view);
         }
     }
 

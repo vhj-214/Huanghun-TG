@@ -11242,4 +11242,8 @@
     <string name="NewsCompact">Compact</string>
     <string name="NewsCaughtUpTitleHeadlines">No more headlines!</string>
     <string name="NewsInterestsError">Could not save your interests. Please try again.</string>
+
+    <string name="WidgetTextCopied">Copied</string>
+    <string name="WidgetOpenLinkTitle">Open link</string>
+    <string name="WidgetOpenLinkText">Open %s?</string>
 </resources>

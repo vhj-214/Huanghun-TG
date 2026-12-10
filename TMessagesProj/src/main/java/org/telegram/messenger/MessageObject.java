@@ -6329,6 +6329,25 @@ public class MessageObject {
                     return out;
                 }
             }
+        } else if (block instanceof TL_iv.pageBlockButtonRow) {
+            final TL_iv.pageBlockButtonRow row = (TL_iv.pageBlockButtonRow) block;
+            if (row.buttons != null) {
+                for (int i = 0; i < row.buttons.size(); ++i) {
+                    final TL_keyboard.PageButton button = row.buttons.get(i);
+                    if (button == null || button.text == null) continue;
+                    if (out.length() > 0) out.append("  ");
+                    formatRichText(button.text, isOut, photoViewer, maxLength, out, TextStyleSpan.FLAG_STYLE_BOLD);
+                }
+            }
+        } else if (block instanceof TL_iv.pageBlockEmbed) {
+            final TL_iv.pageBlockEmbed embed = (TL_iv.pageBlockEmbed) block;
+            if (embed.caption != null) {
+                formatRichText(embed.caption.text, isOut, photoViewer, maxLength, out, 0);
+                if (embed.caption.credit != null && out.length() < maxLength) {
+                    out.append("  ");
+                    formatRichText(embed.caption.credit, isOut, photoViewer, maxLength, out, 0);
+                }
+            }
         } else if (block instanceof TL_iv.pageBlockTable) {
             final TL_iv.pageBlockTable table = (TL_iv.pageBlockTable) block;
             out.append(span("⊞", R.drawable.iv_preview_table)).append(" ");
