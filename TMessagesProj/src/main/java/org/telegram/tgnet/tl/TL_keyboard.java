@@ -578,6 +578,8 @@ public class TL_keyboard {
     // false super class
     public interface KeyboardButtonProto {
 
+        abstract public void serializeToStream(OutputSerializedData stream);
+
         abstract public ButtonTypeProto getType();
 
         abstract public String getText();
