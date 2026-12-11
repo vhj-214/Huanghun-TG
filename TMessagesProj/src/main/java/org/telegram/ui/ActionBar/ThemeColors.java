@@ -838,6 +838,37 @@ public class ThemeColors {
         defaultColors[key_telegram_color_dialogsLogo] = 0xFF168bdb;
         defaultColors[key_telegram_color] = TELEGRAM_COLOR;
         defaultColors[key_telegram_color_text] = TELEGRAM_COLOR_TEXT;
+        defaultColors[key_chat_msgIvButtonDefaultIn] = 0xFFededed;
+        defaultColors[key_chat_msgIvButtonDefaultInPressed] = 0xFFededed;
+        defaultColors[key_chat_msgIvButtonDefaultInText] = DEFAULT_BLACK_TEXT;
+        defaultColors[key_chat_msgIvButtonPrimaryIn] = TELEGRAM_COLOR;
+        defaultColors[key_chat_msgIvButtonPrimaryInPressed] = TELEGRAM_COLOR;
+        defaultColors[key_chat_msgIvButtonPrimaryInText] = 0xFFf8fcff;
+        defaultColors[key_chat_msgIvButtonDangerIn] = 0xfff8eae9;
+        defaultColors[key_chat_msgIvButtonDangerInPressed] = 0xfff8eae9;
+        defaultColors[key_chat_msgIvButtonDangerInText] = 0xFFcc5049;
+        defaultColors[key_chat_msgIvButtonSuccessIn] = 0xffe8f4e4;
+        defaultColors[key_chat_msgIvButtonSuccessInPressed] = 0xffe8f4e4;
+        defaultColors[key_chat_msgIvButtonSuccessInText] = 0xff40a920;
+        defaultColors[key_chat_msgIvButtonDefaultInlineIn] = 0xffe9f3fa;
+        defaultColors[key_chat_msgIvButtonDefaultInlineInPressed] = 0xffe9f3fa;
+        defaultColors[key_chat_msgIvButtonDefaultInlineInText] = TELEGRAM_COLOR_TEXT;
+
+        defaultColors[key_chat_msgIvButtonDefaultOut] = 0xFFdcf4cb;
+        defaultColors[key_chat_msgIvButtonDefaultOutPressed] = 0xFFdcf4cb;
+        defaultColors[key_chat_msgIvButtonDefaultOutText] = 0xFF53ab49;
+        defaultColors[key_chat_msgIvButtonPrimaryOut] = 0xFF53ab49;
+        defaultColors[key_chat_msgIvButtonPrimaryOutPressed] = 0xFF53ab49;
+        defaultColors[key_chat_msgIvButtonPrimaryOutText] = 0xFFfafcf9;
+        defaultColors[key_chat_msgIvButtonDangerOut] = 0xFFeae9cb;
+        defaultColors[key_chat_msgIvButtonDangerOutPressed] = 0xFFeae9cb;
+        defaultColors[key_chat_msgIvButtonDangerOutText] = 0xffcc5049;
+        defaultColors[key_chat_msgIvButtonSuccessOut] = 0xFFdcf4cb;
+        defaultColors[key_chat_msgIvButtonSuccessOutPressed] = 0xFFdcf4cb;
+        defaultColors[key_chat_msgIvButtonSuccessOutText] = 0xFF40a920;
+        defaultColors[key_chat_msgIvButtonDefaultInlineOut] = 0xFFdcf4cb;
+        defaultColors[key_chat_msgIvButtonDefaultInlineOutPressed] = 0xFFdcf4cb;
+        defaultColors[key_chat_msgIvButtonDefaultInlineOutText] = 0xFF53ab49;
 
         return defaultColors;
     }
@@ -1623,6 +1654,36 @@ public class ThemeColors {
         colorKeysMap.put(key_telegram_color, "telegram_color");
         colorKeysMap.put(key_telegram_color_text, "telegram_color_text");
         colorKeysMap.put(key_telegram_color_dialogsLogo, "telegram_color_dialogsLogo");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultIn, "chat_msgIvButtonDefaultIn");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultInPressed, "chat_msgIvButtonDefaultInPressed");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultInText, "chat_msgIvButtonDefaultInText");
+        colorKeysMap.put(key_chat_msgIvButtonPrimaryIn, "chat_msgIvButtonPrimaryIn");
+        colorKeysMap.put(key_chat_msgIvButtonPrimaryInPressed, "chat_msgIvButtonPrimaryInPressed");
+        colorKeysMap.put(key_chat_msgIvButtonPrimaryInText, "chat_msgIvButtonPrimaryInText");
+        colorKeysMap.put(key_chat_msgIvButtonDangerIn, "chat_msgIvButtonDangerIn");
+        colorKeysMap.put(key_chat_msgIvButtonDangerInPressed, "chat_msgIvButtonDangerInPressed");
+        colorKeysMap.put(key_chat_msgIvButtonDangerInText, "chat_msgIvButtonDangerInText");
+        colorKeysMap.put(key_chat_msgIvButtonSuccessIn, "chat_msgIvButtonSuccessIn");
+        colorKeysMap.put(key_chat_msgIvButtonSuccessInPressed, "chat_msgIvButtonSuccessInPressed");
+        colorKeysMap.put(key_chat_msgIvButtonSuccessInText, "chat_msgIvButtonSuccessInText");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultInlineIn, "chat_msgIvButtonDefaultInlineIn");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultInlineInPressed, "chat_msgIvButtonDefaultInlineInPressed");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultInlineInText, "chat_msgIvButtonDefaultInlineInText");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultOut, "chat_msgIvButtonDefaultOut");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultOutPressed, "chat_msgIvButtonDefaultOutPressed");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultOutText, "chat_msgIvButtonDefaultOutText");
+        colorKeysMap.put(key_chat_msgIvButtonPrimaryOut, "chat_msgIvButtonPrimaryOut");
+        colorKeysMap.put(key_chat_msgIvButtonPrimaryOutPressed, "chat_msgIvButtonPrimaryOutPressed");
+        colorKeysMap.put(key_chat_msgIvButtonPrimaryOutText, "chat_msgIvButtonPrimaryOutText");
+        colorKeysMap.put(key_chat_msgIvButtonDangerOut, "chat_msgIvButtonDangerOut");
+        colorKeysMap.put(key_chat_msgIvButtonDangerOutPressed, "chat_msgIvButtonDangerOutPressed");
+        colorKeysMap.put(key_chat_msgIvButtonDangerOutText, "chat_msgIvButtonDangerOutText");
+        colorKeysMap.put(key_chat_msgIvButtonSuccessOut, "chat_msgIvButtonSuccessOut");
+        colorKeysMap.put(key_chat_msgIvButtonSuccessOutPressed, "chat_msgIvButtonSuccessOutPressed");
+        colorKeysMap.put(key_chat_msgIvButtonSuccessOutText, "chat_msgIvButtonSuccessOutText");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultInlineOut, "chat_msgIvButtonDefaultInlineOut");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultInlineOutPressed, "chat_msgIvButtonDefaultInlineOutPressed");
+        colorKeysMap.put(key_chat_msgIvButtonDefaultInlineOutText, "chat_msgIvButtonDefaultInlineOutText");
 
         return colorKeysMap;
     }

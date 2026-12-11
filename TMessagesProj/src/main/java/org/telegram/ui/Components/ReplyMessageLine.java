@@ -54,6 +54,7 @@ public class ReplyMessageLine {
     private int switchedCount = 0;
     private float emojiAlpha = 1f;
     private boolean sponsored;
+    private boolean themedDefault;
 
     private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable emoji;
     private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable sticker;
@@ -117,7 +118,18 @@ public class ReplyMessageLine {
     }
 
     public void setBackgroundColor(int backgroundColor) {
+        themedDefault = false;
         this.backgroundColor = backgroundColor;
+    }
+
+    /** Applies a flat color without changing the defaults used by {@link #check}. */
+    public void setSimpleColor(int color, boolean dark) {
+        themedDefault = false;
+        reversedOut = false;
+        hasColor2 = hasColor3 = false;
+        color1 = color2 = color3 = color;
+        backgroundColor = Theme.multAlpha(color, dark ? 0.12f : 0.10f);
+        emojiColor = color;
     }
 
     private int wasMessageId;

@@ -7,6 +7,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.CharacterStyle;
 
+import org.telegram.messenger.Emoji;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
@@ -34,6 +35,44 @@ public class RichTextStyle {
     public static final int MARKED = TextStyleSpan.FLAG_STYLE_MARKED;
 
     public static final int SUPPORTED = BOLD | ITALIC | UNDERLINE | STRIKE | MONO | SPOILER | SUBSCRIPT | SUPERSCRIPT | MARKED;
+
+    public static int emojiOnlyCount(CharSequence text) {
+        if (!(text instanceof Spanned) || text.length() == 0) return 0;
+        final Spanned spanned = (Spanned) text;
+        final ArrayList<Object> emojiSpans = new ArrayList<>();
+        final AnimatedEmojiSpan[] animated = spanned.getSpans(0, text.length(), AnimatedEmojiSpan.class);
+        for (AnimatedEmojiSpan span : animated) {
+            emojiSpans.add(span);
+        }
+        final Emoji.EmojiSpan[] standard = spanned.getSpans(0, text.length(), Emoji.EmojiSpan.class);
+        for (Emoji.EmojiSpan span : standard) {
+            final int start = spanned.getSpanStart(span);
+            final int end = spanned.getSpanEnd(span);
+            boolean overlapsAnimated = false;
+            for (AnimatedEmojiSpan animatedSpan : animated) {
+                if (spanned.getSpanStart(animatedSpan) == start && spanned.getSpanEnd(animatedSpan) == end) {
+                    overlapsAnimated = true;
+                    break;
+                }
+            }
+            if (!overlapsAnimated) emojiSpans.add(span);
+        }
+        if (emojiSpans.isEmpty()) return 0;
+        for (int i = 0; i < text.length(); i++) {
+            boolean covered = false;
+            for (Object span : emojiSpans) {
+                if (spanned.getSpanStart(span) <= i && spanned.getSpanEnd(span) > i) {
+                    covered = true;
+                    break;
+                }
+            }
+            if (!covered) return 0;
+        }
+        return emojiSpans.size();
+    }
+
+    // ---------- model -> Spannable ----------
+
 
     // ---------- model -> Spannable ----------
 

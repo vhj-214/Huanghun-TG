@@ -2895,6 +2895,14 @@ public class AndroidUtilities {
         }
     }
 
+    /**
+     * Official 13.4 rich-message map blocks pass the account and a provider override.
+     * Huanghun keeps its own map provider preference, so the override is ignored here.
+     */
+    public static String formapMapUrl(int account, double lat, double lon, int width, int height, boolean marker, int zoom, int provider) {
+        return formapMapUrl(false, lat, lon, width, height, marker, zoom);
+    }
+
     public static float getPixelsInCM(float cm, boolean isX) {
         return (cm / 2.54f) * (isX ? displayMetrics.xdpi : displayMetrics.ydpi);
     }

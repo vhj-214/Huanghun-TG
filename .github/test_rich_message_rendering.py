@@ -102,8 +102,11 @@ class RichMessageLayout {
             self.assertIn("PASS: production", result.stdout)
 
     def test_official_baseline_and_target_block_dispatch_are_present(self):
-        self.assertIn("Telegram Android 13.4.0, commit 378037ad3c81fe838d8e16fbf3af0b4b58e9f0df", LAYOUT)
+        self.assertIn("Telegram Android 13.4.6 (7421), commit 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7", LAYOUT)
         self.assertIn("private RichBlock emitBlock(TL_iv.PageBlock pageBlock", LAYOUT)
+        self.assertIn("pageBlock instanceof TL_iv.pageBlockGroup", LAYOUT)
+        self.assertIn("typingSegment", LAYOUT)
+        self.assertIn("setStrippedLocation", LAYOUT)
         self.assertIn("pageBlock instanceof TL_iv.pageBlockDocument", LAYOUT)
         self.assertIn("new RichDocumentBlock(", LAYOUT)
         self.assertIn("pageBlock instanceof TL_iv.pageBlockDetails", LAYOUT)
