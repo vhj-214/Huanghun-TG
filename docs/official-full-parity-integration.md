@@ -1,0 +1,97 @@
+# Telegram 官方完整源码对齐计划
+
+## 基线
+
+- 官方基准：`TelegramMessenger/Telegram-Android` master，13.4.6，提交 `4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7`
+- 黄昏基线：`dev` 在 parity 提交 `38079aa0b` 之后的源码
+- 回退分支：`backup/before-official-full-merge-20261212`
+- 集成分支：`feat/official-full-parity-20261212`
+
+## 不变原则
+
+1. 不用官方同名文件直接覆盖黄昏实现。
+2. 先记录黄昏现有入口、状态、缓存、生命周期和 UI 行为，再接入官方能力。
+3. 官方新增能力使用独立适配层接入黄昏现有的 `AccountInstance`、`NotificationCenter`、`SharedConfig`、`Theme`、`MediaController` 和自定义设置体系。
+4. 黄昏已有的 Liquid Glass、Stars、Gifts、Wallet、Widget、协议扩展和 Nagram 功能优先保留；官方实现只补充缺失能力或修复官方行为。
+5. 每个模块必须通过源码测试、协议测试和至少一次 Gradle 编译检查后才能进入下一模块。
+
+## 黄昏现有行为基线
+
+- UI 与主题：`org.telegram.utils.glass`、`Theme`、`ThemeColors`、`ActionBar`、`ProfileActivity`、`DialogsActivity`
+- 媒体与选择器：`MediaController`、`PhotoPickerActivity`、`PhotoAlbumPickerActivity`、`PhotoPickerPhotoCell`、`ChatAttachAlertPhotoLayout`
+- 礼物与 Stars：`ui/Gifts`、`ui/Stars`、`StarsController`、`WalletEngine2`、`OnchainGiftTransaction`
+- Widget：`utils/twidget`、`WidgetSandbox*`、`WidgetEngine*`
+- Stories 与视频：`ui/Stories`、`StoriesController`、`RoundVideoRecorder`
+- VoIP：`VoIPService`、`ui/VoIPFragment`、`messenger/voip`
+- 协议：`TLR​​PC`、`TL_account`、`TL_feed`、`TL_update`、`TL_keyboard`、`TL_ephemeral`
+- 远程设置与本地配置：`SharedConfig`、`SharedSettings`、`AppGlobalConfig`、`UserConfig`
+
+## 官方能力移植批次
+
+### A. 基础与协议
+
+- 官方 `buildSrc` 中可复用的 scheme/test 生成逻辑
+- 官方新增 TL 层和运行时协议校验
+- 官方 `config`、资源生成与 manifest 组件
+- 不引入官方多 APK 包名和官方签名配置
+
+### B. Gallery 与媒体
+
+- `GalleryStore`、`GallerySnapshot`、`GalleryDiff`、`MediaStoreGallerySource`
+- 与黄昏 `MediaController`、PhotoPicker、Live Photo 回调适配
+- 保留黄昏媒体预加载、动态壁纸和本地视频入口
+
+### C. Voice Live / Dictation
+
+- `ui/VoiceLive`
+- `ui/Dictation`
+- `Components/voice`
+- 接入黄昏现有语音输入、主题、权限和消息发送逻辑
+
+### D. News / Feed
+
+- News 设置、翻译、广告、Feed Cell 和入口
+- 接入黄昏现有 `NewsActivity`、搜索、主题和 Glass UI
+
+### E. VoIP / Pip / Live Captions
+
+- VoIP PiP、系统 PiP、实时字幕和直播输出
+- 保留黄昏已合入的 signaling lifecycle 修复
+
+### F. RTMP / Story Live / Round Video
+
+- RTMP/RTC 播放与输出
+- Story Live PiP
+- 官方圆形视频录制、编码、MP4 写入、转码
+- 与黄昏现有 Stories recorder 和媒体路径合并，禁止替换现有自定义入口
+
+### G. Wallet / Gram / Premium Visuals
+
+- Gram Wallet、TON Connect、余额、交易、备份和质押
+- Wallet 卡片、钻石、Gift Bubble Shader
+- 与黄昏 `WalletEngine2`、本地支付、Stars 和 Gift 购买逻辑适配
+
+### H. Widget Sandbox / Glass 基础层
+
+- 官方 Widget Sandbox runtime、validator 和 conformance activity
+- 官方 Glass Engine、capture、fade、positions 基础类
+- 仅吸收底层能力，保留黄昏 Glass 外观、颜色、透明度和启动保护逻辑
+
+## 每批验收
+
+- 同名入口未被官方代码覆盖。
+- 黄昏已有设置可以继续控制新增官方能力。
+- 账号切换、退出、销毁和后台恢复不泄漏回调或状态。
+- 协议序列化与反序列化测试通过。
+- 资源命名无冲突，Android manifest 组件已注册。
+- Java/Kotlin 编译通过；具备 Android SDK 后执行 staging 编译。
+- 变更独立提交，出现问题可按批次回退。
+
+
+## 当前实施记录：Gallery 首批移植
+
+- 已从官方 13.4.6 基准加入 `org.telegram.utils.gallery` 完整数据层：`GalleryStore`、`GalleryUpdater`、`GallerySnapshot`、`GalleryDiff`、`GalleryMerge`、`GallerySource`、`MediaStoreGallerySource` 和变更调度器。
+- 已加入 `GalleryAlbums`、`GalleryPhotoPool`、`GalleryPhotoList` 适配层。黄昏 `MediaController.AlbumEntry` 保留原有可变 `ArrayList`、相册字段和调用方式，同时支持官方快照相册构造；`PhotoEntry.updateFromGallery` 只更新 MediaStore 字段，保留黄昏编辑、选择、Stars、spoiler 和 Live Photo 状态。
+- `MediaController.loadGalleryPhotosAlbums` 已切换到官方 `GalleryStore` 主路径，仍通过黄昏现有 `broadcastNewPhotos` 和 `NotificationCenter.albumsDidLoad` 发布，旧扫描代码作为分阶段回退实现保留。后台恢复使用 `GalleryStore.onResume()`。
+- 新增 `tools/verify_gallery_integration.py`，覆盖官方类完整性、黄昏适配入口、旧通知契约和 Gallery 资源字符串检查。
+- 当前验证：源码回归检查通过；Gradle staging 编译暂未执行到 Java 编译阶段，原因是沙箱没有 Android SDK（`SDK location not found`）。
