@@ -119,4 +119,9 @@
 - 已移植 Story 字幕控制器、字幕下载提示、StoryCaptions、CaptionSwitcher、画笔字幕视图和 VideoPlayerCaptions。
 - 本批所有新增类的 `org.telegram` 内部 import 均已解析到黄昏源码树；Gallery、Voice Live / Dictation 回归检查和 `git diff --check` 通过。
 - 真实 Gradle 编译仍待 Android SDK 恢复后执行。
+## 当前实施记录：RTMP 广播基础层
+
+- 已移植官方 BroadcastController、BroadcastNetwork、BroadcastPartHeader、EwmaBandwidthEstimator、RtmpStreamPlayer。
+- 已移植 VoIP 广播侧 BroadcastHardwareVideo、BroadcastListenerSession 和 RtmpStreamVideoSinks。
+- 本批 8 个类的 `org.telegram` 内部 import 已全部解析；尚未把直播 Activity、Story Live 播放器和 native GroupCallEngine 接入运行入口，避免在缺少底层 native/Manifest 依赖时造成不可控覆盖。
 
