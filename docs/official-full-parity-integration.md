@@ -104,3 +104,11 @@
 黄昏原有 `MediaController` 的 PCM 录音循环现在通过只读 `VoiceLiveTap` 把同一份 PCM 数据发送给 Voice Live 识别器，不会开启第二个麦克风，也不改变原来的振幅计算、编码、发送和录音停止流程。当前这批已经完成运行时数据链路和核心类移植；`ChatActivityEnterView` 的完整官方 UI/手势入口仍需下一步按黄昏现有录音与 Glass UI 分段合并，避免直接覆盖黄昏的大量自定义输入框逻辑。
 
 本批源码检查已通过：Voice Live / Dictation 资源检查通过，33 个新增 Java 文件括号和空字节检查通过。由于环境仍没有 Android SDK，Gradle 编译尚未进入 Java 编译阶段。
+
+## 当前实施记录：官方 ChatActivityEnterView 主干与黄昏视频逻辑重写
+
+- 已将官方 Telegram Android 13.4.6 的完整 `ChatActivityEnterView.java` 作为黄昏输入框主干，保留官方 Dictation、Voice Live、Glass 录音控件、Stars、Gifts、AI、建议按钮、录音暂停/锁定/取消/发送和消息状态机。
+- 已修正 `ChatListItemAnimator` 到黄昏工程实际的 `androidx.recyclerview.widget` 包路径。
+- 在官方状态机上重写黄昏内置视频的三个公共兼容接口：`startHuanghunBuiltinVideoRecording()`、`cancelHuanghunBuiltinVideoPreparation()` 和 `finishHuanghunBuiltinVideoRecording(boolean)`。内置视频仍由 `ChatActivity`/黄昏预览层提供媒体数据，输入框只复用官方状态机，不会启动第二个麦克风或相机录制。
+- 官方视频入口在委托 `ChatActivity` 前建立预览待确认状态，使黄昏预览确认后才开始计时、波形和正式发送态；取消、发送和销毁均能清除该状态。
+- 已通过 Gallery、Voice Live / Dictation 源码回归检查和 `git diff --check`。Android SDK 尚未安装，因此仍未进入 Gradle Java 编译阶段。
