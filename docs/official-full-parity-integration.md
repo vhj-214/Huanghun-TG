@@ -112,3 +112,11 @@
 - 在官方状态机上重写黄昏内置视频的三个公共兼容接口：`startHuanghunBuiltinVideoRecording()`、`cancelHuanghunBuiltinVideoPreparation()` 和 `finishHuanghunBuiltinVideoRecording(boolean)`。内置视频仍由 `ChatActivity`/黄昏预览层提供媒体数据，输入框只复用官方状态机，不会启动第二个麦克风或相机录制。
 - 官方视频入口在委托 `ChatActivity` 前建立预览待确认状态，使黄昏预览确认后才开始计时、波形和正式发送态；取消、发送和销毁均能清除该状态。
 - 已通过 Gallery、Voice Live / Dictation 源码回归检查和 `git diff --check`。Android SDK 尚未安装，因此仍未进入 Gradle Java 编译阶段。
+## 当前实施记录：VoIP / PiP / Story 字幕第一批
+
+- 已移植官方 `org.telegram.utils.pip` runtime，包括 PiP coordinator、session、system host、texture view 和动作模型。
+- 已移植官方 VoIP OpenGL 渲染基础层、方向辅助、通话 PiP 组件和实时字幕视图；没有覆盖黄昏现有 VoIP 页面和虚拟摄像头实现。
+- 已移植 Story 字幕控制器、字幕下载提示、StoryCaptions、CaptionSwitcher、画笔字幕视图和 VideoPlayerCaptions。
+- 本批所有新增类的 `org.telegram` 内部 import 均已解析到黄昏源码树；Gallery、Voice Live / Dictation 回归检查和 `git diff --check` 通过。
+- 真实 Gradle 编译仍待 Android SDK 恢复后执行。
+
