@@ -124,4 +124,9 @@
 - 已移植官方 BroadcastController、BroadcastNetwork、BroadcastPartHeader、EwmaBandwidthEstimator、RtmpStreamPlayer。
 - 已移植 VoIP 广播侧 BroadcastHardwareVideo、BroadcastListenerSession 和 RtmpStreamVideoSinks。
 - 本批 8 个类的 `org.telegram` 内部 import 已全部解析；尚未把直播 Activity、Story Live 播放器和 native GroupCallEngine 接入运行入口，避免在缺少底层 native/Manifest 依赖时造成不可控覆盖。
+## 当前实施记录：配置、设置与代理基础层
+
+- 已移植官方 server config registry、typed config entries、settings primitives 和 Web proxy transport/tester。
+- 暂未移植依赖官方 RoundVideoSession、AudioRecordingSession 和 BuildConfig 的 SharedSettings，待圆形视频/音频录制批次完成后再接入。
+- 本批内部 Java import 检查和 `git diff --check` 通过。
 
