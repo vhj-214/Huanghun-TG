@@ -713,6 +713,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         default void didPressTime(ChatMessageCell cell) {
         }
 
+        default void didPressRichCodeCopy(ChatMessageCell cell, String code, String language) {
+        }
+
+        default void didPressRichDocumentOptions(ChatMessageCell cell, TLRPC.Document document, RectF blockBounds) {
+        }
+
+        default boolean canSaveRichDocument(ChatMessageCell cell) {
+            return false;
+        }
+
+        default void didPressAppUpdateButton() {
+        }
+
         default void didPressBotButton(ChatMessageCell cell, TL_keyboard.KeyboardButtonProto button) {
         }
 

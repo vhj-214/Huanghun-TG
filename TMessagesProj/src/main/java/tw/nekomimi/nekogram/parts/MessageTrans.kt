@@ -138,7 +138,7 @@ object RichMessageTransHelper {
                 return
             }
             is TL_iv.pageBlockBlockquoteBlocks -> {
-                block.blocks.forEach { collectBlock(it, out) }
+                block.blocks?.forEach { collectBlock(it, out) }
                 return
             }
         }
@@ -146,42 +146,42 @@ object RichMessageTransHelper {
         collectRichText(block.text, out)
         when (block) {
             is TL_iv.pageBlockAuthorDate -> collectRichText(block.author, out)
-            is TL_iv.pageBlockList -> block.items.forEach { item ->
+            is TL_iv.pageBlockList -> block.items?.forEach { item ->
                 when (item) {
                     is TL_iv.TL_pageListItemText -> collectRichText(item.text, out)
-                    is TL_iv.TL_pageListItemBlocks -> item.blocks.forEach { collectBlock(it, out) }
+                    is TL_iv.TL_pageListItemBlocks -> item.blocks?.forEach { collectBlock(it, out) }
                 }
             }
             is TL_iv.pageBlockPullquote -> collectRichText(block.caption, out)
             is TL_iv.pageBlockCover -> collectBlock(block.cover, out)
             is TL_iv.pageBlockEmbedPost -> {
-                block.blocks.forEach { collectBlock(it, out) }
+                block.blocks?.forEach { collectBlock(it, out) }
                 collectCaption(block.caption, out)
             }
             is TL_iv.pageBlockCollage -> {
-                block.items.forEach { collectBlock(it, out) }
+                block.items?.forEach { collectBlock(it, out) }
                 collectCaption(block.caption, out)
             }
             is TL_iv.pageBlockSlideshow -> {
-                block.items.forEach { collectBlock(it, out) }
+                block.items?.forEach { collectBlock(it, out) }
                 collectCaption(block.caption, out)
             }
             is TL_iv.pageBlockTable -> {
                 collectRichText(block.title, out)
-                block.rows.forEach { row ->
-                    row.cells.forEach { cell ->
-                        collectRichText(cell.text, out)
+                block.rows?.forEach { row ->
+                    row?.cells?.forEach { cell ->
+                        collectRichText(cell?.text, out)
                     }
                 }
             }
-            is TL_iv.pageBlockOrderedList -> block.items.forEach { item ->
+            is TL_iv.pageBlockOrderedList -> block.items?.forEach { item ->
                 when (item) {
                     is TL_iv.TL_pageListOrderedItemText -> collectRichText(item.text, out)
-                    is TL_iv.TL_pageListOrderedItemBlocks -> item.blocks.forEach { collectBlock(it, out) }
+                    is TL_iv.TL_pageListOrderedItemBlocks -> item.blocks?.forEach { collectBlock(it, out) }
                 }
             }
             is TL_iv.pageBlockDetails -> {
-                block.blocks.forEach { collectBlock(it, out) }
+                block.blocks?.forEach { collectBlock(it, out) }
                 collectRichText(block.title, out)
             }
             is TL_iv.pageBlockRelatedArticles -> collectRichText(block.title, out)
@@ -209,7 +209,7 @@ object RichMessageTransHelper {
                     out.add(text)
                 }
             }
-            is TL_iv.textConcat -> richText.texts.forEach { collectRichText(it, out) }
+            is TL_iv.textConcat -> richText.texts?.forEach { collectRichText(it, out) }
             else -> collectRichText(richText.text, out)
         }
     }

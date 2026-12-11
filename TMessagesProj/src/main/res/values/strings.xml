@@ -11246,4 +11246,8 @@
     <string name="WidgetTextCopied">Copied</string>
     <string name="WidgetOpenLinkTitle">Open link</string>
     <string name="WidgetOpenLinkText">Open %s?</string>
+    <string name="AccDescrIVButtons">Buttons</string>
+    <string name="UnsupportedBlockMessage">Update Telegram to view this part of the message</string>
+    <string name="UnsupportedBlockTitle">Unsupported Block</string>
+    <string name="UnsupportedUpdate">Update</string>
 </resources>

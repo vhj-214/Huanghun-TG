@@ -5255,6 +5255,20 @@ public class Theme {
 
     public static final int key_chat_inCodeBackground = colorsCount++;
     public static final int key_chat_outCodeBackground = colorsCount++;
+    // Telegram 13.4 rich-message keys, aliased to the closest existing palette entries.
+    // This keeps older saved themes and the existing color table compatible.
+    public static final int key_chat_inArticleCodeBackground = key_chat_inCodeBackground;
+    public static final int key_chat_outArticleCodeBackground = key_chat_outCodeBackground;
+    public static final int key_chat_inArticleDetailsArrow = key_chat_inReplyNameText;
+    public static final int key_chat_outArticleDetailsArrow = key_chat_outReplyNameText;
+    public static final int key_chat_inArticleDetailsLine = key_chat_inReplyLine;
+    public static final int key_chat_outArticleDetailsLine = key_chat_outReplyLine;
+    public static final int key_chat_inDivider = key_divider;
+    public static final int key_chat_outDivider = key_chat_outReplyLine;
+    public static final int key_chat_inTableBackground = key_table_background;
+    public static final int key_chat_outTableBackground = key_chat_outCodeBackground;
+    public static final int key_chat_inTableBorder = key_table_border;
+    public static final int key_chat_outTableBorder = key_table_border;
     public static final int key_code_keyword = colorsCount++;
     public static final int key_code_operator = colorsCount++;
     public static final int key_code_constant = colorsCount++;
