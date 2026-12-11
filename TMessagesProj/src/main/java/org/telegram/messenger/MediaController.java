@@ -636,49 +636,183 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         public int gradientTopColor, gradientBottomColor;
 
         public BitmapDrawable thumb;
-        private boolean parsedXmp;
+        private volatile boolean parsedXmp;
+        private volatile boolean parsingLivePhoto;
         public boolean isLivePhoto;
+        // Separate from the parse monitor: registering/cancelling a UI callback must never wait for file I/O.
+        private final Object livePhotoLoadLock = new Object();
+        private boolean loadingLivePhoto;
+        private boolean loadingLivePhotoUrgent;
+        private LivePhotoJob livePhotoJob;
+        private ArrayList<Runnable> onLivePhotoLoaded;
+
+        private static DispatchQueue livePhotoQueue;
+        private static DispatchQueue livePhotoUrgentQueue;
 
         @Override
         public boolean isLivePhoto() {
-            if (isVideo || parsedXmp) return isLivePhoto;
-            parsedXmp = true;
-            final long start = System.currentTimeMillis();
-            try {
-                final HeifMotionPhoto heif = HeifMotionPhoto.parse(new File(path));
-                if (heif != null) {
-                    if (heif.isMotionPhoto()) {
-                        isVideo = true;
-                        isLivePhoto = true;
-                        livePhotoVideoOffset = heif.videoOffset;
-                        livePhotoTimestampUs = heif.timestampUs;
+            if (parsedXmp) return isLivePhoto;
+            synchronized (this) {
+                if (!parsedXmp) {
+                    parsingLivePhoto = true;
+                    try {
+                        if (!isVideo) {
+                            parseXmp();
+                        }
+                        // Publish all parsed metadata together, never before the file has been read.
+                        parsedXmp = true;
+                    } finally {
+                        parsingLivePhoto = false;
                     }
-                } else {
-                    final ExifInterface ei = new ExifInterface(new File(path));
-                    final String xmp = ei.getAttribute(ExifInterface.TAG_XMP);
-                    if (xmp != null) {
-                        final MotionPhotoDescription motionPhoto = XmpMotionPhotoDescriptionParser.parse(xmp);
-                        if (motionPhoto != null) {
-                            MotionPhotoDescription.ContainerItem photo = null, video = null;
-                            for (int i = 0; i < motionPhoto.items.size(); ++i) {
-                                final MotionPhotoDescription.ContainerItem item = motionPhoto.items.get(i);
-                                if ("Primary".equalsIgnoreCase(item.semantic)) {
-                                    photo = item;
-                                } else if ("MotionPhoto".equalsIgnoreCase(item.semantic)) {
-                                    video = item;
-                                }
+                }
+            }
+            return isLivePhoto;
+        }
+
+        public boolean isLivePhotoLoaded() {
+            if (parsedXmp) return true;
+            synchronized (livePhotoLoadLock) {
+                return parsedXmp || isVideo && !loadingLivePhoto && !parsingLivePhoto;
+            }
+        }
+
+        // Returns true when the caller can proceed now (onLoaded is not called in that case).
+        // Otherwise parses once in the background and delivers onLoaded on the UI thread.
+        public boolean loadLivePhoto(Runnable onLoaded) {
+            return loadLivePhoto(onLoaded, false);
+        }
+
+        // Urgent taps bypass queued cell requests, but never start a second parse already in progress.
+        public boolean loadLivePhoto(Runnable onLoaded, boolean urgent) {
+            synchronized (livePhotoLoadLock) {
+                if (isLivePhotoLoaded()) return true;
+                if (onLoaded != null) {
+                    if (onLivePhotoLoaded == null) {
+                        onLivePhotoLoaded = new ArrayList<>();
+                    }
+                    if (!onLivePhotoLoaded.contains(onLoaded)) {
+                        onLivePhotoLoaded.add(onLoaded);
+                    }
+                }
+                if (!loadingLivePhoto || urgent && !loadingLivePhotoUrgent && !livePhotoJob.started) {
+                    if (livePhotoJob != null) {
+                        getLivePhotoQueue(loadingLivePhotoUrgent).cancelRunnable(livePhotoJob);
+                    }
+                    loadingLivePhoto = true;
+                    loadingLivePhotoUrgent = urgent;
+                    livePhotoJob = new LivePhotoJob();
+                    getLivePhotoQueue(urgent).postRunnable(livePhotoJob);
+                }
+                return false;
+            }
+        }
+
+        private static synchronized DispatchQueue getLivePhotoQueue(boolean urgent) {
+            if (urgent) {
+                if (livePhotoUrgentQueue == null) {
+                    livePhotoUrgentQueue = new DispatchQueue("livePhotoUrgentQueue");
+                }
+                return livePhotoUrgentQueue;
+            }
+            if (livePhotoQueue == null) {
+                livePhotoQueue = new DispatchQueue("livePhotoQueue");
+            }
+            return livePhotoQueue;
+        }
+
+        public void cancelLoadLivePhoto(Runnable onLoaded) {
+            synchronized (livePhotoLoadLock) {
+                if (onLivePhotoLoaded != null) {
+                    onLivePhotoLoaded.remove(onLoaded);
+                }
+                // A running parse still publishes its result. Only an unneeded queued job is cancelled.
+                if (livePhotoJob != null && !livePhotoJob.started && (onLivePhotoLoaded == null || onLivePhotoLoaded.isEmpty())) {
+                    getLivePhotoQueue(loadingLivePhotoUrgent).cancelRunnable(livePhotoJob);
+                    livePhotoJob = null;
+                    loadingLivePhoto = false;
+                    loadingLivePhotoUrgent = false;
+                }
+            }
+        }
+
+        private final class LivePhotoJob implements Runnable {
+            private boolean started;
+
+            @Override
+            public void run() {
+                synchronized (livePhotoLoadLock) {
+                    // A cancelled or promoted job may already have been taken off the queue.
+                    if (livePhotoJob != this) return;
+                    started = true;
+                }
+                isLivePhoto();
+                AndroidUtilities.runOnUIThread(() -> onLivePhotoParsed(this));
+            }
+        }
+
+        private void onLivePhotoParsed(LivePhotoJob job) {
+            final ArrayList<Runnable> callbacks;
+            synchronized (livePhotoLoadLock) {
+                if (livePhotoJob != job) return;
+                loadingLivePhoto = false;
+                loadingLivePhotoUrgent = false;
+                livePhotoJob = null;
+                callbacks = onLivePhotoLoaded;
+                onLivePhotoLoaded = null;
+            }
+            if (callbacks != null) {
+                for (int i = 0; i < callbacks.size(); ++i) {
+                    try {
+                        callbacks.get(i).run();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
+            }
+        }
+
+        private void parseXmp() {
+            final long start = System.currentTimeMillis();
+            HeifMotionPhoto heif = null;
+            try {
+                heif = HeifMotionPhoto.parse(new File(path));
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            if (heif != null) {
+                if (heif.isMotionPhoto()) {
+                    isVideo = true;
+                    isLivePhoto = true;
+                    livePhotoVideoOffset = heif.videoOffset;
+                    livePhotoTimestampUs = heif.timestampUs;
+                }
+            } else try {
+                final ExifInterface ei = new ExifInterface(new File(path));
+                final String xmp = ei.getAttribute(ExifInterface.TAG_XMP);
+                if (xmp != null) {
+                    final MotionPhotoDescription motionPhoto = XmpMotionPhotoDescriptionParser.parse(xmp);
+                    if (motionPhoto != null) {
+                        MotionPhotoDescription.ContainerItem photo = null, video = null;
+                        for (int i = 0; i < motionPhoto.items.size(); ++i) {
+                            final MotionPhotoDescription.ContainerItem item = motionPhoto.items.get(i);
+                            if ("Primary".equalsIgnoreCase(item.semantic)) {
+                                photo = item;
+                            } else if ("MotionPhoto".equalsIgnoreCase(item.semantic)) {
+                                video = item;
                             }
-                            if (photo != null && video != null && video.length > 0) {
-                                try {
-                                    final File wholeFile = new File(path);
-                                    final long videoStart = wholeFile.length() - video.length;
-                                    isVideo = true;
-                                    isLivePhoto = true;
-                                    livePhotoVideoOffset = videoStart;
-                                    livePhotoTimestampUs = motionPhoto.photoPresentationTimestampUs;
-                                } catch (Exception e) {
-                                    FileLog.e(e);
-                                }
+                        }
+                        if (photo != null && video != null && video.length > 0) {
+                            try {
+                                final File wholeFile = new File(path);
+                                final long videoStart = wholeFile.length() - video.length;
+
+                                isVideo = true;
+                                isLivePhoto = true;
+
+                                livePhotoVideoOffset = videoStart;
+                                livePhotoTimestampUs = motionPhoto.photoPresentationTimestampUs;
+                            } catch (Exception e) {
+                                FileLog.e(e);
                             }
                         }
                     }
@@ -688,7 +822,6 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 isLivePhoto = false;
             }
             FileLog.d("parsed isLivePhoto()="+isLivePhoto+" in " + (System.currentTimeMillis() - start) + "ms");
-            return isLivePhoto;
         }
 
         public PhotoEntry(int bucketId, int imageId, long dateTaken, String path, int orientationOrDuration, boolean isVideo, int width, int height, long size) {
@@ -6330,8 +6463,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                 mediaAlbumsSorted.add(0, allMediaAlbum);
                             }
                             if (allPhotosAlbum.photos.size() < 15) {
-                                // preload XMP of first few photos
-                                photoEntry.isLivePhoto();
+                                // Warm the first few entries without delaying the gallery query.
+                                photoEntry.loadLivePhoto(null);
                             }
                             allPhotosAlbum.addPhoto(photoEntry);
                             allMediaAlbum.addPhoto(photoEntry);

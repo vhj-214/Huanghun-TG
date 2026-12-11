@@ -566,6 +566,8 @@ public class MessagesController extends BaseController implements NotificationCe
     public float animatedEmojisZoom;
     public boolean filtersEnabled;
     public boolean getfileExperimentalParams;
+    // Official appConfig key defaults to false and resets when absent.
+    public volatile boolean downloadImprovementKillswitch;
     public boolean smsjobsStickyNotificationEnabled;
     public boolean collectDeviceStats;
     public boolean showFiltersTooltip;
@@ -1759,6 +1761,7 @@ public class MessagesController extends BaseController implements NotificationCe
         saveGifsWithStickers = safePreferenceBoolean(mainPreferences, "saveGifsWithStickers", false);
         filtersEnabled = safePreferenceBoolean(mainPreferences, "filtersEnabled", false);
         getfileExperimentalParams = safePreferenceBoolean(mainPreferences, "getfileExperimentalParams", false);
+        downloadImprovementKillswitch = safePreferenceBoolean(mainPreferences, "android_download_improvement_killswitch", false);
         smsjobsStickyNotificationEnabled = safePreferenceBoolean(mainPreferences, "smsjobsStickyNotificationEnabled", false);
         showFiltersTooltip = safePreferenceBoolean(mainPreferences, "showFiltersTooltip", false);
         autoarchiveAvailable = safePreferenceBoolean(mainPreferences, "autoarchiveAvailable", false);
@@ -2858,12 +2861,21 @@ public class MessagesController extends BaseController implements NotificationCe
         TLRPC.TL_jsonObject liteAppOptions = null;
         int transcribeAudioTrialWeeklyNumber = 0;
         int transcribeAudioTrialCooldownUntil = 0;
+        boolean hasDownloadImprovementKillswitch = false;
+        boolean downloadImprovementKillswitch = this.downloadImprovementKillswitch;
 
         changed = config.apply(editor, object);
 
         for (int a = 0, N = object.value.size(); a < N; a++) {
             TLRPC.TL_jsonObjectValue value = object.value.get(a);
             switch (value.key) {
+                case "android_download_improvement_killswitch": {
+                    hasDownloadImprovementKillswitch = true;
+                    if (value.value instanceof TLRPC.TL_jsonBool) {
+                        downloadImprovementKillswitch = ((TLRPC.TL_jsonBool) value.value).value;
+                    }
+                    break;
+                }
                 case "boosts_per_sent_gift": {
                     if (value.value instanceof TLRPC.TL_jsonNumber) {
                         long val = (long) ((TLRPC.TL_jsonNumber) value.value).value;
@@ -5213,6 +5225,15 @@ public class MessagesController extends BaseController implements NotificationCe
                     break;
                 }
             }
+        }
+
+        if (!hasDownloadImprovementKillswitch) {
+            downloadImprovementKillswitch = false;
+        }
+        if (downloadImprovementKillswitch != this.downloadImprovementKillswitch) {
+            this.downloadImprovementKillswitch = downloadImprovementKillswitch;
+            editor.putBoolean("android_download_improvement_killswitch", downloadImprovementKillswitch);
+            changed = true;
         }
 
         if (transcribeAudioTrialWeeklyNumber != this.transcribeAudioTrialWeeklyNumber) {
@@ -20144,6 +20165,13 @@ public class MessagesController extends BaseController implements NotificationCe
                     updatesOnMainThread = new ArrayList<>();
                 }
                 updatesOnMainThread.add(baseUpdate);
+            } else if (baseUpdate instanceof TL_update.TL_updatePhoneCallSignalingData) {
+                // Keep startup signaling independent of a busy UI queue. VoIPService
+                // buffers packets until its native private-call instance is attached.
+                VoIPService svc = VoIPService.getSharedInstance();
+                if (svc != null) {
+                    svc.onSignalingData((TL_update.TL_updatePhoneCallSignalingData) baseUpdate);
+                }
 //            } else if (
 //                baseUpdate instanceof TLRPC.TL_updateStickerSets ||
 //                baseUpdate instanceof TLRPC.TL_updateStickerSetsOrder ||
@@ -20859,12 +20887,6 @@ public class MessagesController extends BaseController implements NotificationCe
                             getTopicsController().applyPinnedOrder(-dialogId, update.order);
                         } else {
                             getTopicsController().reloadTopics(-dialogId, false);
-                        }
-                    } else if (baseUpdate instanceof TL_update.TL_updatePhoneCallSignalingData) {
-                        TL_update.TL_updatePhoneCallSignalingData data = (TL_update.TL_updatePhoneCallSignalingData) baseUpdate;
-                        VoIPService svc = VoIPService.getSharedInstance();
-                        if (svc != null) {
-                            svc.onSignalingData(data);
                         }
                     } else if (baseUpdate instanceof TL_update.TL_updateGroupCallParticipants) {
                         TL_update.TL_updateGroupCallParticipants update = (TL_update.TL_updateGroupCallParticipants) baseUpdate;

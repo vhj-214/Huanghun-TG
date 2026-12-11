@@ -79,6 +79,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
     private AnimatorSet animatorSet;
     private boolean isLast;
     private boolean allowLivePhotos;
+    private final Runnable onLivePhotoLoaded = () -> imageView.invalidate();
     private boolean pressed;
     private static Rect rect = new Rect();
     private PhotoAttachPhotoCellDelegate delegate;
@@ -214,7 +215,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
                     invalidate();
                 }
 
-                if (allowLivePhotos && !isParentDoFastScroll() && photoEntry != null && photoEntry.isLivePhoto()) {
+                if (allowLivePhotos && !isParentDoFastScroll() && photoEntry != null && photoEntry.isLivePhotoLoaded() && photoEntry.isLivePhoto()) {
                     Drawable icon;
                     if (photoEntry.isUnalivePhoto()) {
                         if (livePhotoIconOff == null) {
@@ -298,6 +299,12 @@ public class PhotoAttachPhotoCell extends FrameLayout {
         return fastScrollDelegate != null && fastScrollDelegate.isInFastScroll();
     }
 
+    public void onParentFastScrollFinished() {
+        if (allowLivePhotos && photoEntry != null) {
+            photoEntry.loadLivePhoto(onLivePhotoLoaded);
+        }
+    }
+
     public boolean canRevealSpoiler() {
         return hasSpoiler && spoilerRevealProgress == 0f && (photoEntry == null || !photoEntry.isAttachSpoilerRevealed);
     }
@@ -329,7 +336,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
             this.highQuality = highQuality;
 
             if (photoEntry != null) {
-                if (photoEntry.isVideo && !photoEntry.isLivePhoto()) {
+                if (photoEntry.isVideo && photoEntry.isLivePhotoLoaded() && !photoEntry.isLivePhoto()) {
                     imageView.setOrientation(0, true);
                     videoInfoContainer.setVisibility(VISIBLE);
                     videoPlayImageView.setVisibility(VISIBLE);
@@ -433,6 +440,9 @@ public class PhotoAttachPhotoCell extends FrameLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        if (photoEntry != null) {
+            photoEntry.cancelLoadLivePhoto(onLivePhotoLoaded);
+        }
         if (spoilerEffect2 != null) {
             spoilerEffect2.detach(this);
         }
@@ -441,6 +451,9 @@ public class PhotoAttachPhotoCell extends FrameLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (allowLivePhotos && !isParentDoFastScroll() && photoEntry != null) {
+            photoEntry.loadLivePhoto(onLivePhotoLoaded);
+        }
         if (spoilerEffect2 != null) {
             if (spoilerEffect2.destroyed) {
                 spoilerEffect2 = SpoilerEffect2.getInstance(this);
@@ -512,10 +525,18 @@ public class PhotoAttachPhotoCell extends FrameLayout {
 
     public void setPhotoEntry(MediaController.PhotoEntry entry, boolean selectedMultiple, boolean needCheckShow, boolean last, boolean allowLivePhotos) {
         pressed = false;
+        if (photoEntry != null && (photoEntry != entry || !allowLivePhotos)) {
+            photoEntry.cancelLoadLivePhoto(onLivePhotoLoaded);
+        }
         photoEntry = entry;
+        searchEntry = null;
         isLast = last;
         this.allowLivePhotos = allowLivePhotos;
-        if (photoEntry.isVideo && !photoEntry.isLivePhoto()) {
+        // Fast-scroll cells can last only a frame: wait until the drag ends before parsing.
+        if (allowLivePhotos && !isParentDoFastScroll()) {
+            photoEntry.loadLivePhoto(onLivePhotoLoaded);
+        }
+        if (photoEntry.isVideo && photoEntry.isLivePhotoLoaded() && !photoEntry.isLivePhoto()) {
             imageView.setOrientation(0, true);
             videoInfoContainer.setVisibility(VISIBLE);
             videoPlayImageView.setVisibility(VISIBLE);
@@ -535,7 +556,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
         } else if (photoEntry.thumbPath != null) {
             imageView.setImage(photoEntry.thumbPath, null, Theme.chat_attachEmptyDrawable);
         } else if (photoEntry.path != null) {
-            if (photoEntry.isVideo && !photoEntry.isLivePhoto()) {
+            if (photoEntry.isVideo && photoEntry.isLivePhotoLoaded() && !photoEntry.isLivePhoto()) {
                 imageView.setImage("vthumb://" + photoEntry.imageId + ":" + photoEntry.path, null, Theme.chat_attachEmptyDrawable);
             } else {
                 imageView.setOrientation(photoEntry.orientation, photoEntry.invert, true);
@@ -556,6 +577,10 @@ public class PhotoAttachPhotoCell extends FrameLayout {
 
     public void setPhotoEntry(MediaController.SearchImage searchImage, boolean needCheckShow, boolean last) {
         pressed = false;
+        if (photoEntry != null) {
+            photoEntry.cancelLoadLivePhoto(onLivePhotoLoaded);
+            photoEntry = null;
+        }
         searchEntry = searchImage;
         isLast = last;
 
@@ -745,7 +770,7 @@ public class PhotoAttachPhotoCell extends FrameLayout {
         super.onInitializeAccessibilityNodeInfo(info);
         info.setEnabled(true);
         StringBuilder sb = new StringBuilder();
-        if (photoEntry != null && photoEntry.isLivePhoto()) {
+        if (photoEntry != null && photoEntry.isLivePhotoLoaded() && photoEntry.isLivePhoto()) {
             sb.append(getString(R.string.AttachLivePhoto));
         } else if (photoEntry != null && photoEntry.isVideo) {
             sb.append(getString(R.string.AttachVideo) + ", " + LocaleController.formatDuration(photoEntry.duration));
