@@ -95,3 +95,12 @@
 - `MediaController.loadGalleryPhotosAlbums` 已切换到官方 `GalleryStore` 主路径，仍通过黄昏现有 `broadcastNewPhotos` 和 `NotificationCenter.albumsDidLoad` 发布，旧扫描代码作为分阶段回退实现保留。后台恢复使用 `GalleryStore.onResume()`。
 - 新增 `tools/verify_gallery_integration.py`，覆盖官方类完整性、黄昏适配入口、旧通知契约和 Gallery 资源字符串检查。
 - 当前验证：源码回归检查通过；Gradle staging 编译暂未执行到 Java 编译阶段，原因是沙箱没有 Android SDK（`SDK location not found`）。
+
+
+## 当前实施记录：Dictation / Voice Live 第二批移植
+
+本批加入官方 Dictation 全套核心、模型管理、ASR、音频缓冲、实时字幕、语言设置、隐私设置、文字动画和 Voice Live 五个核心类，并加入官方语音组件、`Stardust`、`GiftMarketMorphMenu`、字符串、矢量 drawable 和 raw 资源。黄昏已有的 `FitHintText` 保留，没有用官方版本覆盖。
+
+黄昏原有 `MediaController` 的 PCM 录音循环现在通过只读 `VoiceLiveTap` 把同一份 PCM 数据发送给 Voice Live 识别器，不会开启第二个麦克风，也不改变原来的振幅计算、编码、发送和录音停止流程。当前这批已经完成运行时数据链路和核心类移植；`ChatActivityEnterView` 的完整官方 UI/手势入口仍需下一步按黄昏现有录音与 Glass UI 分段合并，避免直接覆盖黄昏的大量自定义输入框逻辑。
+
+本批源码检查已通过：Voice Live / Dictation 资源检查通过，33 个新增 Java 文件括号和空字节检查通过。由于环境仍没有 Android SDK，Gradle 编译尚未进入 Java 编译阶段。

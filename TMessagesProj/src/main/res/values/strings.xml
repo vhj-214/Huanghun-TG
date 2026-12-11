@@ -6881,8 +6881,10 @@
     <string name="SortByReactions">Reactions First</string>
     <string name="SortByReposts">Reposts First</string>
     <string name="SortByTime">Newest First</string>
-    <string name="StoryViewsSortDescription">Choose the order for the  list of viewers.</string>
-    <string name="StoryReactionsSortDescription">Choose the order for the  list of reactions.</string>
+    <string name="StoryViewsSortDescription">Choose the order for the
+list of viewers.</string>
+    <string name="StoryReactionsSortDescription">Choose the order for the
+list of reactions.</string>
     <string name="NoContactsViewed">None of your contacts viewed this story.</string>
     <string name="Viewers">Viewers</string>
     <string name="StealthModeConfirmTitle">You are in Stealth Mode now</string>
@@ -11250,4 +11252,110 @@
     <string name="UnsupportedBlockMessage">Update Telegram to view this part of the message</string>
     <string name="UnsupportedBlockTitle">Unsupported Block</string>
     <string name="UnsupportedUpdate">Update</string>
+
+    <!-- Official Dictation / Voice Live resources -->
+    <string name="SpeechToTextTranscriptionHeader">Voice message transcription</string>
+
+    <string name="SpeechToTextTranscriptionOnDevice">On Device</string>
+
+    <string name="SpeechToTextTranscriptionCloud">Cloud-based</string>
+
+    <string name="SpeechToTextTranscriptionInfo">Cloud-based transcription (Premium only) is more accurate and supports more languages.</string>
+
+    <string name="SpeechToTextTranscriptionCloudPremium">Subscribe to **Telegram Premium** to unlock cloud-based transcription.</string>
+
+    <string name="SpeechToTextAutoDetect">Auto-Detect</string>
+
+    <string name="SpeechToTextInformerDictationText">Speak a voice message and send it as text.</string>
+
+    <string name="SpeechToTextInformerCaptionsText">Automatic captions for calls, stories and videos.</string>
+
+    <string name="SpeechToTextInformerPrivateTitle">100% Private</string>
+
+    <string name="SpeechToTextInformerPrivateText">Everything is processed on this device.</string>
+
+    <string name="SpeechToTextLangDownloaded">Downloaded</string>
+
+    <string name="SpeechToTextLangDownloading">Downloading… %1$d%%</string>
+
+    <string name="SpeechToTextLiveText">Transcribe while recording</string>
+
+    <string name="SpeechToTextLiveTextInfo">Lets you send text instead of a voice message.</string>
+
+    <string name="SpeechToTextParagraphs">Divide into paragraphs</string>
+
+    <string name="SpeechToTextParagraphsInfo">Divides text transcriptions larger than 300 characters into paragraphs to make it easy to read.</string>
+
+    <string name="SpeechToTextPageTitle">Transcription</string>
+
+    <string name="SpeechToTextLanguages">Supported Languages</string>
+
+    <string name="SpeechToTextDeleteModels">Delete All Languages</string>
+
+    <string name="SpeechToTextDeleteTranscriptions">Delete all local transcriptions</string>
+
+    <string name="SpeechToTextDownload">Download</string>
+
+    <string name="SpeechToTextSelect">Select</string>
+
+    <string name="SpeechToTextUpdate">Update</string>
+
+    <string name="SpeechToTextAccNotDownloaded">Not downloaded</string>
+
+    <string name="SpeechToTextAccDownloading">Downloading, %1$d%%</string>
+
+    <string name="SpeechToTextAccDownloaded">%1$s downloaded</string>
+
+    <string name="SpeechToTextAccUpdateAvailable">Update available</string>
+
+    <string name="SpeechToTextAccVariants">Choose variant</string>
+
+    <string name="SpeechToTextPrivacyTitle">Private by Design</string>
+
+    <string name="SpeechToTextPrivacySubtitle">Voice messages turn into text\nright here, on your phone.</string>
+
+    <string name="SpeechToTextPrivacyFully">Fully Private</string>
+
+    <string name="SpeechToTextPrivacyFullyText">Nothing leaves the phone. Transcription is done on your device.</string>
+
+    <string name="SpeechToTextPrivacyModels">Models by Telegram</string>
+
+    <string name="SpeechToTextPrivacyModelsText">Custom speech-to-text AI models trained in-house by Telegram.</string>
+
+    <string name="SpeechToTextPrivacyLanguages">Compact Languages</string>
+
+    <string name="SpeechToTextPrivacyLanguagesText">Only 30 MB per language group. Keep only the ones you need.</string>
+
+    <string name="SpeechToTextPlateTitle">Dictation</string>
+
+    <string name="SpeechToTextCaptionsPlateTitle">Captions</string>
+
+    <string name="SpeechToTextLearnMorePlain">Learn More</string>
+
+    <string name="SpeechToTextLearnMoreLink">**Learn More** &gt;</string>
+
+    <string name="SpeechToTextPrivacyDemo">Hey! Running ten minutes late, see you at the café near the station</string>
+
+    <string name="SpeechToTextListening">Listening…</string>
+
+    <string name="SpeechToTextDownloadingModel">Downloading model…</string>
+
+    <string name="SpeechToTextDownloadingModels">Downloading models… %1$d / %2$d MB</string>
+
+    <string name="SpeechToTextDownloadProgress">%1$d / %2$d MB</string>
+
+    <string name="SpeechToTextDetecting">Detecting…</string>
+
+    <string name="SpeechToTextNoText">No text recognized</string>
+
+    <string name="SpeechToTextEnhance">Enhance</string>
+
+    <string name="SpeechToTextEnhancing">Enhancing…</string>
+
+    <string name="SpeechToTextApplyingStyle">%1$s…</string>
+
+    <string name="SpeechToTextAllStyles">All Styles</string>
+
+    <string name="SpeechToTextSendAsText">Send as text</string>
+
 </resources>
