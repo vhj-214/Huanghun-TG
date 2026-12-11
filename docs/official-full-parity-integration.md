@@ -135,4 +135,11 @@
 - 已移植官方 AudioCapture、AudioRecorderNative、AudioRecordingSession、降噪和录音诊断类。
 - 已重新加入依赖上述 session 的 SharedSettings；`BuildConfig` 属于 Gradle 生成类，已单独排除在源码 import 检查之外。
 - 本批新增类的内部 import 已闭合，`git diff --check` 通过；尚未把这些录制器替换黄昏 MediaController 的运行入口，下一步进行生命周期和 native 库适配。
+## 当前实施记录：官方源码树全量主干迁移
+
+- 按官方 Telegram Android 13.4.6 基准，把此前黄昏缺少的 213 个 Java/Kotlin 路径完整迁入，包括 Wallet/TON、News/Feed、Gifts/Premium、Glass、Widget、Live Story、VoIP native 辅助、官方 UI Cell 和工具类。
+- 同步迁入官方缺失资源 118 个，包括 Wallet、News、Gift、PiP、字幕、Widget 和官方 raw/drawable 资源。
+- 迁移策略已切换为官方代码优先：先保留官方原始实现，再单独进行黄昏逻辑裁决，不在迁移阶段用黄昏自定义逻辑替代官方类。
+- 当前静态源码扫描剩余 17 条路径提示，主要是 Java 内部嵌套类型、黄昏已有 `WalletEngine2`/`GalleryPhotoList` 等兼容类型和 TL 内嵌类型，不能直接视为顶层类缺失；下一批逐项修复这些兼容点。
+- Android SDK 仍未提供，因此本批尚未完成 Gradle 资源合并和 Java/Kotlin 编译验证。
 
