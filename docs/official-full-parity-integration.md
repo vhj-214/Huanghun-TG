@@ -129,4 +129,10 @@
 - 已移植官方 server config registry、typed config entries、settings primitives 和 Web proxy transport/tester。
 - 暂未移植依赖官方 RoundVideoSession、AudioRecordingSession 和 BuildConfig 的 SharedSettings，待圆形视频/音频录制批次完成后再接入。
 - 本批内部 Java import 检查和 `git diff --check` 通过。
+## 当前实施记录：圆形视频与音频录制基础层
+
+- 已移植官方 RoundVideoCameraController、CodecRecorder、GL processor、MP4 writer、Remuxer、Transcoder、Session 和诊断类。
+- 已移植官方 AudioCapture、AudioRecorderNative、AudioRecordingSession、降噪和录音诊断类。
+- 已重新加入依赖上述 session 的 SharedSettings；`BuildConfig` 属于 Gradle 生成类，已单独排除在源码 import 检查之外。
+- 本批新增类的内部 import 已闭合，`git diff --check` 通过；尚未把这些录制器替换黄昏 MediaController 的运行入口，下一步进行生命周期和 native 库适配。
 
