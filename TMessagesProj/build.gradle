@@ -268,7 +268,20 @@ configurations.configureEach {
 
 dependencies {
     // official
-    implementation 'androidx.core:core-ktx:1.19.0'
+    implementation 'androidx.core:core:1.16.0'
+    implementation 'androidx.core:core-ktx:1.16.0'
+    // Official 13.4.6 modules used by RTMP, PiP and new recorder sessions.
+    def media3Version = '1.11.1'
+    implementation "androidx.media3:media3-exoplayer:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-dash:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
+    implementation "androidx.media3:media3-decoder-ffmpeg:$media3Version"
+    implementation "androidx.media3:media3-session:$media3Version"
+    api project(':TMessagesProj_Modules:webrtc')
+    api project(':TMessagesProj_Modules:jlatexmath')
+    implementation 'com.neovisionaries:nv-websocket-client:2.14'
+    implementation platform('com.google.firebase:firebase-bom:34.19.0')
+    implementation 'com.google.firebase:firebase-pnv'
     implementation 'androidx.palette:palette-ktx:1.0.0'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'

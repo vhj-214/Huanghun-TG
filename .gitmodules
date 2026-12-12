@@ -13,3 +13,6 @@
 [submodule "TMessagesProj/jni/third_party/boost-regex"]
 	path = TMessagesProj/jni/third_party/boost-regex
 	url = https://github.com/boostorg/regex.git
+[submodule "TMessagesProj_Modules/media"]
+	path = TMessagesProj_Modules/media
+	url = https://github.com/Arseny271/media.git

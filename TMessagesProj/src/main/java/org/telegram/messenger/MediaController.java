@@ -93,7 +93,6 @@ import org.telegram.messenger.chromecast.ChromecastMediaVariations;
 import org.telegram.messenger.video.MediaCodecVideoConvertor;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.utils.gallery.GalleryAlbum;
-import org.telegram.utils.gallery.GalleryPhotoList;
 import org.telegram.utils.gallery.GallerySnapshot;
 import org.telegram.utils.gallery.GalleryStore;
 import org.telegram.tgnet.ConnectionsManager;
