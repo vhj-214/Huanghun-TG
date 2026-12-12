@@ -1047,6 +1047,10 @@ public class ChatActivity extends BaseFragment implements
     private boolean hideForwardEndReached;
     private boolean loading = true;
     private boolean firstLoading = true;
+    // The first cache response can arrive before RecyclerView has completed its
+    // initial layout. In that case checkScrollForLoad() sees no visible rows and
+    // may miss the follow-up server page until the chat is opened again.
+    private boolean initialHistoryLayoutCheckScheduled;
     private boolean chatWasReset;
     private boolean firstUnreadSent;
     private int loadsCount;
@@ -15191,6 +15195,28 @@ public class ChatActivity extends BaseFragment implements
         });
     }
 
+    private void scheduleInitialHistoryLayoutCheck() {
+        if (initialHistoryLayoutCheckScheduled || chatListView == null || chatAdapter == null) {
+            return;
+        }
+        initialHistoryLayoutCheckScheduled = true;
+        chatListView.post(() -> {
+            initialHistoryLayoutCheckScheduled = false;
+            if (paused || chatListView == null || chatAdapter == null || chatLayoutManager == null) {
+                return;
+            }
+            // Rebuild row boundaries before checking the viewport. The cache
+            // response normally refreshes the adapter in the same callback,
+            // but RecyclerView may not have measured the new rows yet.
+            chatAdapter.updateRowsSafe();
+            chatListView.post(() -> {
+                if (!paused && chatListView != null && chatAdapter != null) {
+                    checkScrollForLoad(false);
+                }
+            });
+        });
+    }
+
     private void processSelectedAttach(int which) {
         if (which == attach_photo) {
             if (Build.VERSION.SDK_INT >= 23 && getParentActivity().checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -23737,6 +23763,13 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
             }
+        }
+        // The first cache page can be delivered before RecyclerView has laid
+        // out the new rows. checkScrollForLoad() above then sees an empty
+        // viewport and never requests the missing server page. Retry once after
+        // the adapter/layout pass so reopening the chat is no longer required.
+        if (isFirstLoading && chatMode != MODE_SEARCH && !forceHistoryEmpty) {
+            scheduleInitialHistoryLayoutCheck();
         }
     }
 
