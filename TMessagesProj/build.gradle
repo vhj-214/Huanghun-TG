@@ -278,7 +278,6 @@ dependencies {
     implementation "androidx.media3:media3-decoder-ffmpeg:$media3Version"
     implementation "androidx.media3:media3-session:$media3Version"
     api project(':TMessagesProj_Modules:webrtc')
-    api project(':TMessagesProj_Modules:jlatexmath')
     implementation 'com.neovisionaries:nv-websocket-client:2.14'
     implementation platform('com.google.firebase:firebase-bom:34.19.0')
     implementation 'com.google.firebase:firebase-pnv'
