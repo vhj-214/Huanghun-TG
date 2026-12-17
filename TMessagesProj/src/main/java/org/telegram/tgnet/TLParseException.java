@@ -16,7 +16,14 @@ public class TLParseException extends RuntimeException {
         final TLParseException tlParseException = new TLParseException(message);
 
         FileLog.e(tlParseException, constructorId != 0xcd78e586);
-        if (BuildConfig.DEBUG_VERSION && constructorId != 0xcd78e586 && constructorId != 0xd18be2ef && constructorId != 0xf35c6d01) {
+        // UNKNOWN is used for locally persisted data (database/cache) and for
+        // locally-created serialized objects. A TL schema change can make an
+        // old cached message fail to deserialize after an app update. The
+        // caller already treats a non-throwing parse failure as a cache miss
+        // and can reload the object from the server; do not interrupt startup
+        // with a debug dialog for this recoverable local condition.
+        boolean shouldShowDialog = dataSourceType == TLDataSourceType.NETWORK;
+        if (BuildConfig.DEBUG_VERSION && shouldShowDialog && constructorId != 0xcd78e586 && constructorId != 0xd18be2ef && constructorId != 0xf35c6d01) {
             AndroidUtilities.runOnUIThread(() -> {
                 NotificationCenter.getGlobalInstance()
                     .postNotificationName(NotificationCenter.tlSchemeParseException, tlParseException);

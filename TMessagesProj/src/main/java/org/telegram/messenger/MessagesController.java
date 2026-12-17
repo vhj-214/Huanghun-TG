@@ -24201,7 +24201,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public boolean richEditorAllowed() {
         switch (config.richMessagePosting.get()) {
             case "premium":
-                return getUserConfig().isPremium();
+                return getUserConfig().isPremiumOrLocal();
             case "enabled":
                 return true;
             default:

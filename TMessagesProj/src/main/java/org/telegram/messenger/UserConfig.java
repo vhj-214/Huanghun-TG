@@ -637,10 +637,7 @@ public class UserConfig extends BaseController {
 
     public boolean isPremiumOrLocal() {
         TLRPC.User user = currentUser;
-        if (user == null) {
-            return false;
-        }
-        return user.premium || NekoConfig.localPremium.Bool();
+        return NekoConfig.localPremium.Bool() || user != null && user.premium;
     }
 
     public Long getEmojiStatus() {
