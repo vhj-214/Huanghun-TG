@@ -31,6 +31,8 @@ public final class HuanghunDefaultSettings {
     private static final String KEY_DEFAULT_LANGUAGE_APPLIED = "official_zh_hans_language_applied";
     private static final String KEY_CHINESE_PREFERENCE_SEEDED = "official_zh_hans_preference_seeded_v2";
     private static final String KEY_TRANSLATION_PROVIDERS_APPLIED = "translation_providers_v1_applied";
+    private static final String KEY_CUSTOM_SAVE_PATH_MIGRATED = "custom_save_path_v2_migrated";
+    private static final String CUSTOM_SAVE_PATH = "黄昏-资料保存";
     public static final String OFFICIAL_SIMPLIFIED_CHINESE = "zh_hans";
 
     private HuanghunDefaultSettings() {
@@ -62,11 +64,38 @@ public final class HuanghunDefaultSettings {
 
             // Explicit Huanghun defaults requested for a fresh install. They are written only
             // after the bundled JSON has been imported, then remain fully user-editable.
-            NekoConfig.customSavePath.setConfigString("黄昏");
+            NekoConfig.customSavePath.setConfigString(CUSTOM_SAVE_PATH);
             NaConfig.INSTANCE.getSaveToChatSubfolder().setConfigBool(true);
 
             if (!bootstrap.edit().putBoolean(KEY_APPLIED, true).commit()) {
                 throw new IllegalStateException("Unable to save Huanghun default-settings marker");
+            }
+        } catch (Throwable error) {
+            FileLog.e(error);
+        }
+    }
+
+    /**
+     * Migrates the old bundled download directory names without overwriting a user-selected
+     * custom directory. The migration is persisted once so the user can freely edit it later.
+     */
+    public static void migrateCustomSavePathIfNeeded() {
+        Context context = ApplicationLoader.applicationContext;
+        if (context == null) {
+            return;
+        }
+        SharedPreferences bootstrap = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (readBooleanPreference(bootstrap, KEY_CUSTOM_SAVE_PATH_MIGRATED, false)) {
+            return;
+        }
+        try {
+            NekoConfig.loadConfig(true);
+            String current = NekoConfig.customSavePath.String();
+            if ("Nagram".equals(current) || "黄昏".equals(current)) {
+                NekoConfig.customSavePath.setConfigString(CUSTOM_SAVE_PATH);
+            }
+            if (!bootstrap.edit().putBoolean(KEY_CUSTOM_SAVE_PATH_MIGRATED, true).commit()) {
+                throw new IllegalStateException("Unable to save custom-save-path migration marker");
             }
         } catch (Throwable error) {
             FileLog.e(error);

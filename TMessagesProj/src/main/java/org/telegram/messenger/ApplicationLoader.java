@@ -229,6 +229,7 @@ public class ApplicationLoader extends Application {
         applicationInited = true;
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
         HuanghunDefaultSettings.applyForFreshInstall();
+        HuanghunDefaultSettings.migrateCustomSavePathIfNeeded();
         HuanghunDefaultSettings.applyTranslationProviderDefaultsIfNeeded();
         HuanghunDefaultSettings.applyOfficialChineseDefaultIfNeeded();
 

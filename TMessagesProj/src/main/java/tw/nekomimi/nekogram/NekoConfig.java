@@ -143,7 +143,7 @@ public class NekoConfig {
 
     public static ConfigItem cachePath = addConfig("cache_path", configTypeString, "");
     public static final String HUANGHUN_DEFAULT_SAVE_RELATIVE_PATH = "黄昏/存储";
-    public static ConfigItem customSavePath = addConfig("customSavePath", configTypeString, "黄昏");
+    public static ConfigItem customSavePath = addConfig("customSavePath", configTypeString, "黄昏-资料保存");
 
     public static File getHuanghunDefaultSaveDirectory() {
         return new File(Environment.getExternalStorageDirectory(), HUANGHUN_DEFAULT_SAVE_RELATIVE_PATH);
