@@ -168,7 +168,7 @@ android {
 
     externalNativeBuild {
         cmake {
-            version = '3.31.6+'
+            version = '3.22.1'
             path = 'jni/CMakeLists.txt'
         }
     }
@@ -349,7 +349,7 @@ dependencies {
     // add for keep formatting in translations
     implementation 'org.apache.commons:commons-text:1.15.0'
     // translator from nekogram
-    implementation 'app.nekogram.translator:translator:1.6.1'
+    implementation 'app.nekogram.translator:translator:1.6.0'
 
     compileOnly fileTree('libs')
 }
