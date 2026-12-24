@@ -5,8 +5,11 @@ import android.text.TextUtils;
 
 import org.telegram.tgnet.TLRPC;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 public class AppGlobalConfig {
@@ -98,6 +101,15 @@ public class AppGlobalConfig {
     public final ConfigInt messageLengthLimitPremium = ofInt("message_length_limit_premium", 8192);
 
     public final ConfigBoolean starsSpendTopUpInvoiceDisabled = ofBoolean("stars_spend_topup_invoice_disabled", false);
+
+    // Official 13.4.6 additions. wallet_available defaults to false here
+    // (official defaults to DEBUG_VERSION): the wallet engine/native layer
+    // is not yet complete in Huanghun, so the wallet must stay closed
+    // until the server explicitly enables it and the engine is verified.
+    public final ConfigBoolean walletAvailable = ofBoolean("wallet_available", false);
+    public final ConfigBoolean starsResaleTonTopupEnabled = ofBoolean("stars_resale_ton_topup_enabled", false);
+    public final ConfigStringSet walletCardBgGifts = ofStringSet("wallet_card_bg_gifts");
+    public final ConfigString speechToText = ofString("speech_to_text", "enabled");
 
     /* * */
 
@@ -345,6 +357,51 @@ public class AppGlobalConfig {
         }
     }
 
+    public static class ConfigStringSet {
+        private final Internal handler;
+
+        private ConfigStringSet(String name) {
+            this.handler = new Internal(name);
+        }
+
+        public Set<String> get() {
+            return handler.value;
+        }
+
+        private static class Internal implements ConfigInternal {
+            private final String name;
+            private Set<String> value = Collections.emptySet();
+
+            private Internal(String name) {
+                this.name = name;
+            }
+
+            @Override
+            public boolean apply(SharedPreferences.Editor editor, TLRPC.JSONValue tlValue) {
+                if (tlValue instanceof TLRPC.TL_jsonArray) {
+                    final HashSet<String> newValue = new HashSet<>();
+                    for (TLRPC.JSONValue item : ((TLRPC.TL_jsonArray) tlValue).value) {
+                        if (item instanceof TLRPC.TL_jsonString) {
+                            newValue.add(((TLRPC.TL_jsonString) item).value);
+                        }
+                    }
+                    if (!newValue.equals(value)) {
+                        value = newValue;
+                        editor.putStringSet(name, new HashSet<>(newValue));
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            @Override
+            public void load(SharedPreferences preferences) {
+                final Set<String> stored = preferences.getStringSet(name, null);
+                value = stored != null ? new HashSet<>(stored) : Collections.emptySet();
+            }
+        }
+    }
+
     public static class ConfigTime {
         private final ConfigLong.Internal handler;
         private final TimeUnit timeUnit;
@@ -389,6 +446,13 @@ public class AppGlobalConfig {
 
     private ConfigString ofString(String name, String defaultValue) {
         ConfigString config = new ConfigString(name, defaultValue);
+        map.put(name, config.handler);
+
+        return config;
+    }
+
+    private ConfigStringSet ofStringSet(String name) {
+        ConfigStringSet config = new ConfigStringSet(name);
         map.put(name, config.handler);
 
         return config;

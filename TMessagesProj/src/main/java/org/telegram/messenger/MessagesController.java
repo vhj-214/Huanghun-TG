@@ -24232,6 +24232,20 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    public boolean speechToTextAllowed() {
+        final String v = config.speechToText.get();
+        if (v == null) return false;
+        switch (v) {
+            case "premium":
+                return getUserConfig().isPremium();
+            case "enabled":
+                return true;
+            default:
+            case "disabled":
+                return false;
+        }
+    }
+
     public boolean storyEntitiesAllowed() {
         switch (storiesEntities) {
             case "premium":

@@ -4023,6 +4023,19 @@ public class ChatActivity extends BaseFragment implements
 
     private Runnable justForTest;
 
+    // Official 13.4.6 PillMenu host, adapted to Huanghun's liquid glass
+    // factory (glassBackgroundDrawableFactoryFrosted already has
+    // setLiquidGlassEffectAllowed applied from LiteMode at init).
+    public org.telegram.ui.Components.PillMenu createPillMenu(View menuView, org.telegram.ui.Components.ChannelMembershipMenu.PillGlass pill) {
+        final org.telegram.ui.ActionBar.SimpleActionBarMenuOverlay overlay = getSimpleMenuOverlay();
+        if (overlay == null || getParentActivity() == null) return null;
+        if (glassBackgroundDrawableFactoryFrosted == null) return null;
+        return new org.telegram.ui.Components.PillMenu(getParentActivity(), menuView, pill, overlay,
+            glassBackgroundDrawableFactoryFrosted, null,
+            BlurredBackgroundProviderImpl.scrimMenuBackground(themeDelegate),
+            blurredBackgroundColorProvider, themeDelegate);
+    }
+
     @Override
     public View createView(Context context) {
         Timer t = Timer.create("ChatActivity.createView");

@@ -88,6 +88,28 @@ import xyz.nextalone.nagram.NaConfig;
 
 public abstract class BaseFragment {
     protected SimpleActionBar simpleActionBar;
+    private SimpleActionBarMenuOverlay simpleMenuOverlay;
+
+    @Nullable
+    public SimpleActionBarMenuOverlay getSimpleMenuOverlay() {
+        final ViewGroup root;
+        if (fragmentView instanceof FrameLayout) {
+            root = (ViewGroup) fragmentView;
+        } else if (simpleActionBar != null && simpleActionBar.getParent() instanceof FrameLayout) {
+            root = (ViewGroup) simpleActionBar.getParent();
+        } else {
+            return null;
+        }
+        if (simpleMenuOverlay == null || simpleMenuOverlay.getParent() != root) {
+            if (simpleMenuOverlay != null) {
+                simpleMenuOverlay.close(false);
+                AndroidUtilities.removeFromParent(simpleMenuOverlay);
+            }
+            simpleMenuOverlay = new SimpleActionBarMenuOverlay(root.getContext());
+            root.addView(simpleMenuOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        return simpleMenuOverlay;
+    }
 
 
     public boolean isFinished;
