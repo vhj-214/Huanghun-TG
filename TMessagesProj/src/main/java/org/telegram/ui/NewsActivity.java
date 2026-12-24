@@ -708,6 +708,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (page == 0 || page == SEARCH) {
             TL_feed.TL_feed_getForYou req = new TL_feed.TL_feed_getForYou();
             req.limit = PAGE_SIZE;
+            req.refresh = refresh;
             if (page == SEARCH) req.query = query;
             request = req;
         } else {

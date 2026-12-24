@@ -168,7 +168,7 @@ android {
 
     externalNativeBuild {
         cmake {
-            version = '3.31.6+'
+            version = '3.22.1'
             path = 'jni/CMakeLists.txt'
         }
     }
@@ -270,6 +270,17 @@ dependencies {
     // official
     implementation 'androidx.core:core-ktx:1.19.0'
     implementation 'androidx.webkit:webkit:1.14.0'
+    // Official 13.4.6 modules used by RTMP, PiP and new recorder sessions.
+    def media3Version = '1.11.1'
+    implementation "androidx.media3:media3-exoplayer:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-dash:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
+    implementation "androidx.media3:media3-decoder-ffmpeg:$media3Version"
+    implementation "androidx.media3:media3-session:$media3Version"
+    api project(':TMessagesProj_Modules:webrtc')
+    implementation 'com.neovisionaries:nv-websocket-client:2.14'
+    implementation platform('com.google.firebase:firebase-bom:34.19.0')
+    implementation 'com.google.firebase:firebase-pnv'
     implementation 'androidx.palette:palette-ktx:1.0.0'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'
@@ -338,7 +349,7 @@ dependencies {
     // add for keep formatting in translations
     implementation 'org.apache.commons:commons-text:1.15.0'
     // translator from nekogram
-    implementation 'app.nekogram.translator:translator:1.6.1'
+    implementation 'app.nekogram.translator:translator:1.6.0'
 
     compileOnly fileTree('libs')
 }

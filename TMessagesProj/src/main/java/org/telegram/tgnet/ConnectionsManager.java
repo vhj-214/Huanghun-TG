@@ -107,6 +107,8 @@ public class ConnectionsManager extends BaseController {
     public final static int RequestFlagDoNotWaitFloodWait = 1024;
     public final static int RequestFlagListenAfterCancel = 2048;
     public final static int RequestFlagFailOnServerErrorsExceptFloodWait = 65536;
+    public final static int RequestFlagSmallDownload = 131072;
+    public final static int RequestFlagDownloadByteBudget = 262144;
 
     public final static int ConnectionStateConnecting = 1;
     public final static int ConnectionStateWaitingForNetwork = 2;
@@ -404,6 +406,20 @@ public class ConnectionsManager extends BaseController {
         return requestToken;
     }
 
+    private static int getDownloadSize(TLObject object, int flags, int connectionType) {
+        // Only FileLoadOperation opts in. Live call segments keep legacy scheduling.
+        if ((flags & RequestFlagDownloadByteBudget) != 0 && (connectionType & 0xffff) == ConnectionTypeDownload) {
+            if (object instanceof TLRPC.TL_upload_getFile) {
+                return ((TLRPC.TL_upload_getFile) object).limit;
+            } else if (object instanceof TLRPC.TL_upload_getWebFile) {
+                return ((TLRPC.TL_upload_getWebFile) object).limit;
+            } else if (object instanceof TLRPC.TL_upload_getCdnFile) {
+                return ((TLRPC.TL_upload_getCdnFile) object).limit;
+            }
+        }
+        return 0;
+    }
+
     private void sendRequestInternal(TLObject object, RequestDelegate onCompleteOrig, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
@@ -419,6 +435,7 @@ public class ConnectionsManager extends BaseController {
         // --- Ghost Mode ---
 
         try {
+            int downloadSize = getDownloadSize(object, flags, connectionType);
             NativeByteBuffer buffer = new NativeByteBuffer(object.getObjectSize());
             object.serializeToStream(buffer);
             object.freeResources();
@@ -504,7 +521,7 @@ public class ConnectionsManager extends BaseController {
                     FileLog.e(e);
                 }
             }, onQuickAck, onWriteToSocket);
-            native_sendRequest(currentAccount, buffer.address, flags, datacenterId, connectionType, immediate, requestToken);
+            native_sendRequest(currentAccount, buffer.address, flags, datacenterId, connectionType, immediate, requestToken, downloadSize);
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -1035,7 +1052,7 @@ public class ConnectionsManager extends BaseController {
     public static native long native_getCurrentAuthKeyId(int currentAccount);
     public static native byte[] native_getCurrentAuthKey(int currentAccount);
     public static native int native_getTimeDifference(int currentAccount);
-    public static native void native_sendRequest(int currentAccount, long object, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken);
+    public static native void native_sendRequest(int currentAccount, long object, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken, int downloadSize);
     public static native void native_cancelRequest(int currentAccount, int token, boolean notifyServer);
     public static native void native_cleanUp(int currentAccount, boolean resetKeys);
     public static native void native_cancelRequestsForGuid(int currentAccount, int guid);

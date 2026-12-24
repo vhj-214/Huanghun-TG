@@ -57,6 +57,7 @@ import android.os.Environment;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.MediaStore;
+import android.text.TextUtils;
 import android.provider.OpenableColumns;
 import android.telephony.PhoneStateListener;
 import android.telephony.TelephonyManager;
@@ -91,6 +92,9 @@ import org.telegram.messenger.chromecast.ChromecastMedia;
 import org.telegram.messenger.chromecast.ChromecastMediaVariations;
 import org.telegram.messenger.video.MediaCodecVideoConvertor;
 import org.telegram.messenger.voip.VoIPService;
+import org.telegram.utils.gallery.GalleryAlbum;
+import org.telegram.utils.gallery.GallerySnapshot;
+import org.telegram.utils.gallery.GalleryStore;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.InputSerializedData;
 import org.telegram.tgnet.OutputSerializedData;
@@ -225,11 +229,40 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         public PhotoEntry coverPhoto;
         public ArrayList<PhotoEntry> photos = new ArrayList<>();
         public SparseArray<PhotoEntry> photosByIds = new SparseArray<>();
+        /** Snapshot-backed album view; null for legacy albums built by Huanghun's scanner. */
+        @Nullable
+        public final GalleryAlbum galleryAlbum;
+        private final GalleryPhotoPool galleryPool;
 
         public AlbumEntry(int bucketId, String bucketName, PhotoEntry coverPhoto) {
             this.bucketId = bucketId;
             this.bucketName = bucketName;
             this.coverPhoto = coverPhoto;
+            this.galleryAlbum = null;
+            this.galleryPool = null;
+        }
+
+        /** Official Gallery snapshot adapter; legacy mutable fields remain available to Huanghun callers. */
+        public AlbumEntry(GalleryAlbum album, GalleryPhotoPool pool) {
+            this.bucketId = album.bucketId;
+            this.bucketName = album.name;
+            this.videoOnly = album.videoOnly();
+            this.coverPhoto = album.cover != null ? pool.get(album.cover) : null;
+            this.galleryAlbum = album;
+            this.galleryPool = pool;
+            this.photos = new ArrayList<>(pool.listOf(album.items));
+            for (int i = 0; i < album.items.length; i++) {
+                PhotoEntry entry = pool.get(album.items[i]);
+                photosByIds.put(entry.imageId, entry);
+            }
+        }
+
+        /** Lazily materializes the official snapshot list for PhotoViewer-style consumers. */
+        public ArrayList<Object> photosForViewer() {
+            if (galleryAlbum != null) {
+                return new ArrayList<>(new GalleryPhotoList(java.util.Collections.emptyList(), galleryAlbum.items, galleryPool));
+            }
+            return new ArrayList<Object>(photos);
         }
 
         public void addPhoto(PhotoEntry photoEntry) {
@@ -636,49 +669,183 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         public int gradientTopColor, gradientBottomColor;
 
         public BitmapDrawable thumb;
-        private boolean parsedXmp;
+        private volatile boolean parsedXmp;
+        private volatile boolean parsingLivePhoto;
         public boolean isLivePhoto;
+        // Separate from the parse monitor: registering/cancelling a UI callback must never wait for file I/O.
+        private final Object livePhotoLoadLock = new Object();
+        private boolean loadingLivePhoto;
+        private boolean loadingLivePhotoUrgent;
+        private LivePhotoJob livePhotoJob;
+        private ArrayList<Runnable> onLivePhotoLoaded;
+
+        private static DispatchQueue livePhotoQueue;
+        private static DispatchQueue livePhotoUrgentQueue;
 
         @Override
         public boolean isLivePhoto() {
-            if (isVideo || parsedXmp) return isLivePhoto;
-            parsedXmp = true;
-            final long start = System.currentTimeMillis();
-            try {
-                final HeifMotionPhoto heif = HeifMotionPhoto.parse(new File(path));
-                if (heif != null) {
-                    if (heif.isMotionPhoto()) {
-                        isVideo = true;
-                        isLivePhoto = true;
-                        livePhotoVideoOffset = heif.videoOffset;
-                        livePhotoTimestampUs = heif.timestampUs;
+            if (parsedXmp) return isLivePhoto;
+            synchronized (this) {
+                if (!parsedXmp) {
+                    parsingLivePhoto = true;
+                    try {
+                        if (!isVideo) {
+                            parseXmp();
+                        }
+                        // Publish all parsed metadata together, never before the file has been read.
+                        parsedXmp = true;
+                    } finally {
+                        parsingLivePhoto = false;
                     }
-                } else {
-                    final ExifInterface ei = new ExifInterface(new File(path));
-                    final String xmp = ei.getAttribute(ExifInterface.TAG_XMP);
-                    if (xmp != null) {
-                        final MotionPhotoDescription motionPhoto = XmpMotionPhotoDescriptionParser.parse(xmp);
-                        if (motionPhoto != null) {
-                            MotionPhotoDescription.ContainerItem photo = null, video = null;
-                            for (int i = 0; i < motionPhoto.items.size(); ++i) {
-                                final MotionPhotoDescription.ContainerItem item = motionPhoto.items.get(i);
-                                if ("Primary".equalsIgnoreCase(item.semantic)) {
-                                    photo = item;
-                                } else if ("MotionPhoto".equalsIgnoreCase(item.semantic)) {
-                                    video = item;
-                                }
+                }
+            }
+            return isLivePhoto;
+        }
+
+        public boolean isLivePhotoLoaded() {
+            if (parsedXmp) return true;
+            synchronized (livePhotoLoadLock) {
+                return parsedXmp || isVideo && !loadingLivePhoto && !parsingLivePhoto;
+            }
+        }
+
+        // Returns true when the caller can proceed now (onLoaded is not called in that case).
+        // Otherwise parses once in the background and delivers onLoaded on the UI thread.
+        public boolean loadLivePhoto(Runnable onLoaded) {
+            return loadLivePhoto(onLoaded, false);
+        }
+
+        // Urgent taps bypass queued cell requests, but never start a second parse already in progress.
+        public boolean loadLivePhoto(Runnable onLoaded, boolean urgent) {
+            synchronized (livePhotoLoadLock) {
+                if (isLivePhotoLoaded()) return true;
+                if (onLoaded != null) {
+                    if (onLivePhotoLoaded == null) {
+                        onLivePhotoLoaded = new ArrayList<>();
+                    }
+                    if (!onLivePhotoLoaded.contains(onLoaded)) {
+                        onLivePhotoLoaded.add(onLoaded);
+                    }
+                }
+                if (!loadingLivePhoto || urgent && !loadingLivePhotoUrgent && !livePhotoJob.started) {
+                    if (livePhotoJob != null) {
+                        getLivePhotoQueue(loadingLivePhotoUrgent).cancelRunnable(livePhotoJob);
+                    }
+                    loadingLivePhoto = true;
+                    loadingLivePhotoUrgent = urgent;
+                    livePhotoJob = new LivePhotoJob();
+                    getLivePhotoQueue(urgent).postRunnable(livePhotoJob);
+                }
+                return false;
+            }
+        }
+
+        private static synchronized DispatchQueue getLivePhotoQueue(boolean urgent) {
+            if (urgent) {
+                if (livePhotoUrgentQueue == null) {
+                    livePhotoUrgentQueue = new DispatchQueue("livePhotoUrgentQueue");
+                }
+                return livePhotoUrgentQueue;
+            }
+            if (livePhotoQueue == null) {
+                livePhotoQueue = new DispatchQueue("livePhotoQueue");
+            }
+            return livePhotoQueue;
+        }
+
+        public void cancelLoadLivePhoto(Runnable onLoaded) {
+            synchronized (livePhotoLoadLock) {
+                if (onLivePhotoLoaded != null) {
+                    onLivePhotoLoaded.remove(onLoaded);
+                }
+                // A running parse still publishes its result. Only an unneeded queued job is cancelled.
+                if (livePhotoJob != null && !livePhotoJob.started && (onLivePhotoLoaded == null || onLivePhotoLoaded.isEmpty())) {
+                    getLivePhotoQueue(loadingLivePhotoUrgent).cancelRunnable(livePhotoJob);
+                    livePhotoJob = null;
+                    loadingLivePhoto = false;
+                    loadingLivePhotoUrgent = false;
+                }
+            }
+        }
+
+        private final class LivePhotoJob implements Runnable {
+            private boolean started;
+
+            @Override
+            public void run() {
+                synchronized (livePhotoLoadLock) {
+                    // A cancelled or promoted job may already have been taken off the queue.
+                    if (livePhotoJob != this) return;
+                    started = true;
+                }
+                isLivePhoto();
+                AndroidUtilities.runOnUIThread(() -> onLivePhotoParsed(this));
+            }
+        }
+
+        private void onLivePhotoParsed(LivePhotoJob job) {
+            final ArrayList<Runnable> callbacks;
+            synchronized (livePhotoLoadLock) {
+                if (livePhotoJob != job) return;
+                loadingLivePhoto = false;
+                loadingLivePhotoUrgent = false;
+                livePhotoJob = null;
+                callbacks = onLivePhotoLoaded;
+                onLivePhotoLoaded = null;
+            }
+            if (callbacks != null) {
+                for (int i = 0; i < callbacks.size(); ++i) {
+                    try {
+                        callbacks.get(i).run();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
+            }
+        }
+
+        private void parseXmp() {
+            final long start = System.currentTimeMillis();
+            HeifMotionPhoto heif = null;
+            try {
+                heif = HeifMotionPhoto.parse(new File(path));
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            if (heif != null) {
+                if (heif.isMotionPhoto()) {
+                    isVideo = true;
+                    isLivePhoto = true;
+                    livePhotoVideoOffset = heif.videoOffset;
+                    livePhotoTimestampUs = heif.timestampUs;
+                }
+            } else try {
+                final ExifInterface ei = new ExifInterface(new File(path));
+                final String xmp = ei.getAttribute(ExifInterface.TAG_XMP);
+                if (xmp != null) {
+                    final MotionPhotoDescription motionPhoto = XmpMotionPhotoDescriptionParser.parse(xmp);
+                    if (motionPhoto != null) {
+                        MotionPhotoDescription.ContainerItem photo = null, video = null;
+                        for (int i = 0; i < motionPhoto.items.size(); ++i) {
+                            final MotionPhotoDescription.ContainerItem item = motionPhoto.items.get(i);
+                            if ("Primary".equalsIgnoreCase(item.semantic)) {
+                                photo = item;
+                            } else if ("MotionPhoto".equalsIgnoreCase(item.semantic)) {
+                                video = item;
                             }
-                            if (photo != null && video != null && video.length > 0) {
-                                try {
-                                    final File wholeFile = new File(path);
-                                    final long videoStart = wholeFile.length() - video.length;
-                                    isVideo = true;
-                                    isLivePhoto = true;
-                                    livePhotoVideoOffset = videoStart;
-                                    livePhotoTimestampUs = motionPhoto.photoPresentationTimestampUs;
-                                } catch (Exception e) {
-                                    FileLog.e(e);
-                                }
+                        }
+                        if (photo != null && video != null && video.length > 0) {
+                            try {
+                                final File wholeFile = new File(path);
+                                final long videoStart = wholeFile.length() - video.length;
+
+                                isVideo = true;
+                                isLivePhoto = true;
+
+                                livePhotoVideoOffset = videoStart;
+                                livePhotoTimestampUs = motionPhoto.photoPresentationTimestampUs;
+                            } catch (Exception e) {
+                                FileLog.e(e);
                             }
                         }
                     }
@@ -688,7 +855,6 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 isLivePhoto = false;
             }
             FileLog.d("parsed isLivePhoto()="+isLivePhoto+" in " + (System.currentTimeMillis() - start) + "ms");
-            return isLivePhoto;
         }
 
         public PhotoEntry(int bucketId, int imageId, long dateTaken, String path, int orientationOrDuration, boolean isVideo, int width, int height, long size) {
@@ -718,6 +884,28 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             this.duration = duration;
             this.orientation = orientation;
             this.isVideo = isVideo;
+        }
+
+        /** Updates MediaStore fields in place while preserving Huanghun edit/selection state. */
+        public void updateFromGallery(org.telegram.utils.gallery.GalleryItem item) {
+            final boolean fileChanged = !TextUtils.equals(path, item.path) || size != item.size || dateTaken != item.date;
+            bucketId = item.bucketId;
+            dateTaken = item.date;
+            path = item.path;
+            orientation = item.orientation;
+            duration = item.duration;
+            width = item.width;
+            height = item.height;
+            size = item.size;
+            if (fileChanged) {
+                synchronized (this) {
+                    parsedXmp = false;
+                    isLivePhoto = false;
+                    livePhotoVideoOffset = 0;
+                    livePhotoTimestampUs = 0;
+                    isVideo = item.video;
+                }
+            }
         }
 
         public PhotoEntry setOrientation(Pair<Integer, Integer> rotationAndInvert) {
@@ -1041,6 +1229,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     public static AlbumEntry allVideosAlbumEntry;
     public static ArrayList<AlbumEntry> allMediaAlbums = new ArrayList<>();
     public static ArrayList<AlbumEntry> allPhotoAlbums = new ArrayList<>();
+
+    // Official immutable gallery snapshot bridge; the legacy scanner remains below as a staged fallback.
+    private static GalleryAlbums officialGalleryAlbums;
+    private static GalleryStore officialGalleryStore;
+    private static GalleryStore.Listener officialGalleryListener;
     private static Runnable broadcastPhotosRunnable;
 
     public boolean isSilent = false;
@@ -1196,6 +1389,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         FileLog.e(e);
                     }
                     buffer.position(0);
+                    // Official Voice Live receives the same PCM stream without opening a second microphone.
+                    VoiceLiveTap.feed(buffer, len, sampleRate, VoiceLiveTap.SOURCE_LEGACY);
                     final double amplitude = Math.sqrt(sum / len / 2);
                     final ByteBuffer finalBuffer = buffer;
                     final boolean flush = len != buffer.capacity();
@@ -1314,6 +1509,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public static void checkGallery() {
+        if (officialGalleryStore != null) {
+            officialGalleryStore.onResume();
+            return;
+        }
         if (Build.VERSION.SDK_INT < 24 || allPhotosAlbumEntry == null) {
             return;
         }
@@ -5831,7 +6030,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private static void writeMotionPhoto(File photoFile, File videoFile, OutputStream out, boolean[] cancelled) throws IOException {
         final long videoLength = videoFile.length();
         final String xmp = buildMotionPhotoXmp(videoLength);
-        final byte[] xmpHeader = "http://ns.adobe.com/xap/1.0/ ".getBytes("UTF-8");
+        final byte[] xmpHeader = "http://ns.adobe.com/xap/1.0/ ".getBytes("UTF-8");
         final byte[] xmpBytes = xmp.getBytes("UTF-8");
         final int segLen = xmpHeader.length + xmpBytes.length + 2;
         if (segLen > 65535) {
@@ -6262,7 +6461,33 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         return null;
     }
 
+    private static boolean loadOfficialGalleryPhotosAlbums(final int guid) {
+        if (officialGalleryStore == null) {
+            officialGalleryStore = GalleryStore.getInstance();
+            officialGalleryAlbums = new GalleryAlbums();
+            officialGalleryListener = new GalleryStore.Listener() {
+                @Override
+                public void onGalleryUpdate(GallerySnapshot previous, GallerySnapshot current, Object prepared, int[] guids) {
+                    if (!officialGalleryAlbums.update(current, entry -> true)) return;
+                    allMediaAlbums = officialGalleryAlbums.mediaAlbums;
+                    allPhotoAlbums = officialGalleryAlbums.photoAlbums;
+                    allMediaAlbumEntry = officialGalleryAlbums.allMedia;
+                    allPhotosAlbumEntry = officialGalleryAlbums.allPhotos;
+                    allVideosAlbumEntry = officialGalleryAlbums.allVideos;
+                    Integer cameraAlbumId = allPhotoAlbums.isEmpty() ? null : allPhotoAlbums.get(0).bucketId;
+                    broadcastNewPhotos(guids.length > 0 ? guids[0] : guid, allMediaAlbums, allPhotoAlbums, cameraAlbumId, allMediaAlbumEntry, allPhotosAlbumEntry, allVideosAlbumEntry, 0);
+                }
+            };
+            officialGalleryStore.addListener(officialGalleryListener);
+        }
+        officialGalleryStore.load(guid);
+        return true;
+    }
+
     public static void loadGalleryPhotosAlbums(final int guid) {
+        if (loadOfficialGalleryPhotosAlbums(guid)) {
+            return;
+        }
         Thread thread = new Thread(() -> {
             final ArrayList<AlbumEntry> mediaAlbumsSorted = new ArrayList<>();
             final ArrayList<AlbumEntry> photoAlbumsSorted = new ArrayList<>();
@@ -6330,8 +6555,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                 mediaAlbumsSorted.add(0, allMediaAlbum);
                             }
                             if (allPhotosAlbum.photos.size() < 15) {
-                                // preload XMP of first few photos
-                                photoEntry.isLivePhoto();
+                                // Warm the first few entries without delaying the gallery query.
+                                photoEntry.loadLivePhoto(null);
                             }
                             allPhotosAlbum.addPhoto(photoEntry);
                             allMediaAlbum.addPhoto(photoEntry);

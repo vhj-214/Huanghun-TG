@@ -153,6 +153,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     private Drawable dropDownDrawable;
 
     public RecyclerListView gridView;
+    private RecyclerListView.OnItemClickListenerExtended gridItemClickListener;
+    private MediaController.PhotoEntry pendingClickEntry;
+    private Runnable pendingLivePhotoClick;
     private GridLayoutManager layoutManager;
     private PhotoAttachAdapter adapter;
     private EmptyTextProgressView progressView;
@@ -919,7 +922,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             }
         });
         gridView.setLayoutManager(layoutManager);
-        gridView.setOnItemClickListener((view, position, x, y) -> {
+        gridView.setOnItemClickListener(gridItemClickListener = (view, position, x, y) -> {
+            final int originalPosition = position;
+            cancelPendingLivePhotoClick();
             if (!mediaEnabled || parentAlert.destroyed) {
                 return;
             }
@@ -983,6 +988,35 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 ArrayList<Object> arrayList = getAllPhotosArray();
                 if (position < 0 || position >= arrayList.size()) {
                     return;
+                }
+                if (arrayList.get(position) instanceof MediaController.PhotoEntry) {
+                    final MediaController.PhotoEntry clickedEntry = (MediaController.PhotoEntry) arrayList.get(position);
+                    if (!clickedEntry.isLivePhotoLoaded()) {
+                        final int clickedIndex = position;
+                        pendingClickEntry = clickedEntry;
+                        final Runnable onLoaded = () -> {
+                            if (pendingClickEntry != clickedEntry) {
+                                return;
+                            }
+                            pendingClickEntry = null;
+                            pendingLivePhotoClick = null;
+                            if (parentAlert.destroyed || !parentAlert.isShowing() || parentAlert.getCurrentAttachLayout() != this || PhotoViewer.getInstance().isVisible()) {
+                                return;
+                            }
+                            final ArrayList<Object> photos = getAllPhotosArray();
+                            if (clickedIndex >= photos.size() || photos.get(clickedIndex) != clickedEntry) {
+                                return;
+                            }
+                            gridItemClickListener.onItemClick(view, originalPosition, x, y);
+                        };
+                        pendingLivePhotoClick = onLoaded;
+                        if (!clickedEntry.loadLivePhoto(onLoaded, true)) {
+                            return;
+                        }
+                        // It may have completed between the non-blocking check and registration.
+                        pendingClickEntry = null;
+                        pendingLivePhotoClick = null;
+                    }
                 }
                 if (parentAlert.delegate != null && parentAlert.delegate.selectItemOnClicking() && arrayList.get(position) instanceof MediaController.PhotoEntry) {
                     MediaController.PhotoEntry photoEntry = (MediaController.PhotoEntry) arrayList.get(position);
@@ -3631,8 +3665,17 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         return captionCount <= 1;
     }
 
+    private void cancelPendingLivePhotoClick() {
+        if (pendingClickEntry != null) {
+            pendingClickEntry.cancelLoadLivePhoto(pendingLivePhotoClick);
+            pendingClickEntry = null;
+            pendingLivePhotoClick = null;
+        }
+    }
+
     @Override
     public void onDestroy() {
+        cancelPendingLivePhotoClick();
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.cameraInitied);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.albumsDidLoad);
     }
@@ -3895,6 +3938,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onHide() {
+        cancelPendingLivePhotoClick();
         isHidden = true;
         int count = gridView.getChildCount();
         for (int a = 0; a < count; a++) {
@@ -4333,7 +4377,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             isInFastScroll = false;
             if (listView != null) {
                 for (int a = 0, N = listView.getChildCount(); a < N; a++) {
-                    listView.getChildAt(a).invalidate();
+                    final View child = listView.getChildAt(a);
+                    if (child instanceof PhotoAttachPhotoCell) {
+                        ((PhotoAttachPhotoCell) child).onParentFastScrollFinished();
+                    }
+                    child.invalidate();
                 }
             }
         }

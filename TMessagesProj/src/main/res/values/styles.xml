@@ -246,4 +246,9 @@
         <item name="android:textColor">@color/widget_badge</item>
     </style>
 
+
+    <!-- Official 13.4.6 values required by migrated features. -->
+    <style name="EditTextNoBackgroundStyle" parent="android:Widget.EditText">
+        <item name="android:background">@null</item>
+    </style>
 </resources>

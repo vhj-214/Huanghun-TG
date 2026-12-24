@@ -22,7 +22,7 @@ class RichMessageProtocolRegression(unittest.TestCase):
         cls.connections = (JAVA / "org/telegram/tgnet/ConnectionsManager.java").read_text()
 
     def test_layer_and_rich_message_wire_closure(self):
-        self.assertRegex(self.tlrpc, r"public static final int LAYER = 236;")
+        self.assertRegex(self.tlrpc, r"public static final int LAYER = 237;")
         for constructor in (
             "0xbaf39d8b",  # RichMessage
             "0x38FA3BA3",  # pageBlockDocument

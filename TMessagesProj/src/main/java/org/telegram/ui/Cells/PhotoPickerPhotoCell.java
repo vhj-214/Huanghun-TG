@@ -44,6 +44,12 @@ public class PhotoPickerPhotoCell extends FrameLayout {
     private int itemWidth;
     private int extraWidth;
     private Paint backgroundPaint = new Paint();
+    private MediaController.PhotoEntry photoEntry;
+    private final Runnable onLivePhotoLoaded = () -> {
+        if (photoEntry != null) {
+            setImage(photoEntry);
+        }
+    };
 
     public PhotoPickerPhotoCell(Context context) {
         super(context);
@@ -107,6 +113,17 @@ public class PhotoPickerPhotoCell extends FrameLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         updateColors();
+        if (photoEntry != null) {
+            photoEntry.loadLivePhoto(onLivePhotoLoaded);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (photoEntry != null) {
+            photoEntry.cancelLoadLivePhoto(onLivePhotoLoaded);
+        }
     }
 
     public void setItemWidth(int width, int extra) {
@@ -132,16 +149,21 @@ public class PhotoPickerPhotoCell extends FrameLayout {
     }
 
     public void setImage(MediaController.PhotoEntry photoEntry) {
+        if (this.photoEntry != null && this.photoEntry != photoEntry) {
+            this.photoEntry.cancelLoadLivePhoto(onLivePhotoLoaded);
+        }
+        this.photoEntry = photoEntry;
+        photoEntry.loadLivePhoto(onLivePhotoLoaded);
         Drawable thumb = getResources().getDrawable(R.drawable.nophotos);
         if (photoEntry.thumbPath != null) {
             imageView.setImage(photoEntry.thumbPath, null, thumb);
         } else if (photoEntry.path != null) {
             imageView.setOrientation(photoEntry.orientation, photoEntry.invert, true);
-            if (photoEntry.isLivePhoto()) {
+            if (photoEntry.isLivePhotoLoaded() && photoEntry.isLivePhoto()) {
                 videoInfoContainer.setVisibility(View.INVISIBLE);
                 setContentDescription(LocaleController.getString(R.string.AttachLivePhoto));
                 imageView.setImage("thumb://" + photoEntry.imageId + ":" + photoEntry.path, null, thumb);
-            } else if (photoEntry.isVideo) {
+            } else if (photoEntry.isVideo && photoEntry.isLivePhotoLoaded()) {
                 videoInfoContainer.setVisibility(View.VISIBLE);
                 videoTextView.setText(AndroidUtilities.formatShortDuration(photoEntry.duration));
                 setContentDescription(LocaleController.getString(R.string.AttachVideo) + ", " + LocaleController.formatDuration(photoEntry.duration));
@@ -157,6 +179,10 @@ public class PhotoPickerPhotoCell extends FrameLayout {
     }
 
     public void setImage(MediaController.SearchImage searchImage) {
+        if (photoEntry != null) {
+            photoEntry.cancelLoadLivePhoto(onLivePhotoLoaded);
+            photoEntry = null;
+        }
         Drawable thumb = getResources().getDrawable(R.drawable.nophotos);
         if (searchImage.thumbPhotoSize != null) {
             imageView.setImage(ImageLocation.getForPhoto(searchImage.thumbPhotoSize, searchImage.photo), null, thumb, searchImage);

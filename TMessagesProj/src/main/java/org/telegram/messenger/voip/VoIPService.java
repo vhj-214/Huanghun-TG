@@ -298,6 +298,20 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 	private int[] mySource = new int[2];
 	private NativeInstance convertingVoip;
 	private NativeInstance[] tgVoip = new NativeInstance[2];
+
+	// Incoming signaling arrives on MessagesController's update-processing thread, not the UI thread.
+	// As in the official client, delivery, attach and detach share this lock: stop() frees the native
+	// holder, so detach must finish before an instance is stopped or handed over to a conference.
+	private final Object signalingLock = new Object();
+	private NativeInstance signalingTarget;
+	private long signalingTargetCallId;
+	// Keep early packets with their call IDs; attach replays only the matching call, in arrival order.
+	private final ArrayList<TL_update.TL_updatePhoneCallSignalingData> pendingSignalingData = new ArrayList<>();
+	private static final int MAX_PENDING_SIGNALING_DATA = 256;
+	// Terminal for this service's private call, including conference handover. Late updates must not
+	// refill the queue, or attach an instance after teardown has already started.
+	private boolean signalingStopped;
+
 	private long[] captureDevice = new long[2];
 	private boolean[] destroyCaptureDevice = {true, true};
 	private int[] videoState = {Instance.VIDEO_STATE_INACTIVE, Instance.VIDEO_STATE_INACTIVE};
@@ -1523,11 +1537,55 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		return currentState == STATE_HANGING_UP;
 	}
 
+	// Called on the update-processing thread; do not read the UI thread's mutable call state here.
 	public void onSignalingData(TL_update.TL_updatePhoneCallSignalingData data) {
-		if (user == null || tgVoip[CAPTURE_DEVICE_CAMERA] == null || tgVoip[CAPTURE_DEVICE_CAMERA].isGroup() || getCallID() != data.phone_call_id) {
-			return;
+		synchronized (signalingLock) {
+			if (signalingStopped || data == null || data.data == null) {
+				return;
+			}
+			if (signalingTarget != null) {
+				if (signalingTargetCallId == data.phone_call_id) {
+					signalingTarget.onSignalingDataReceive(data.data);
+				}
+				return;
+			}
+			if (pendingSignalingData.size() < MAX_PENDING_SIGNALING_DATA) {
+				pendingSignalingData.add(data);
+			}
 		}
-		tgVoip[CAPTURE_DEVICE_CAMERA].onSignalingDataReceive(data.data);
+	}
+
+	// UI thread, after the private call's native instance and all of its listeners are ready.
+	private void attachSignalingTarget(NativeInstance instance, long callId) {
+		synchronized (signalingLock) {
+			if (signalingStopped) {
+				return;
+			}
+			signalingTarget = instance;
+			signalingTargetCallId = callId;
+			int delivered = 0;
+			for (int a = 0, size = pendingSignalingData.size(); a < size; a++) {
+				TL_update.TL_updatePhoneCallSignalingData data = pendingSignalingData.get(a);
+				if (data.phone_call_id == callId) {
+					instance.onSignalingDataReceive(data.data);
+					delivered++;
+				}
+			}
+			if (BuildVars.LOGS_ENABLED && !pendingSignalingData.isEmpty()) {
+				FileLog.d("delivered " + delivered + " of " + pendingSignalingData.size() + " signaling packets received before the call instance existed");
+			}
+			pendingSignalingData.clear();
+		}
+	}
+
+	// Before the private call ends, fails, is stopped or is handed over to a conference.
+	private void detachSignalingTarget() {
+		synchronized (signalingLock) {
+			signalingStopped = true;
+			signalingTarget = null;
+			signalingTargetCallId = 0;
+			pendingSignalingData.clear();
+		}
 	}
 
 	public long getSelfId() {
@@ -1690,6 +1748,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		final long key_fingerprint = privateCall.key_fingerprint;
 		privateCall = phoneCall;
 		if (phoneCall instanceof TL_phone.TL_phoneCallDiscarded) {
+			detachSignalingTarget();
 			needSendDebugLog = phoneCall.need_debug;
 			needRateCall = phoneCall.need_rating;
 			if (BuildVars.LOGS_ENABLED) {
@@ -2098,6 +2157,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		inviteUsersToConferenceVideo = video;
 		inviteUsersToConference = inviteUserIds;
 		stopRinging();
+		detachSignalingTarget();
 		if (tgVoip[CAPTURE_DEVICE_CAMERA] != null) {
 			prevTrafficStats = null;
 			convertingVoip = tgVoip[CAPTURE_DEVICE_CAMERA];
@@ -3503,6 +3563,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 				}
 			}));
 			tgVoip[CAPTURE_DEVICE_CAMERA].setMuteMicrophone(micMute);
+			attachSignalingTarget(tgVoip[CAPTURE_DEVICE_CAMERA], privateCall.id);
 
 			if (newAvailable != isVideoAvailable) {
 				isVideoAvailable = newAvailable;
@@ -4141,6 +4202,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 
 	@Override
 	public void onDestroy() {
+		detachSignalingTarget();
 		if (BuildVars.LOGS_ENABLED) {
 			FileLog.d("=============== VoIPService STOPPING ===============");
 		}
@@ -4396,6 +4458,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 	}
 
 	public void declineIncomingCall(int reason, final Runnable onDone) {
+		detachSignalingTarget();
 		if (groupCall != null) {
 			stopScreenCapture();
 		}
@@ -5371,6 +5434,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 	}
 
 	private void callFailed(String error) {
+		detachSignalingTarget();
 		if (privateCall != null) {
 			if (BuildVars.LOGS_ENABLED) {
 				FileLog.d("Discarding failed call");
@@ -5518,6 +5582,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 	}
 
 	private void callEnded() {
+		detachSignalingTarget();
 		if (BuildVars.LOGS_ENABLED) {
 			FileLog.d("Call " + getCallID() + " ended");
 		}

@@ -1041,14 +1041,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public static final int INSTANT_BUTTON_TYPE_ADD_OPTION = 84;
     public static final int INSTANT_BUTTON_TYPE_AI_STYLE = 85;
 
-    private static class InstantViewButton {
-        private int type;
-        private float buttonWidth;
-        private float textX;
-        private StaticLayout layout;
-        private final RectF rect = new RectF();
-        private ButtonBounce buttonBounce;
-        private Drawable selectorDrawable;
+    static class InstantViewButton {
+        int type;
+        float buttonWidth;
+        float textX;
+        StaticLayout layout;
+        final RectF rect = new RectF();
+        ButtonBounce buttonBounce;
+        Drawable selectorDrawable;
     }
 
     public boolean pinnedTop;

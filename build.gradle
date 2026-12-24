@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id 'com.android.application' version '9.3.1' apply false
+    id 'com.android.application' version '9.5.2' apply false
     id 'com.google.gms.google-services' version '4.5.0' apply false
     id 'com.google.firebase.crashlytics' version '3.0.7' apply false
 }
@@ -10,7 +10,9 @@ subprojects {
     afterEvaluate {
         if (plugins.hasPlugin("com.android.library") || plugins.hasPlugin("com.android.application")) {
             android {
-                compileSdk = 37
+                // Match Telegram 13.4.6; API 37 removes legacy fingerprint APIs
+                // still used to support the client's Android 8.x devices.
+                compileSdk = 36
                 buildToolsVersion = "36.0.0"
                 ndkVersion = "27.2.12479018"
 

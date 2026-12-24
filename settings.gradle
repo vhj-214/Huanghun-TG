@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild('TMessagesProj_Modules/media/build-logic-settings')
     repositories {
         google {
             content {
@@ -11,6 +12,11 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+plugins {
+    id 'gradlebuild.media3-settings-logic'
+    // Foojay resolver intentionally omitted: plugin was unavailable and
+    // removed on dev (6c744cc); JDK 21 toolchain is provided locally.
+}
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
@@ -22,3 +28,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "Huanghun"
 include ':TMessagesProj'
+include ':TMessagesProj_Modules:webrtc'
+
+// Use Telegram's pinned Media3 fork for RTMP, PiP and recorder previews.
+// Its dependency substitution keeps androidx.media3 versions aligned.
+includeMedia3.execute(file('TMessagesProj_Modules/media'))
