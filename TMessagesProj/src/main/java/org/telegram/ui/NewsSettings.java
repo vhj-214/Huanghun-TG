@@ -79,6 +79,12 @@ public class NewsSettings {
                 skipped = new HashSet<>();
                 for (int i = 0, n = data.readInt32(false); i < n; i++) skipped.add(data.readString(false));
             }
+            // [NEWS-LOCAL] hidden channels persist on the device too: without a
+            // server feed they are the only copy. Older caches end before here.
+            if (data.remaining() >= 4) {
+                hidden.clear();
+                for (int i = 0, n = data.readInt32(false); i < n && data.remaining() >= 8; i++) hidden.add(data.readInt64(false));
+            }
             data.cleanup();
         } catch (Exception e) {
             FileLog.e(e);
@@ -98,6 +104,8 @@ public class NewsSettings {
             data.writeInt32(skipped.size());
             for (String code : skipped) data.writeString(code);
         }
+        data.writeInt32(hidden.size());
+        for (long chatId : hidden) data.writeInt64(chatId);
         MessagesController.getMainSettings(account).edit().putString(CACHE_KEY, Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP)).apply();
         data.cleanup();
     }
@@ -142,8 +150,14 @@ public class NewsSettings {
 
     // MARK: requests
 
+    /** [NEWS-LOCAL] Local Premium without real Premium: settings live on the device, no feed.* request is made. */
+    public static boolean isLocalOnly(int account) {
+        return NewsLocalFeed.isLocalPremiumOnly(account);
+    }
+
     /** News opens: the full settings from the server. */
     public static void load(int account) {
+        if (isLocalOnly(account)) return;
         ConnectionsManager.getInstance(account).sendRequest(new TL_feed.TL_feed_getSettings(), (response, error) -> {
             if (response instanceof TL_feed.FeedSettings) apply(account, (TL_feed.FeedSettings) response);
         });
@@ -151,6 +165,11 @@ public class NewsSettings {
 
     /** Saves Added's sources as cached (a one-post feed.getFeed carries them); done gets whether the server took them. */
     public static void saveSources(int account, Utilities.Callback<Boolean> done) {
+        if (isLocalOnly(account)) {
+            get(account).write(account);
+            if (done != null) done.run(true);
+            return;
+        }
         NewsSettings s = get(account);
         TL_feed.TL_feed_getFeed req = new TL_feed.TL_feed_getFeed();
         req.filter_id = 0;
@@ -167,6 +186,11 @@ public class NewsSettings {
 
     /** Saves For you's translation as cached: the target while it is on, and the Don't translate list. */
     public static void saveForYou(int account, Utilities.Callback<Boolean> done) {
+        if (isLocalOnly(account)) {
+            get(account).write(account);
+            if (done != null) done.run(true);
+            return;
+        }
         NewsSettings s = get(account);
         TL_feed.TL_feed_setForYouSettings req = new TL_feed.TL_feed_setForYouSettings();
         if (s.translateEnabled) req.translate_to_lang = NewsTranslator.target(account);
@@ -184,6 +208,7 @@ public class NewsSettings {
         if (s.openAdded == added) return;
         s.openAdded = added;
         s.write(account);
+        if (isLocalOnly(account)) return;
         TL_feed.TL_feed_setSelectedTab req = new TL_feed.TL_feed_setSelectedTab();
         req.open_added = added;
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
@@ -195,6 +220,10 @@ public class NewsSettings {
     public static void setChannelHidden(int account, long chatId, boolean hide, Utilities.Callback<TLRPC.TL_error> done) {
         if (hide) addHiddenChannel(account, chatId);
         else removeHiddenChannel(account, chatId);
+        if (isLocalOnly(account)) {
+            if (done != null) done.run(null);
+            return;
+        }
         MessagesController controller = MessagesController.getInstance(account);
         if (controller.getChat(chatId) == null) {
             // after a restart the channel may only be in the local database
@@ -389,19 +418,22 @@ public class NewsSettings {
     }
 
     public static void addHiddenChannel(int account, long chatId) {
-        ArrayList<Long> hidden = get(account).hidden;
-        hidden.remove(chatId);
-        hidden.add(0, chatId);
+        NewsSettings s = get(account);
+        s.hidden.remove(chatId);
+        s.hidden.add(0, chatId);
+        s.write(account);
     }
 
     public static void setHiddenChannels(int account, List<Long> chatIds) {
-        ArrayList<Long> hidden = get(account).hidden;
-        hidden.clear();
-        hidden.addAll(chatIds);
+        NewsSettings s = get(account);
+        s.hidden.clear();
+        s.hidden.addAll(chatIds);
+        s.write(account);
     }
 
     public static void removeHiddenChannel(int account, long chatId) {
-        get(account).hidden.remove(chatId);
+        NewsSettings s = get(account);
+        if (s.hidden.remove(chatId)) s.write(account);
     }
 
     // MARK: interests

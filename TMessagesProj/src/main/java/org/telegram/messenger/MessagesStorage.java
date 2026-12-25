@@ -18376,6 +18376,56 @@ public class MessagesStorage extends BaseController {
         return user[0];
     }
 
+    /**
+     * [NEWS-LOCAL] The newest cached messages of each dialog, for the local
+     * News aggregate: per dialog at most {@code limitPerDialog} rows with
+     * {@code mid < offsetIds.get(dialogId)} when that offset is positive,
+     * newest first. Runs on the storage queue; the callback runs there too.
+     * A dialog with nothing cached maps to an empty list.
+     */
+    public void getNewsLocalMessages(ArrayList<Long> dialogIds, HashMap<Long, Integer> offsetIds, int limitPerDialog,
+                                     Utilities.Callback<HashMap<Long, ArrayList<TLRPC.Message>>> callback) {
+        final ArrayList<Long> ids = dialogIds != null ? new ArrayList<>(dialogIds) : new ArrayList<>();
+        final HashMap<Long, Integer> offsets = offsetIds != null ? new HashMap<>(offsetIds) : new HashMap<>();
+        final int limit = Math.max(1, Math.min(limitPerDialog, 50));
+        storageQueue.postRunnable(() -> {
+            HashMap<Long, ArrayList<TLRPC.Message>> result = new HashMap<>();
+            for (Long dialogId : ids) {
+                ArrayList<TLRPC.Message> messages = new ArrayList<>();
+                result.put(dialogId, messages);
+                if (dialogId == null || dialogId == 0) continue;
+                Integer offset = offsets.get(dialogId);
+                SQLiteCursor cursor = null;
+                try {
+                    if (offset != null && offset > 0) {
+                        cursor = database.queryFinalized(
+                            "SELECT data FROM messages_v2 WHERE uid = ? AND mid > 0 AND mid < ? ORDER BY date DESC, mid DESC LIMIT " + limit,
+                            dialogId, offset);
+                    } else {
+                        cursor = database.queryFinalized(
+                            "SELECT data FROM messages_v2 WHERE uid = ? AND mid > 0 ORDER BY date DESC, mid DESC LIMIT " + limit,
+                            dialogId);
+                    }
+                    while (cursor.next()) {
+                        NativeByteBuffer data = cursor.byteBufferValue(0);
+                        if (data == null) continue;
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        if (message != null) {
+                            message.readAttachPath(data, getUserConfig().clientUserId);
+                            message.dialog_id = dialogId;
+                            messages.add(message);
+                        }
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                } finally {
+                    if (cursor != null) cursor.dispose();
+                }
+            }
+            if (callback != null) callback.run(result);
+        });
+    }
+
     public TLRPC.Chat getChatSync(long chatId) {
         CountDownLatch countDownLatch = new CountDownLatch(1);
         TLRPC.Chat[] chat = new TLRPC.Chat[1];

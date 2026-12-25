@@ -232,6 +232,19 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         long lastRefreshTime;
         TL_feed.FeedPosition offset, readPosition;
         Runnable readRunnable;
+        // [NEWS-LOCAL] the local aggregate (local Premium without real Premium, or
+        // after the server refused the feed with PREMIUM_ACCOUNT_REQUIRED):
+        // localFallback sticks for the session, localBuffer holds fetched posts
+        // not shown yet, localOffsets is each channel's next history offset
+        // (-1: that channel is exhausted), localWatermark is the date above
+        // which buffered posts may be shown without a later round overtaking
+        // them, localCeilingDate bounds a load-more that resumes from cache.
+        boolean localFallback, localMode, localChannelsExhausted;
+        int localGeneration, localWatermark = Integer.MAX_VALUE, localCeilingDate;
+        ArrayList<NewsLocalFeed.Channel> localChannels;
+        final ArrayList<TLRPC.Message> localBuffer = new ArrayList<>();
+        final HashMap<Long, Integer> localOffsets = new HashMap<>();
+        final ArrayList<Integer> localRequestIds = new ArrayList<>();
         // [NEWS-ADS] A post's (readKey) height when it was last laid out: the gap between two ads is measured with them.
         final HashMap<String, Integer> heights = new HashMap<>();
     }
@@ -266,13 +279,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         NewsSettings.load(currentAccount);
         for (int i = 0; i < reads.length; i++) reads[i] = new FeedReports.Reads(currentAccount, surface(i));
         AndroidUtilities.runOnUIThread(telemetryTick, 100);
-        FeedReports.resume(currentAccount);
+        // [NEWS-LOCAL] no server feed, no feed telemetry outbox to resume
+        if (!NewsLocalFeed.isLocalPremiumOnly(currentAccount)) FeedReports.resume(currentAccount);
         return true;
     }
 
     @Override public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.channelNewsUpdated) {
             loadFeed(1, true);
+            // [NEWS-LOCAL] For you is the same aggregate: it follows too
+            if (useLocalFeed(feeds[0]) && feeds[0].loaded) loadFeed(0, true);
         } else if (id == NotificationCenter.newsSettingsUpdated) {
             // [NEWS-SETTINGS] the server's settings differ from the device's (another session, or the first load)
             update(feeds[0]);
@@ -290,23 +306,62 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             updateNewPostsPill(1, true);
         } else if (id == NotificationCenter.dialogsNeedReload) {
             // [NEWS-SOURCES] the archive's channels, as they load, are what the archive question counts
-            if (NewsHints.isArchiveAnswered(currentAccount)) return;
-            int count = NewsSettings.countArchivedChannels(currentAccount);
-            if (count != archivedChannels) {
-                archivedChannels = count;
-                update(feeds[1]);
+            if (!NewsHints.isArchiveAnswered(currentAccount)) {
+                int count = NewsSettings.countArchivedChannels(currentAccount);
+                if (count != archivedChannels) {
+                    archivedChannels = count;
+                    update(feeds[1]);
+                }
             }
             loadArchiveForSources();
+            // [NEWS-LOCAL] dialogs that arrived after an empty local load may
+            // hold the channels it missed: retry, throttled
+            if (anyLocalFeed() && System.currentTimeMillis() - lastLocalDialogRetry > 30000) {
+                for (int page = 0; page < 2; page++) {
+                    FeedState state = feeds[page];
+                    if (state.loaded && !state.loading && !hasMessageItems(state)) {
+                        lastLocalDialogRetry = System.currentTimeMillis();
+                        loadFeed(page, true);
+                    }
+                }
+            }
         } else if (id == NotificationCenter.didReceiveNewMessages) {
             long dialogId = (Long) args[0];
             if ((Boolean) args[2] || (Integer) args[3] != 0 || dialogId >= 0) return;
             // Added includes every subscribed broadcast channel, not only in_news ones.
             TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
             if (!ChatObject.isChannelAndNotMegaGroup(chat) || ChatObject.isNotInChat(chat)) return;
-            FeedState state = feeds[1];
-            // An unloaded or refreshing feed will fetch these posts from the server.
-            if (!state.loaded || state.loading && state.refreshing) return;
             ArrayList<MessageObject> messages = (ArrayList<MessageObject>) args[1];
+            insertLiveMessages(1, dialogId, messages);
+            // [NEWS-LOCAL] the local For you aggregate takes live posts too,
+            // unless the channel is hidden from it or filtered out by settings
+            if (useLocalFeed(feeds[0]) && !NewsSettings.getHiddenChannels(currentAccount).contains(-dialogId)
+                    && !NewsSettings.isExcludedFromAdded(currentAccount, dialogId)) {
+                insertLiveMessages(0, dialogId, messages);
+            }
+        }
+    }
+
+    private long lastLocalDialogRetry;
+
+    /** [NEWS-LOCAL] Whether this page is served by the local aggregate instead of feed.getForYou/feed.getFeed. */
+    private boolean useLocalFeed(FeedState state) {
+        if (getUserConfig().isPremium()) {
+            state.localFallback = false;
+            return false;
+        }
+        return NewsLocalFeed.isLocalPremiumOnly(currentAccount) || state.localFallback;
+    }
+
+    private boolean anyLocalFeed() {
+        return NewsLocalFeed.isLocalPremiumOnly(currentAccount)
+            || feeds[0].localFallback || feeds[1].localFallback || feeds[SEARCH].localFallback;
+    }
+
+    private void insertLiveMessages(int page, long dialogId, ArrayList<MessageObject> messages) {
+            FeedState state = feeds[page];
+            // An unloaded or refreshing feed will fetch these posts itself.
+            if (!state.loaded || state.loading && state.refreshing) return;
             // Added's live updates preserve visible content: new posts go above what is on screen, under the pill.
             boolean hadItems = !state.items.isEmpty();
             int anchorPos = -1, anchorTop = 0;
@@ -336,14 +391,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                         state.list.layoutManager.scrollToPositionWithOffset(anchorPos + insertedRows, anchorTop);
                     }
                     updateSearchField();
-                    updateNewPostsPill(1, true);
+                    updateNewPostsPill(page, true);
                 } else {
                     update(state);
                 }
                 trimFeedToCacheLimit(state);
-                saveFeedCache(1);
+                saveFeedCache(page);
             }
-        }
     }
 
     @Override
@@ -595,7 +649,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         FeedList list = new FeedList(context, page, (items, adapter) -> {
             if (page == SEARCH && TextUtils.isEmpty(searchQuery)) return;
             NewsAds.Queue adQueue = adQueue(page);
-            int adDesign = adQueue == null ? NewsAds.DESIGN_OFF : NewsAds.getDesign();
+            // [NEWS-LOCAL] sponsored posts are the server feed's: none locally
+            int adDesign = adQueue == null || useLocalFeed(state) ? NewsAds.DESIGN_OFF : NewsAds.getDesign();
             HashMap<String, NewsAds.Ad> adsAfter = new HashMap<>();
             if (adQueue != null) for (NewsAds.Ad ad : adQueue.placed) if (!ad.hidden && ad.afterKey != null) adsAfter.put(ad.afterKey, ad);
             FeedAdCell.Style adStyle = new FeedAdCell.Style();
@@ -648,7 +703,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                         items.add(adItem);
                     }
                 }
-                else {
+                else if (!useLocalFeed(state)) {
                     // [NEWS-SETTINGS] the settings' order: AI first, three balanced rows
                     if (!categories.isEmpty()) items.add(FeedCategoriesCell.Factory.of(NewsSettings.orderInterests(categories), selectedCategories, this::toggleCategory));
                     else if (categoriesError) items.add(UItem.asButton(RETRY_CATEGORIES, getString(R.string.Retry)));
@@ -954,6 +1009,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         state.error = false;
         state.endReached = false;
         state.refreshPending = false;
+        state.localGeneration++;
+        cancelLocalRequests(state);
         update(state);
         updateSearchResultsVisible();
         if (TextUtils.isEmpty(query)) return;
@@ -1127,6 +1184,14 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
         state.error = false;
         update(state);
+        // [NEWS-LOCAL] local Premium (or a PREMIUM_ACCOUNT_REQUIRED refusal):
+        // aggregate the joined channels on the device instead of asking the
+        // server feed, which would only refuse again
+        if (useLocalFeed(state)) {
+            loadLocalFeed(page, refresh, query);
+            return;
+        }
+        state.localMode = false;
         if (refresh) requestAds(page);
         TLObject request;
         if (page == 0 || page == SEARCH) {
@@ -1155,6 +1220,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 // The query changed while loading; a pending debounce will request the new one.
                 if (!TextUtils.isEmpty(searchQuery) && searchRunnable == null) loadFeed(page, true);
                 else update(state);
+                return;
+            }
+            if (!(response instanceof TL_feed.ForYouFeed) && !(response instanceof TL_feed.FeedMessages)
+                    && NewsLocalFeed.isPremiumRequired(error)) {
+                // [NEWS-LOCAL] the server feed is Premium-only and this account
+                // is not: every page falls back to the local aggregate, this
+                // load retries locally instead of showing the refusal
+                for (FeedState feed : feeds) feed.localFallback = true;
+                FileLog.e("News feed refused (PREMIUM_ACCOUNT_REQUIRED): local aggregate fallback");
+                loadFeed(page, refresh);
                 return;
             }
             boolean cascade = refresh || !state.loaded;
@@ -1256,6 +1331,544 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         getConnectionsManager().bindRequestToGuid(requestId, classGuid);
     }
 
+    // MARK: [NEWS-LOCAL] the local aggregate feed
+
+    /** One round of fetching: every channel's next posts, merged newest-first. */
+    private static class LocalRound {
+        final ArrayList<TLRPC.Message> messages = new ArrayList<>();
+        final ArrayList<TLRPC.User> users = new ArrayList<>();
+        final ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+        final HashMap<Long, Integer> nextOffsets = new HashMap<>();
+        final HashMap<Long, Integer> oldestDates = new HashMap<>();
+        final ArrayList<Integer> requestIds = new ArrayList<>();
+        int channelsTried, channelsFailed;
+        boolean allExhausted;
+        int watermark = Integer.MAX_VALUE;
+        String errorText;
+    }
+
+    private void cancelLocalRequests(FeedState state) {
+        ArrayList<Integer> ids;
+        synchronized (state.localRequestIds) {
+            ids = new ArrayList<>(state.localRequestIds);
+            state.localRequestIds.clear();
+        }
+        for (int id : ids) getConnectionsManager().cancelRequest(id, true);
+    }
+
+    /** Forgets the local pagination; the next local load starts from each channel's newest post. */
+    private void resetLocalPagination(FeedState state) {
+        state.localGeneration++;
+        state.localChannels = null;
+        state.localBuffer.clear();
+        state.localOffsets.clear();
+        state.localWatermark = Integer.MAX_VALUE;
+        state.localCeilingDate = 0;
+        state.localChannelsExhausted = false;
+    }
+
+    /**
+     * [NEWS-LOCAL] Loads one page of the local aggregate. Refresh (and search)
+     * recollects the channels and starts from their newest posts; load-more
+     * first shows the buffered posts of earlier rounds, then fetches another
+     * round (each channel's next older posts) until the page is full or every
+     * channel is exhausted. The list is only replaced once a refresh round
+     * has succeeded, so a failed refresh keeps the posts on screen.
+     */
+    private void loadLocalFeed(int page, boolean refresh, String query) {
+        FeedState state = feeds[page];
+        state.localMode = true;
+        cancelLocalRequests(state);
+        NewsAds.Queue adQueue = adQueue(page);
+        if (adQueue != null) {
+            adQueue.clearPlacements();
+            adQueue.pending.clear();
+        }
+        boolean reset = refresh || page == SEARCH || state.localChannels == null;
+        if (reset) {
+            resetLocalPagination(state);
+            state.localChannels = NewsLocalFeed.collectChannels(currentAccount, page);
+            if (!refresh && page != SEARCH && hasMessageItems(state)) {
+                // Resuming under cached posts: only older posts may follow
+                // them, each channel continuing below its oldest shown post.
+                int ceiling = Integer.MAX_VALUE;
+                HashMap<Long, Integer> oldestShown = new HashMap<>();
+                for (Object object : state.items) {
+                    if (!(object instanceof MessageObject)) continue;
+                    MessageObject message = (MessageObject) object;
+                    ceiling = Math.min(ceiling, message.messageOwner.date);
+                    Integer shown = oldestShown.get(message.getDialogId());
+                    if (shown == null || message.getId() < shown) oldestShown.put(message.getDialogId(), message.getId());
+                }
+                state.localCeilingDate = ceiling == Integer.MAX_VALUE ? 0 : ceiling;
+                for (NewsLocalFeed.Channel channel : state.localChannels) {
+                    Integer shown = oldestShown.get(channel.dialogId);
+                    if (shown != null && shown > 0) state.localOffsets.put(channel.dialogId, shown);
+                }
+            }
+        }
+        final int generation = ++state.localGeneration;
+        final boolean wasLoaded = state.loaded;
+        loadLocalPage(page, refresh, query, generation, wasLoaded, 0, 0);
+    }
+
+    private void loadLocalPage(int page, boolean refresh, String query, int generation, boolean wasLoaded, int rounds, int emitted) {
+        int emittedRows = emitted;
+        FeedState state = feeds[page];
+        if (destroyed || generation != state.localGeneration) return;
+        if (page != SEARCH && !refresh && rounds == 0) {
+            emittedRows += emitLocalBuffer(state, false);
+            if (emittedRows >= PAGE_SIZE || state.localChannelsExhausted && state.localBuffer.isEmpty()) {
+                finishLocalLoad(page, refresh, query, generation, wasLoaded, true, null);
+                return;
+            }
+        }
+        final int emittedBeforeRound = emittedRows;
+        ArrayList<NewsLocalFeed.Channel> channels = state.localChannels != null ? state.localChannels : new ArrayList<>();
+        fetchLocalRound(page, channels, new HashMap<>(state.localOffsets), page == SEARCH ? query : null, state, round -> {
+            if (destroyed || generation != state.localGeneration) return;
+            boolean success = round.channelsTried == 0 || round.channelsFailed < round.channelsTried || !round.messages.isEmpty();
+            if (!success) {
+                finishLocalLoad(page, refresh, query, generation, wasLoaded, false, round.errorText);
+                return;
+            }
+            cachePeers(round.users, round.chats);
+            state.localOffsets.putAll(round.nextOffsets);
+            state.localWatermark = round.watermark;
+            state.localChannelsExhausted = round.allExhausted;
+            state.localBuffer.addAll(round.messages);
+            NewsLocalFeed.sortNewestFirst(state.localBuffer);
+            if ((refresh || page == SEARCH) && rounds == 0) {
+                state.items.clear();
+                state.messageKeys.clear();
+                state.albums.clear();
+                state.recs.clear();
+                state.postIds.clear();
+                state.emptyView = null;
+                state.caughtUpMessage = Utilities.random.nextInt(3);
+                state.offset = null;
+                state.endReached = false;
+                state.heights.clear();
+            }
+            int rows = emittedBeforeRound + emitLocalBuffer(state, page == SEARCH);
+            // More rounds while the page is short and channels still have
+            // older posts; a round with failures is not retried at once.
+            if (page != SEARCH && rows < PAGE_SIZE && !state.localChannelsExhausted
+                    && round.channelsFailed == 0 && rounds < 2) {
+                loadLocalPage(page, refresh, query, generation, wasLoaded, rounds + 1, rows);
+                return;
+            }
+            finishLocalLoad(page, refresh, query, generation, wasLoaded, true, null);
+        });
+    }
+
+    /** Shows buffered posts newest-first, up to a page; returns the rows added. */
+    private int emitLocalBuffer(FeedState state, boolean search) {
+        int rows = 0;
+        Iterator<TLRPC.Message> iterator = state.localBuffer.iterator();
+        while (iterator.hasNext() && rows < PAGE_SIZE) {
+            TLRPC.Message message = iterator.next();
+            // Posts at or below the watermark wait for the next round: a
+            // channel's older posts could still belong above them.
+            if (!search && !state.localChannelsExhausted && message.date <= state.localWatermark) break;
+            iterator.remove();
+            if (state.localCeilingDate > 0 && message.date > state.localCeilingDate) continue;
+            int sizeBefore = state.items.size();
+            addMessage(state, message);
+            if (state.items.size() > sizeBefore) rows++;
+        }
+        return rows;
+    }
+
+    private void finishLocalLoad(int page, boolean refresh, String query, int generation, boolean wasLoaded, boolean success, String errorText) {
+        FeedState state = feeds[page];
+        if (destroyed || generation != state.localGeneration) return;
+        state.loading = false;
+        if (state.refreshPending) {
+            state.refreshPending = false;
+            loadFeed(page, true);
+            return;
+        }
+        if (page == SEARCH && !query.equals(searchQuery)) {
+            state.refreshing = false;
+            if (!TextUtils.isEmpty(searchQuery) && searchRunnable == null) loadFeed(page, true);
+            else update(state);
+            return;
+        }
+        boolean cascade = refresh || !wasLoaded;
+        state.loaded = true;
+        state.refreshing = false;
+        if (!success) {
+            // Every channel failed: an error page with Retry when there is
+            // nothing to show, the posts on screen otherwise.
+            if (!hasMessageItems(state)) {
+                state.error = true;
+                state.errorText = errorText;
+                state.emptyView = null;
+            }
+            if (errorText != null) FileLog.e("News local feed failed: " + errorText);
+        } else {
+            state.error = false;
+            state.errorText = null;
+            state.endReached = page == SEARCH
+                || state.localChannelsExhausted && state.localBuffer.isEmpty()
+                || state.localChannels != null && state.localChannels.isEmpty();
+            if (page == 0 || page == 1) saveFeedCache(page);
+            if (refresh) state.lastRefreshTime = System.currentTimeMillis();
+        }
+        cascade &= !state.error && state.list != null;
+        if (cascade) state.list.adapter.update(false);
+        else update(state);
+        if (refresh && success && state.list != null) state.list.scrollToPosition(0);
+        if (cascade) cascade(state.list);
+        if (refresh && state.refreshLayout != null) state.refreshLayout.setRefreshing(false);
+        if (page == 1 && state.list != null) state.list.post(() -> markVisibleRead(state));
+        if (page == 0) updateInterestsButton(true);
+        if (page == 0 || page == 1) updateNewPostsPill(page, true);
+        if (refresh) cancelStalePrefetches(page);
+        if (state.list != null) state.list.post(() -> {
+            prefetch(page);
+            translateVisible(page);
+        });
+    }
+
+    /** One channel's work in a round. */
+    private static class LocalChannelWork {
+        final NewsLocalFeed.Channel channel;
+        final int offset;
+        TLRPC.InputPeer inputPeer;
+        final ArrayList<TLRPC.Message> cached = new ArrayList<>();
+        int cachedRawOldestId, cachedRawOldestDate = Integer.MAX_VALUE;
+        boolean needNetwork, done;
+
+        LocalChannelWork(NewsLocalFeed.Channel channel, int offset) {
+            this.channel = channel;
+            this.offset = offset;
+        }
+    }
+
+    /**
+     * Fetches one round: per channel its next posts, from the local message
+     * cache first and messages.getHistory (messages.search for a search) only
+     * where the cache is missing or stale, at most
+     * {@link NewsLocalFeed#MAX_CONCURRENT} requests in flight. A channel that
+     * fails is skipped; the round fails only when every channel did. The
+     * callback runs on the UI thread. Nothing here runs on the UI thread
+     * except collecting the channels (done by the caller) and the callback.
+     */
+    private void fetchLocalRound(int page, ArrayList<NewsLocalFeed.Channel> channels, HashMap<Long, Integer> offsets,
+                                 String query, FeedState state, Utilities.Callback<LocalRound> callback) {
+        final LocalRound round = new LocalRound();
+        final boolean search = query != null;
+        final int perChannel = search ? NewsLocalFeed.SEARCH_PER_CHANNEL : NewsLocalFeed.PER_CHANNEL;
+        final ArrayList<LocalChannelWork> works = new ArrayList<>();
+        for (NewsLocalFeed.Channel channel : channels) {
+            Integer offset = offsets.get(channel.dialogId);
+            if (offset != null && offset < 0) continue;
+            LocalChannelWork work = new LocalChannelWork(channel, offset != null ? offset : 0);
+            work.inputPeer = getMessagesController().getInputPeer(channel.dialogId);
+            works.add(work);
+            round.chats.add(channel.chat);
+        }
+        round.channelsTried = works.size();
+        if (works.isEmpty()) {
+            round.allExhausted = true;
+            round.watermark = 0;
+            AndroidUtilities.runOnUIThread(() -> callback.run(round));
+            return;
+        }
+        ArrayList<Long> dialogIds = new ArrayList<>();
+        HashMap<Long, Integer> offsetMap = new HashMap<>();
+        for (LocalChannelWork work : works) {
+            dialogIds.add(work.channel.dialogId);
+            offsetMap.put(work.channel.dialogId, work.offset);
+        }
+        getMessagesStorage().getNewsLocalMessages(dialogIds, offsetMap, perChannel + 5, cachedMap -> {
+            // Storage queue thread: decide per channel whether the cache is enough.
+            final ArrayList<LocalChannelWork> network = new ArrayList<>();
+            for (LocalChannelWork work : works) {
+                ArrayList<TLRPC.Message> cached = cachedMap.get(work.channel.dialogId);
+                if (cached != null) {
+                    for (TLRPC.Message message : cached) {
+                        if (message.id < work.cachedRawOldestId || work.cachedRawOldestId == 0) work.cachedRawOldestId = message.id;
+                        work.cachedRawOldestDate = Math.min(work.cachedRawOldestDate, message.date);
+                        if (NewsLocalFeed.isPost(message) && (work.offset == 0 || message.id < work.offset)) work.cached.add(message);
+                    }
+                }
+                NewsLocalFeed.sortNewestFirst(work.cached);
+                if (search) {
+                    work.needNetwork = true;
+                } else if (work.offset == 0) {
+                    work.needNetwork = work.cached.isEmpty()
+                        || work.channel.topMessage > 0 && work.cached.get(0).id < work.channel.topMessage;
+                } else {
+                    work.needNetwork = work.cached.size() < perChannel;
+                }
+                if (work.inputPeer == null || work.inputPeer instanceof TLRPC.TL_inputPeerEmpty) work.needNetwork = false;
+                if (work.needNetwork) network.add(work);
+            }
+
+            final int[] index = {0}, inFlight = {0}, finished = {0};
+            final boolean[] completed = {false};
+            final Runnable[] startNext = new Runnable[1];
+            final Runnable complete = () -> {
+                synchronized (round) {
+                    if (completed[0]) return;
+                    completed[0] = true;
+                    round.allExhausted = true;
+                    int watermark = Integer.MAX_VALUE;
+                    for (LocalChannelWork work : works) {
+                        Integer next = round.nextOffsets.get(work.channel.dialogId);
+                        if (next == null || next >= 0) round.allExhausted = false;
+                    }
+                    for (Integer date : round.oldestDates.values()) watermark = Math.min(watermark, date);
+                    round.watermark = watermark == Integer.MAX_VALUE ? 0 : watermark;
+                    NewsLocalFeed.sortNewestFirst(round.messages);
+                }
+                AndroidUtilities.runOnUIThread(() -> callback.run(round));
+            };
+            // A round that hangs (no connection) ends with what it has.
+            AndroidUtilities.runOnUIThread(() -> {
+                synchronized (round) {
+                    if (completed[0]) return;
+                    for (LocalChannelWork work : works) {
+                        if (work.done) continue;
+                        work.done = true;
+                        round.channelsFailed++;
+                        if (round.errorText == null) round.errorText = "TIMEOUT";
+                        round.nextOffsets.put(work.channel.dialogId, work.offset);
+                    }
+                }
+                ArrayList<Integer> ids;
+                synchronized (round) {
+                    ids = new ArrayList<>(round.requestIds);
+                }
+                for (int id : ids) getConnectionsManager().cancelRequest(id, true);
+                complete.run();
+            }, 20000);
+
+            startNext[0] = () -> {
+                while (true) {
+                    LocalChannelWork work;
+                    synchronized (round) {
+                        if (completed[0] || inFlight[0] >= NewsLocalFeed.MAX_CONCURRENT || index[0] >= network.size()) return;
+                        work = network.get(index[0]++);
+                        inFlight[0]++;
+                    }
+                    TLObject request;
+                    final int limit = perChannel + 5;
+                    if (search) {
+                        TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
+                        req.peer = work.inputPeer;
+                        req.q = query;
+                        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+                        req.saved_reaction = null;
+                        req.limit = limit;
+                        request = req;
+                    } else {
+                        TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+                        req.peer = work.inputPeer;
+                        req.offset_id = work.offset;
+                        req.limit = limit;
+                        request = req;
+                    }
+                    int requestId = getConnectionsManager().sendRequest(request, (response, error) -> {
+                        synchronized (round) {
+                            inFlight[0]--;
+                            if (completed[0]) return;
+                        }
+                        finishLocalChannel(round, work, response, error, query, perChannel, limit);
+                        boolean allFinished;
+                        synchronized (round) {
+                            allFinished = ++finished[0] >= works.size();
+                        }
+                        if (allFinished) complete.run();
+                        else startNext[0].run();
+                    });
+                    getConnectionsManager().bindRequestToGuid(requestId, classGuid);
+                    synchronized (state.localRequestIds) {
+                        state.localRequestIds.add(requestId);
+                    }
+                    synchronized (round) {
+                        round.requestIds.add(requestId);
+                    }
+                }
+            };
+
+            for (LocalChannelWork work : works) {
+                if (work.needNetwork) continue;
+                finishLocalChannel(round, work, null, null, query, perChannel, perChannel + 5);
+                synchronized (round) {
+                    finished[0]++;
+                }
+            }
+            boolean allFinished;
+            synchronized (round) {
+                allFinished = finished[0] >= works.size();
+            }
+            if (allFinished) complete.run();
+            else startNext[0].run();
+        });
+    }
+
+    /** Merges one channel's cached and fetched posts into the round. Any thread. */
+    private void finishLocalChannel(LocalRound round, LocalChannelWork work, TLObject response, TLRPC.TL_error error,
+                                    String query, int perChannel, int requestedLimit) {
+        synchronized (round) {
+            if (work.done) return;
+            work.done = true;
+            boolean search = query != null;
+            ArrayList<TLRPC.Message> valid = new ArrayList<>();
+            HashSet<Integer> seen = new HashSet<>();
+            int rawOldestId = work.cachedRawOldestId;
+            int rawOldestDate = work.cachedRawOldestDate;
+            boolean serverExhausted = false;
+            if (response instanceof TLRPC.messages_Messages) {
+                TLRPC.messages_Messages result = (TLRPC.messages_Messages) response;
+                serverExhausted = result.messages.size() < requestedLimit;
+                round.users.addAll(result.users);
+                round.chats.addAll(result.chats);
+                for (TLRPC.Message message : result.messages) {
+                    if (message == null) continue;
+                    message.dialog_id = work.channel.dialogId;
+                    if (rawOldestId == 0 || message.id < rawOldestId) rawOldestId = message.id;
+                    rawOldestDate = Math.min(rawOldestDate, message.date);
+                    if (NewsLocalFeed.isPost(message) && (work.offset == 0 || message.id < work.offset) && seen.add(message.id)) {
+                        valid.add(message);
+                    }
+                }
+            }
+            for (TLRPC.Message message : work.cached) {
+                if (!seen.add(message.id)) continue;
+                if (search && !NewsLocalFeed.matchesQuery(message, work.channel.chat, query)) continue;
+                valid.add(message);
+            }
+            NewsLocalFeed.sortNewestFirst(valid);
+            ArrayList<TLRPC.Message> taken = new ArrayList<>(valid.subList(0, Math.min(perChannel, valid.size())));
+            round.messages.addAll(taken);
+
+            int nextOffset;
+            int oldestDate = 0;
+            if (search) {
+                nextOffset = -1;
+            } else if (valid.size() > taken.size()) {
+                // Posts were left behind: continue below the oldest taken one.
+                nextOffset = taken.get(taken.size() - 1).id;
+                oldestDate = taken.get(taken.size() - 1).date;
+            } else if (serverExhausted) {
+                nextOffset = -1;
+            } else if (error != null && response == null && taken.isEmpty()) {
+                // This channel failed: skip it now, retry it on a later round.
+                round.channelsFailed++;
+                if (round.errorText == null && error.text != null) round.errorText = error.text;
+                nextOffset = work.offset;
+            } else if (rawOldestId > 0) {
+                nextOffset = rawOldestId;
+                oldestDate = rawOldestDate == Integer.MAX_VALUE ? 0 : rawOldestDate;
+            } else if (!taken.isEmpty()) {
+                nextOffset = taken.get(taken.size() - 1).id;
+                oldestDate = taken.get(taken.size() - 1).date;
+            } else {
+                nextOffset = -1;
+            }
+            if (search && error != null && response == null && taken.isEmpty()) {
+                round.channelsFailed++;
+                if (round.errorText == null && error.text != null) round.errorText = error.text;
+            }
+            round.nextOffsets.put(work.channel.dialogId, nextOffset);
+            if (nextOffset >= 0 && oldestDate > 0) {
+                round.oldestDates.put(work.channel.dialogId, oldestDate);
+            }
+        }
+    }
+
+    /**
+     * [NEWS-LOCAL] Opening News again: the newest posts of the joined
+     * channels that are newer than what is on screen go on top, under the
+     * new-posts pill, keeping the visible posts in place; the pagination
+     * restarts from this round.
+     */
+    private void loadLocalOpenRefresh(int page) {
+        FeedState state = feeds[page];
+        if (destroyed || state.openRefreshInFlight || state.loading) return;
+        state.openRefreshInFlight = true;
+        final int generation = state.localGeneration;
+        ArrayList<NewsLocalFeed.Channel> channels = NewsLocalFeed.collectChannels(currentAccount, page);
+        fetchLocalRound(page, channels, new HashMap<>(), null, state, round -> {
+            state.openRefreshInFlight = false;
+            if (destroyed || generation != state.localGeneration) return;
+            if (state.loading && state.refreshing) return;
+            if (round.channelsTried > 0 && round.channelsFailed >= round.channelsTried && round.messages.isEmpty()) return;
+            cachePeers(round.users, round.chats);
+            boolean hadItems = hasMessageItems(state);
+            int topDate = 0;
+            for (Object object : state.items) {
+                if (object instanceof MessageObject) {
+                    topDate = Math.max(topDate, ((MessageObject) object).messageOwner.date);
+                }
+            }
+            int anchorPos = -1, anchorTop = 0;
+            if (hadItems && state.list != null) {
+                if (state.list.getChildCount() > 0) {
+                    anchorPos = state.list.layoutManager.findFirstVisibleItemPosition();
+                    View firstChild = anchorPos >= 0 ? state.list.layoutManager.findViewByPosition(anchorPos) : null;
+                    anchorTop = firstChild != null ? firstChild.getTop() - state.list.getPaddingTop() : 0;
+                } else {
+                    anchorPos = 0;
+                }
+            }
+            int insertIndex = 0, insertedRows = 0;
+            ArrayList<String> newKeys = new ArrayList<>();
+            for (TLRPC.Message message : round.messages) {
+                if (insertedRows >= PAGE_SIZE) break;
+                if (!hadItems || message.date <= topDate) continue;
+                if (state.messageKeys.contains(MessageObject.getDialogId(message) + ":" + message.id)) continue;
+                int sizeBefore = state.items.size();
+                if (addMessage(state, message, insertIndex)) {
+                    if (state.items.size() > sizeBefore) {
+                        insertIndex++;
+                        insertedRows++;
+                    }
+                    newKeys.add(readKey(message));
+                }
+            }
+            state.localChannels = channels;
+            state.localOffsets.clear();
+            state.localOffsets.putAll(round.nextOffsets);
+            state.localWatermark = round.watermark;
+            state.localChannelsExhausted = round.allExhausted;
+            state.localCeilingDate = 0;
+            state.localBuffer.clear();
+            for (TLRPC.Message message : round.messages) {
+                if (!state.messageKeys.contains(MessageObject.getDialogId(message) + ":" + message.id)) {
+                    state.localBuffer.add(message);
+                }
+            }
+            NewsLocalFeed.sortNewestFirst(state.localBuffer);
+            state.lastRefreshTime = System.currentTimeMillis();
+            if (insertedRows > 0) {
+                if (hadItems && page == 1 && state.readPosition == null) state.unseenNewPosts.addAll(newKeys);
+                if (hadItems && page == 0) state.unseenNewPosts.addAll(newKeys);
+                trimFeedToCacheLimit(state);
+                saveFeedCache(page);
+                if (state.list != null) {
+                    state.list.adapter.update(false);
+                    if (hadItems && anchorPos >= 0) {
+                        state.list.layoutManager.scrollToPositionWithOffset(anchorPos + insertedRows, anchorTop);
+                    }
+                    state.list.post(() -> {
+                        updateSearchField();
+                        trackNewPostsSeen(page);
+                        updateNewPostsPill(page, true);
+                        prefetch(page);
+                    });
+                }
+            } else {
+                updateNewPostsPill(page, true);
+            }
+        });
+    }
+
     private void cascade(UniversalRecyclerView list) {
         if (list == null) return;
         // Wait for the layout so freshly bound rows are included.
@@ -1330,6 +1943,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         state.readPosition = position;
         NewsFeedCacheStore.updateState(currentAccount, getUserConfig().getClientUserId(), 1, state.offset, state.readPosition);
         updateNewPostsPill(1, true);
+        // [NEWS-LOCAL] the read position stays on the device
+        if (useLocalFeed(state)) return;
         if (state.readRunnable != null) AndroidUtilities.cancelRunOnUIThread(state.readRunnable);
         AndroidUtilities.runOnUIThread(state.readRunnable = () -> {
             state.readRunnable = null;
@@ -1408,7 +2023,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private void loadCategories() {
-        if (categoriesLoading || destroyed) return;
+        // [NEWS-LOCAL] interest categories are the server feed's
+        if (categoriesLoading || destroyed || useLocalFeed(feeds[0])) return;
         categoriesLoading = true;
         categoriesError = false;
         int id = getConnectionsManager().sendRequest(new TL_feed.TL_feed_getInterestCategories(), (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -1531,7 +2147,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * page by page, while the question is unanswered.
      */
     private void loadArchiveForSources() {
-        if (destroyed || NewsHints.isArchiveAnswered(currentAccount)) return;
+        if (destroyed || NewsHints.isArchiveAnswered(currentAccount) && !anyLocalFeed()) return;
         MessagesController controller = getMessagesController();
         if (controller.isLoadingDialogs(1)) return;
         ArrayList<TLRPC.Dialog> archived = controller.getDialogs(1);
@@ -1670,6 +2286,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             if (!ok || destroyed) return;
             onNewsSettingsSaved();
             loadFeed(1, true);
+            // [NEWS-LOCAL] the sources filter the whole local aggregate
+            if (useLocalFeed(feeds[0]) && feeds[0].loaded) loadFeed(0, true);
         });
     }
 
@@ -1924,15 +2542,27 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             public void onNewsSettingsChanged() {
                 // back from the settings with a change: the feeds follow it
                 sourcesFrozenOut = null;
-                update(feeds[0]);
-                update(feeds[1]);
+                if (anyLocalFeed()) {
+                    // [NEWS-LOCAL] archive/folders/hidden filter the aggregate:
+                    // reload what is on screen, reset what is not
+                    for (int page = 0; page < 2; page++) {
+                        FeedState state = feeds[page];
+                        if (state.loaded || hasMessageItems(state)) loadFeed(page, true);
+                        else resetLocalPagination(state);
+                    }
+                    if (!TextUtils.isEmpty(searchQuery)) loadFeed(SEARCH, true);
+                } else {
+                    update(feeds[0]);
+                    update(feeds[1]);
+                }
                 applyTranslationSetting();
             }
 
             @Override
             public void onNewsSettingsSaved(boolean sources) {
                 if (destroyed) return;
-                if (sources) loadFeed(1, true);
+                // [NEWS-LOCAL] the change above already reloaded the aggregate
+                if (sources && !anyLocalFeed()) loadFeed(1, true);
                 AndroidUtilities.runOnUIThread(NewsActivity.this::showSettingsSavedHint, 150);
             }
         }));
@@ -1989,7 +2619,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private void saveCategories() {
-        if (savingCategories || selectedCategories.isEmpty() || selectedCategories.equals(savedCategories)) return;
+        if (savingCategories || selectedCategories.isEmpty() || selectedCategories.equals(savedCategories) || useLocalFeed(feeds[0])) return;
         savingCategories = true;
         updateInterestsButton(true);
         TL_feed.TL_feed_setInterestCategories req = new TL_feed.TL_feed_setInterestCategories();
@@ -2198,6 +2828,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     @Override public void onFragmentDestroy() {
+        for (FeedState state : feeds) {
+            state.localGeneration++;
+            cancelLocalRequests(state);
+        }
         for (Prefetch prefetch : prefetches.values()) getFileLoader().cancelLoadFile(prefetch.size);
         prefetches.clear();
         hidePreviewBlur(); // News dropped under its preview (news_feed turned off): the tab bar comes back
@@ -2568,7 +3202,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     /** The tab's next ads, asked for alongside its posts (a no-op while some wait or the server had none this session). */
     private void requestAds(int page) {
         NewsAds.Queue queue = adQueue(page);
-        if (queue == null || destroyed || NewsAds.getDesign() == NewsAds.DESIGN_OFF) return;
+        if (queue == null || destroyed || NewsAds.getDesign() == NewsAds.DESIGN_OFF || useLocalFeed(feeds[page])) return;
         queue.load(classGuid, () -> {
             if (destroyed) return;
             FeedState state = feeds[page];
@@ -2587,7 +3221,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private void placeAds(int page) {
         NewsAds.Queue queue = adQueue(page);
         FeedState state = feeds[page];
-        if (queue == null || destroyed || state.list == null || !state.loaded || state.loading && state.refreshing || state.error) return;
+        if (queue == null || destroyed || state.list == null || !state.loaded || state.loading && state.refreshing || state.error || useLocalFeed(state)) return;
         if (NewsAds.getDesign() == NewsAds.DESIGN_OFF || isMorphRunning()) return;
         UniversalRecyclerView list = state.list;
         int screen = list.getHeight();
@@ -3246,6 +3880,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * layout its role (P3).
      */
     private void updateReads(int page) {
+        if (anyLocalFeed()) return;
         FeedState state = feeds[page];
         ArrayList<FeedTelemetry.Entry> entries = new ArrayList<>();
         UniversalRecyclerView list = state.list;
@@ -3317,11 +3952,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     /** An action with no duration; the timed one still waiting ends first. */
     private void report(FeedTelemetry.Event event) {
         timed.end();
-        FeedReports.event(currentAccount, event);
+        // [NEWS-LOCAL] reads/likes of the local aggregate are not reported
+        if (!anyLocalFeed()) FeedReports.event(currentAccount, event);
     }
 
     /** An action timed until the user is back (FeedTelemetry.Timed; leaving the tab ends it too). */
     private void beginTimed(FeedTelemetry.Event event, boolean media, String ivUrl) {
+        if (anyLocalFeed()) return;
         timed.begin(event, media, PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible());
         FeedReports.hold(currentAccount, event, ivUrl); // a kill sends it untimed
     }
@@ -4195,6 +4832,18 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         NewsFeedCacheStore.put(currentAccount, getUserConfig().getClientUserId(), page, collectCacheMessages(state), collectCacheUsers(state), collectCacheChats(state), state.offset, state.readPosition);
     }
 
+    /** [NEWS-LOCAL] Whether a cached post belongs to the local aggregate of this page. */
+    private boolean isLocalCacheMessage(int page, TLRPC.Message message) {
+        if (!NewsLocalFeed.isPost(message)) return false;
+        long dialogId = MessageObject.getDialogId(message);
+        if (dialogId >= 0) return false;
+        TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+        if (!ChatObject.isChannelAndNotMegaGroup(chat)) return false;
+        if (chat.left || chat.kicked || chat.deactivated || chat instanceof TLRPC.TL_channelForbidden) return false;
+        if (page == 0 && NewsSettings.getHiddenChannels(currentAccount).contains(-dialogId)) return false;
+        return !NewsSettings.isExcludedFromAdded(currentAccount, dialogId);
+    }
+
     private void loadFeedCache(int page) {
         if (page != 0 && page != 1) return;
         FeedState state = feeds[page];
@@ -4209,6 +4858,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 if (!cache.chats.isEmpty()) getMessagesController().putChats(cache.chats, true);
                 if (state.items.isEmpty() && !cache.messages.isEmpty()) {
                     for (TLRPC.Message message : cache.messages) {
+                        // [NEWS-LOCAL] cached posts of channels no longer in
+                        // the aggregate (left, hidden, filtered out) stay out
+                        if (useLocalFeed(state) && !isLocalCacheMessage(page, message)) continue;
                         addMessage(state, message);
                     }
                     state.offset = cache.offset;
@@ -4224,8 +4876,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                             updateNewPostsPill(page, false);
                         });
                     }
-                    maybeRefreshOnOpen(page);
-                    return;
+                    if (hasMessageItems(state)) {
+                        maybeRefreshOnOpen(page);
+                        return;
+                    }
+                    // every cached post was filtered out locally: load for real
+                    state.loaded = false;
                 }
             }
             if (!state.loaded) {
@@ -4263,6 +4919,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             return;
         }
         state.wantsOpenRefresh = false;
+        // [NEWS-LOCAL] revalidate from the joined channels, at most once a minute
+        if (useLocalFeed(state)) {
+            if (state.lastRefreshTime != 0 && now - state.lastRefreshTime < 60000) return;
+            state.lastRefreshTime = now;
+            loadLocalOpenRefresh(page);
+            return;
+        }
         state.lastRefreshTime = now;
         loadFeedOpenRefresh(page);
     }
@@ -4270,6 +4933,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private void loadFeedOpenRefresh(int page) {
         if (destroyed || page != 0 && page != 1) return;
         FeedState state = feeds[page];
+        if (useLocalFeed(state)) {
+            loadLocalOpenRefresh(page);
+            return;
+        }
         if (state.openRefreshInFlight || state.loading) return;
         state.openRefreshInFlight = true;
         TLObject request;
