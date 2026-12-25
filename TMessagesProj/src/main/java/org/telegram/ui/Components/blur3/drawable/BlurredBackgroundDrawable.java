@@ -16,7 +16,6 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.NinePatchDrawable;
 import android.os.Build;
 import android.view.View;
@@ -39,6 +38,7 @@ import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceColor;
 import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode;
 import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceWrapped;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
+import org.telegram.utils.glass.GlassDrawable;
 
 import java.util.Arrays;
 
@@ -46,7 +46,13 @@ import org.telegram.messenger.LiteMode;
 
 import xyz.nextalone.nagram.NaConfig;
 
-public abstract class BlurredBackgroundDrawable extends Drawable {
+/**
+ * Huanghun's glass drawable (LiteMode liquid glass included), hosted on the official
+ * {@link GlassDrawable} so the official glass engine/components can register and drive it.
+ * The drawing itself stays Huanghun's; official glass sources are adapted onto it
+ * (see BlurredBackgroundDrawableGlass) instead of replacing this implementation.
+ */
+public abstract class BlurredBackgroundDrawable extends GlassDrawable {
     public BlurredBackgroundDrawable() {
         boundProps.strokeWidthTop = dpf2(1);
         boundProps.strokeWidthBottom = dpf2(2 / 3f);
@@ -56,24 +62,10 @@ public abstract class BlurredBackgroundDrawable extends Drawable {
         shadowLayerDy = dpf2(1 / 3f);
     }
 
+    // Mirrors GlassDrawable's source offset (its setter is final): kept in sync in
+    // onSourceOffsetChange below for the existing Huanghun drawing code.
     protected float sourceOffsetX;
     protected float sourceOffsetY;
-
-    public void setSourceOffset(float sourceOffsetX, float sourceOffsetY) {
-        if (this.sourceOffsetX != sourceOffsetX || this.sourceOffsetY != sourceOffsetY) {
-            this.sourceOffsetX = sourceOffsetX;
-            this.sourceOffsetY = sourceOffsetY;
-            onSourceOffsetChange(sourceOffsetX, sourceOffsetY);
-        }
-    }
-
-    public float getSourceOffsetX() {
-        return sourceOffsetX;
-    }
-
-    public float getSourceOffsetY() {
-        return sourceOffsetY;
-    }
 
     public BlurredBackgroundDrawable setClipToOutline(boolean clipToOutline) {
         return this;
@@ -161,14 +153,85 @@ public abstract class BlurredBackgroundDrawable extends Drawable {
         onBoundPropsChanged();
     }
 
-    public void clearReservedBounds() { }
-    public void setReservedBounds(int left, int top, int right, int bottom) { }
-    public Rect getBoundsWithPaddingInset(Rect out) {
-        if (out == null) out = new Rect();
-        out.set(getBounds());
-        return out;
+    // Reserved bounds are GlassDrawable's (final there); the engine captures the
+    // reserved area as a whole while the glass grows inside it.
+    @Override
+    public void getBoundsWithPaddingInset(@NonNull Rect rect) {
+        rect.set(boundProps.boundsWithPadding);
     }
+
     public void invalidateDisplayList() { invalidateSelf(); }
+
+    /* GlassDrawable display-list contract: canvas-drawn by default, the render-node
+       subclass overrides these. hasDisplayList() is true so the engine does not
+       treat a drawable without a display list as perpetually (in)visible. */
+    @Override
+    public void buildDisplayList() {
+    }
+
+    @Override
+    public boolean hasDisplayList() {
+        return true;
+    }
+
+    @Override
+    public boolean shouldHaveDisplayList() {
+        return false;
+    }
+
+    private int outsetX, outsetY;
+
+    /** How far the capture under this glass extends past its bounds (official glass). */
+    public BlurredBackgroundDrawable setOutset(int dx, int dy) {
+        outsetX = dx;
+        outsetY = dy;
+        return this;
+    }
+
+    @Override
+    public int getOutsetX() {
+        return outsetX;
+    }
+
+    @Override
+    public int getOutsetY() {
+        return outsetY;
+    }
+
+    /**
+     * The screen wants the liquid glass here. No-op for canvas-drawn glass; the
+     * render-node subclass creates Huanghun's LiteMode liquid-glass effect.
+     */
+    public void setLiquidGlassEffectAllowed() {
+    }
+
+    /**
+     * Whether Huanghun's liquid glass may be drawn on this drawable at all.
+     * Legacy Huanghun drawables: always (LiteMode alone decides, as before).
+     * The official-glass adapter overrides it with the screen's allowance, so
+     * e.g. frosted glass stays frosted even with the liquid glass on.
+     */
+    protected boolean isLiquidGlassEffectAllowedByOwner() {
+        return true;
+    }
+
+    /* Rim (official glass): an edge of its own, over the result. Null for Huanghun's strokes. */
+    private final GlassRimRenderer rimRenderer = new GlassRimRenderer();
+    private @Nullable GlassRim rim;
+
+    public BlurredBackgroundDrawable setRim(@Nullable GlassRim rim) {
+        this.rim = rim;
+        invalidateSelf();
+        return this;
+    }
+
+    protected final void drawRimOverlay(@NonNull Canvas canvas) {
+        if (rim == null || alpha == 0) {
+            return;
+        }
+        final Rect r = boundProps.boundsWithPadding;
+        rimRenderer.draw(canvas, r.left, r.top, r.right, r.bottom, boundProps.radii, rim, alpha / 255f);
+    }
     public Rect getPaddedBounds() {
         return boundProps.boundsWithPadding;
     }
@@ -192,7 +255,10 @@ public abstract class BlurredBackgroundDrawable extends Drawable {
     }
 
     @CallSuper
+    @Override
     protected void onSourceOffsetChange(float sourceOffsetX, float sourceOffsetY) {
+        this.sourceOffsetX = sourceOffsetX;
+        this.sourceOffsetY = sourceOffsetY;
         dispatchSourceRelativePositionChange();
     }
 
@@ -423,14 +489,11 @@ public abstract class BlurredBackgroundDrawable extends Drawable {
         return backdropAlpha;
     }
 
+    // GlassDrawable.setAlpha/getAlpha are final; mirror the value into the field
+    // the Huanghun drawing code reads.
     @Override
-    public void setAlpha(int alpha) {
-        this.alpha = alpha;
-    }
-
-    @Override
-    public int getAlpha() {
-        return alpha;
+    protected void onAlphaChanged(int oldAlpha, int newAlpha) {
+        this.alpha = newAlpha;
     }
 
     @Override
@@ -796,7 +859,7 @@ public abstract class BlurredBackgroundDrawable extends Drawable {
      * and a two-sided rim for the thick iOS-style edge.
      */
     private void drawCrossVersionLiquidGlass(Canvas canvas, int effectiveAlpha) {
-        if (!LiteMode.isLiquidGlassEnabled() || effectiveAlpha == 0
+        if (!isLiquidGlassEffectAllowedByOwner() || !LiteMode.isLiquidGlassEnabled() || effectiveAlpha == 0
                 || boundProps.boundsWithPadding.isEmpty()) {
             return;
         }
@@ -830,7 +893,7 @@ public abstract class BlurredBackgroundDrawable extends Drawable {
 
     protected final void drawCrossVersionLiquidGlassRect(Canvas canvas,
             float left, float top, float right, float bottom, float radius) {
-        if (!LiteMode.isLiquidGlassEnabled() || alpha == 0) {
+        if (!isLiquidGlassEffectAllowedByOwner() || !LiteMode.isLiquidGlassEnabled() || alpha == 0) {
             return;
         }
         final boolean dark = Theme.isCurrentThemeDark();

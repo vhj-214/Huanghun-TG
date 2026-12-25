@@ -72,6 +72,9 @@ public class DownscaleScrollableNoiseSuppressor {
         }
     }
 
+    /** A render node drawn inline had lost its display list: the glass engine recaptures. */
+    public boolean hasLostDisplayLists;
+
     public void drawInline(Canvas canvas, int index) {
         if (!canvas.isHardwareAccelerated()) {
             return;
@@ -98,9 +101,23 @@ public class DownscaleScrollableNoiseSuppressor {
             canvas.save();
             canvas.translate(sourcePart.position.left, sourcePart.position.top);
             final RenderNode rn = getRenderNode(a, b);
+            if (!rn.hasDisplayList()) {
+                hasLostDisplayLists = true;
+            }
             canvas.drawRenderNode(rn);
             canvas.restore();
         }
+    }
+
+    /** How many pixels of the screen are in a pixel of what {@link #drawInline} draws; on the grid of the screen, positions are on a 16 px one. */
+    public int getDownsample(int index) {
+        if (!isLiquidGlassEnabled || rectRenderNodesCount == 0) {
+            return 1;
+        }
+        final SourcePart sourcePart = rectRenderNodes.get(0);
+        final boolean glass = (index == DRAW_GLASS || index == DRAW_FROSTED_GLASS_NO_SATURATION)
+                && sourcePart.renderNodesForGlass != null;
+        return glass ? sourcePart.renderNodesForGlass.scaleX : sourcePart.renderNodesForBlur.scaleX;
     }
 
     public class DownscaledRenderNode {

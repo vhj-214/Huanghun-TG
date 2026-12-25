@@ -111,6 +111,7 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_stars;
+import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.tgnet.tl.TL_update;
 import org.telegram.ui.AccountFrozenAlert;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -253,6 +254,41 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private Roller roller;
     private boolean rolling;
+
+    private TL_wallet.nftItem walletCollectible;
+    public StarGiftSheet setWalletCollectible(TL_wallet.nftItem collectible) {
+        this.walletCollectible = collectible;
+        return this;
+    }
+
+    public interface WalletColorDelegate {
+        boolean isAllowed();
+        boolean isApplied();
+        void toggle();
+    }
+
+    private WalletColorDelegate walletColorDelegate;
+    public StarGiftSheet setWalletColorDelegate(WalletColorDelegate delegate) {
+        this.walletColorDelegate = delegate;
+        return this;
+    }
+
+    public interface WalletCardDelegate {
+        boolean isOnCard();
+        void toggle();
+    }
+
+    private WalletCardDelegate walletCardDelegate;
+    public StarGiftSheet setWalletCardDelegate(WalletCardDelegate delegate) {
+        this.walletCardDelegate = delegate;
+        return this;
+    }
+
+    private TL_wallet.walletTransaction walletTransaction;
+    public StarGiftSheet setWalletTransaction(TL_wallet.walletTransaction transaction) {
+        this.walletTransaction = transaction;
+        return this;
+    }
 
     private Runnable closeParentSheet;
     public StarGiftSheet setCloseParentSheet(Runnable closeParentSheet) {
@@ -1062,6 +1098,16 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             })
             .addIf(giftUnique != null && giftUnique.offer_min_stars > 0, R.drawable.input_suggest_paid_24, getString(R.string.GiftOfferToBuyMenu), this::showGiftOfferSheet)
             .addIf(canSetAsTheme(), R.drawable.msg_colors, getString(R.string.GiftThemesSetIn), this::openSetAsTheme)
+            .addIf(walletColorDelegate != null, R.drawable.filled_card_color, getString(walletColorDelegate != null && walletColorDelegate.isApplied() ? R.string.WalletGiftRemoveColor : R.string.WalletGiftApplyColor), () -> {
+                final WalletColorDelegate delegate = walletColorDelegate;
+                dismiss();
+                AndroidUtilities.runOnUIThread(delegate::toggle, 250);
+            })
+            .addIf(walletCardDelegate != null, walletCardDelegate != null && walletCardDelegate.isOnCard() ? R.drawable.filled_card_remove : R.drawable.filled_card_add, getString(walletCardDelegate != null && walletCardDelegate.isOnCard() ? R.string.WalletGiftRemoveFromCard : R.string.WalletGiftAddToCard), () -> {
+                final WalletCardDelegate delegate = walletCardDelegate;
+                dismiss();
+                AndroidUtilities.runOnUIThread(delegate::toggle, 250);
+            })
             .addIf(canTransfer(), R.drawable.menu_feature_transfer, getString(R.string.Gift2TransferOption), this::openTransfer)
             .addIf(savedStarGift == null && getDialogId() != 0, R.drawable.msg_view_file, getString(R.string.Gift2ViewInProfile), this::openInProfile)
             .setDrawScrim(false)
@@ -4021,7 +4067,9 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         this.slug = slug;
         this.slugStarGift = gift;
         this.giftsList = list;
-        this.resale = gift.resell_amount != null && !isMine(currentAccount, DialogObject.getPeerDialogId(gift.owner_id));
+        // The sheet of a wallet transaction tells what happened: it never offers to buy the gift,
+        // even when someone has it on sale now.
+        this.resale = walletTransaction == null && gift.resell_amount != null && !isMine(currentAccount, DialogObject.getPeerDialogId(gift.owner_id));
 
         if (!rolling && roller != null && roller.isRolling() && roller.rollingGift != null && roller.rollingGift.id != gift.id) {
             roller.detach();

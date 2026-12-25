@@ -100,16 +100,39 @@ public class TableView extends TableLayout {
     }
 
     public TableRow addRowMonospaced(CharSequence title, CharSequence text, int textFontSizeDp, Runnable copyButton) {
+        return addRowMonospaced(title, text, textFontSizeDp, copyButton, null, null);
+    }
+
+    public TableRow addRowMonospaced(CharSequence title, CharSequence text, int textFontSizeDp, Runnable copyButton, CharSequence buttonText, Runnable buttonOnClick) {
         FrameLayout idLayout = new FrameLayout(getContext());
-        idLayout.setPadding(dp(12.66f), dp(9.33f), dp(10.66f), dp(9.33f));
-        TextView textView = new TextView(getContext());
+        LinkSpanDrawable.LinksTextView textView = new LinkSpanDrawable.LinksTextView(getContext());
         textView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MONO));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textFontSizeDp);
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         textView.setMaxLines(4);
         textView.setSingleLine(false);
         textView.setText(text);
+        textView.setDisablePaddingsOffsetY(true);
+        textView.setPadding(dp(12.66f), dp(9.33f), dp(10.66f), dp(9.33f));
         idLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 0, 34, 0));
+        if (buttonText != null) {
+            ButtonSpan buttonSpan = new ButtonSpan(buttonText, buttonOnClick, resourcesProvider);
+            ButtonSpan.TextViewButtons buttonView = new ButtonSpan.TextViewButtons(getContext(), resourcesProvider);
+            buttonView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textFontSizeDp);
+            buttonView.setPadding(0, dp(9.33f), 0, dp(9.33f));
+            SpannableString button = new SpannableString("btn");
+            button.setSpan(buttonSpan, 0, button.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            buttonView.setText(button);
+            final float rightMargin = 12.66f + (copyButton != null ? 34 : 0);
+            ((FrameLayout.LayoutParams) textView.getLayoutParams()).rightMargin = buttonSpan.getSize() + dp(rightMargin);
+            idLayout.addView(buttonView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT, 0, 0, rightMargin, 0));
+            idLayout.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (textView.getLayout() != null && textView.getLayout().getLineCount() > 0) {
+                    final float buttonLeft = textView.getLeft() + textView.getPaddingLeft() + textView.getLayout().getLineRight(0) + dp(6);
+                    buttonView.setTranslationX(Math.min(0, buttonLeft - buttonView.getLeft()));
+                }
+            });
+        }
         if (copyButton != null) {
             ImageView copyView = new ImageView(getContext());
             copyView.setImageResource(R.drawable.msg_copy);
@@ -336,14 +359,18 @@ public class TableView extends TableLayout {
     }
 
     public TableRow addRowLink(CharSequence title, CharSequence value, Runnable onClick) {
-        final LinkSpanDrawable.LinksTextView textView = new LinkSpanDrawable.LinksTextView(getContext(), resourcesProvider);
+        return addRowLink(title, value, onClick, null, null);
+    }
+
+    public TableRow addRowLink(CharSequence title, CharSequence value, Runnable onClick, CharSequence buttonText, Runnable buttonOnClick) {
+        final ButtonSpan.TextViewButtons textView = new ButtonSpan.TextViewButtons(getContext(), resourcesProvider);
         textView.setPadding(dp(12.66f), dp(9.33f), dp(12.66f), dp(9.33f));
         textView.setEllipsize(TextUtils.TruncateAt.END);
         textView.setTextColor(Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider));
         textView.setLinkTextColor(Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setSingleLine(true);
-        ((LinkSpanDrawable.LinksTextView) textView).setDisablePaddingsOffsetY(true);
+        textView.setDisablePaddingsOffsetY(true);
         SpannableStringBuilder ssb = new SpannableStringBuilder(value);
         ssb.setSpan(new ClickableSpan() {
             @Override
@@ -358,6 +385,9 @@ public class TableView extends TableLayout {
             }
         }, 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         textView.setText(ssb);
+        if (buttonText != null) {
+            textView.addButton(new ButtonSpan(buttonText, buttonOnClick, resourcesProvider));
+        }
         return addRowUnpadded(title, textView);
     }
 

@@ -2408,6 +2408,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         TLRPC.Dialog currentDialog = dialogs_dict.get(key);
 
                         if (pinnedRemoteDialogs != null && pinnedRemoteDialogs.dialogs.contains(newDialog)) {
+                            getMediaDataController().processServerAiChatStyle(newDialog.id, 0, newDialog.draft); // [AI-ALWAYS]
                             if (newDialog.draft instanceof TLRPC.TL_draftMessage) {
                                 getMediaDataController().saveDraft(newDialog.id, 0, newDialog.draft, null, false);
                             }
@@ -13485,6 +13486,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 for (int a = 0; a < new_dialogs_dict.size(); a++) {
                     long key = new_dialogs_dict.keyAt(a);
                     TLRPC.Dialog value = new_dialogs_dict.valueAt(a);
+                    mediaDataController.processServerAiChatStyle(value.id, 0, value.draft); // [AI-ALWAYS]
                     if (value.draft instanceof TLRPC.TL_draftMessage) {
                         mediaDataController.saveDraft(value.id, 0, value.draft, null, false);
                     }
@@ -14046,6 +14048,9 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                     if (migrate && lastDialogDate != 0 && value.last_message_date < lastDialogDate) {
                         continue;
+                    }
+                    if (loadType != DIALOGS_LOAD_TYPE_CACHE) {
+                        getMediaDataController().processServerAiChatStyle(value.id, 0, value.draft); // [AI-ALWAYS]
                     }
                     if (loadType != DIALOGS_LOAD_TYPE_CACHE && value.draft instanceof TLRPC.TL_draftMessage) {
                         getMediaDataController().saveDraft(value.id, 0, value.draft, null, false);
@@ -20894,6 +20899,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         long threadId = update.saved_peer_id != null ?
                             DialogObject.getPeerDialogId(update.saved_peer_id): update.top_msg_id;
 
+                        getMediaDataController().processServerAiChatStyle(did, threadId, update.draft); // [AI-ALWAYS]
                         getMediaDataController().saveDraft(did, threadId, update.draft, null, true);
                     } else if (baseUpdate instanceof TL_stories.TL_updateStoriesStealthMode) {
                         TL_stories.TL_updateStoriesStealthMode storiesStealthModeUpdate = (TL_stories.TL_updateStoriesStealthMode) baseUpdate;

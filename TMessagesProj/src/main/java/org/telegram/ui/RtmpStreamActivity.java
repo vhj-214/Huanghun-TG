@@ -97,6 +97,7 @@ import org.telegram.ui.Components.ShareAlert;
 import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableGlass;
 import org.telegram.ui.Components.blur3.drawable.GlassRim;
 import org.telegram.ui.QrShare.QrGlass;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
@@ -2110,7 +2111,7 @@ public class RtmpStreamActivity extends Dialog implements NotificationCenter.Not
          */
         @Override
         public BlurredBackgroundDrawable createDrawable() {
-            final BlurredBackgroundDrawable drawable = new BlurredBackgroundDrawable(this) {
+            final BlurredBackgroundDrawable drawable = new BlurredBackgroundDrawableGlass(this) {
                 private final RectF sheenRect = new RectF();
 
                 @Override

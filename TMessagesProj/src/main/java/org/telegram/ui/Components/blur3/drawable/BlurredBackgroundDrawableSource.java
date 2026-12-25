@@ -17,6 +17,7 @@ public class BlurredBackgroundDrawableSource extends BlurredBackgroundDrawable {
     @Override
     public void draw(@NonNull Canvas canvas) {
         drawSource(canvas, source);
+        drawRimOverlay(canvas);
     }
 
     @Override

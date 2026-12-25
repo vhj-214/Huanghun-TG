@@ -18,6 +18,9 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableGlass;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableSource;
+import org.telegram.ui.Components.blur3.source.BlurredBackgroundSource;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.utils.glass.GlassCaptureSourceCanvas;
@@ -314,7 +317,21 @@ public final class ProfileButtonsGlass {
 
         @Override
         public BlurredBackgroundDrawable createDrawable() {
-            return new BlurredBackgroundDrawable(this);
+            // Huanghun's render-node glass over this official source; canvas-drawn before Android 10.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                return new BlurredBackgroundDrawableGlass(this);
+            }
+            return new BlurredBackgroundDrawableSource(new BlurredBackgroundSource() {
+                @Override
+                public BlurredBackgroundDrawable createDrawable() {
+                    return Source.this.createDrawable();
+                }
+
+                @Override
+                public void draw(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
+                    Source.this.draw(canvas, left, top, right, bottom);
+                }
+            });
         }
 
         @Override

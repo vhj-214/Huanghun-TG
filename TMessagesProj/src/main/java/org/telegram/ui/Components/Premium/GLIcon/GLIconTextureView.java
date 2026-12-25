@@ -56,6 +56,7 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
 
     public boolean isRunning = false;
     private boolean paused = true;
+    private boolean idleAnimationEnabled = true;
     private boolean rendererChanged = false;
     private boolean dialogIsVisible = false;
 
@@ -271,6 +272,10 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
         mRenderer.setBackground(gradientTextureBitmap);
     }
 
+    /** Called on the UI thread after the render thread has stopped on an error. */
+    protected void onRenderError() {
+    }
+
     private volatile boolean ready;
     private volatile Runnable readyListener;
     public void whenReady(Runnable whenReady) {
@@ -289,6 +294,7 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
             } catch (Exception e) {
                 FileLog.e(e);
                 isRunning = false;
+                AndroidUtilities.runOnUIThread(GLIconTextureView.this::onRenderError);
                 return;
             }
             checkGlError();
@@ -323,6 +329,8 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
                     }
                 } catch (Exception e) {
                     FileLog.e(e);
+                    isRunning = false;
+                    AndroidUtilities.runOnUIThread(GLIconTextureView.this::onRenderError);
                     break;
                 }
 
@@ -397,6 +405,10 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
         }
     }
 
+    protected boolean preferGles3() {
+        return type == Icon3D.TYPE_DIAMOND;
+    }
+
     private void initGL() {
 
         mEgl = (EGL10) EGLContext.getEGL();
@@ -450,7 +462,7 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
             throw new RuntimeException("eglConfig not initialized");
         }
         int[] attrib_list = {
-                EGL_CONTEXT_CLIENT_VERSION, 2, EGL10.EGL_NONE
+                EGL_CONTEXT_CLIENT_VERSION, preferGles3() ? 3 : 2, EGL10.EGL_NONE
         };
         mEglContext = mEgl.eglCreateContext(mEglDisplay,
                 eglConfig, EGL10.EGL_NO_CONTEXT, attrib_list);
@@ -582,7 +594,7 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
 
     public void scheduleIdleAnimation(long time) {
         AndroidUtilities.cancelRunOnUIThread(idleAnimation);
-        if (dialogIsVisible) {
+        if (dialogIsVisible || !idleAnimationEnabled) {
             return;
         }
         AndroidUtilities.runOnUIThread(idleAnimation, time);
@@ -592,9 +604,19 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
         AndroidUtilities.cancelRunOnUIThread(idleAnimation);
     }
 
+    public void setIdleAnimationEnabled(boolean enabled) {
+        idleAnimationEnabled = enabled;
+        if (enabled) {
+            scheduleIdleAnimation(idleDelay);
+        } else {
+            cancelIdleAnimation();
+            cancelAnimatons();
+        }
+    }
+
 
     protected void startIdleAnimation() {
-        if (!attached) {
+        if (!attached || !idleAnimationEnabled) {
             return;
         }
 

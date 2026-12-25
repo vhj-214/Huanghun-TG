@@ -4,8 +4,11 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
+import android.os.SystemClock;
 import android.util.Pair;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,16 +22,157 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ShadowSectionCell;
+import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.FiltersSetupActivity;
 
 import java.util.ArrayList;
 import java.util.Objects;
 
-public class SectionsScrollView extends ScrollView {
+/**
+ * Sections list; also the capture the official glass draws from
+ * ({@link IBlur3Capture}), with Huanghun's section backgrounds.
+ */
+public class SectionsScrollView extends ScrollView implements IBlur3Capture {
+
+    private static final long OVERSCROLL_CAPTURE_TIMEOUT_MS = 500L;
+
+    private boolean overscrolling;
+    private ArrayList<OnOverscrollChangedListener> overscrollListeners;
+    private final Runnable finishOverscroll = () -> setOverscrolling(false);
+    private final Matrix inverseMatrix = new Matrix();
+
+    public interface OnOverscrollChangedListener {
+        void onOverscrollChanged(boolean active);
+    }
+
+    public boolean hasActiveOverscroll() {
+        return overscrolling;
+    }
+
+    public void addOnOverscrollChangedListener(OnOverscrollChangedListener listener) {
+        if (listener == null) return;
+        if (overscrollListeners == null) {
+            overscrollListeners = new ArrayList<>();
+        }
+        if (!overscrollListeners.contains(listener)) {
+            overscrollListeners.add(listener);
+        }
+    }
+
+    public void removeOnOverscrollChangedListener(OnOverscrollChangedListener listener) {
+        if (overscrollListeners != null) {
+            overscrollListeners.remove(listener);
+        }
+    }
+
+    private void setOverscrolling(boolean overscrolling) {
+        if (this.overscrolling == overscrolling) return;
+        this.overscrolling = overscrolling;
+        invalidate();
+        if (overscrollListeners == null) return;
+        for (int i = overscrollListeners.size() - 1; i >= 0; i--) {
+            overscrollListeners.get(i).onOverscrollChanged(overscrolling);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(finishOverscroll);
+        setOverscrolling(false);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected boolean overScrollBy(
+            int deltaX, int deltaY,
+            int scrollX, int scrollY,
+            int scrollRangeX, int scrollRangeY,
+            int maxOverScrollX, int maxOverScrollY,
+            boolean isTouchEvent
+    ) {
+        final long targetScrollY = (long) scrollY + deltaY;
+        if (getOverScrollMode() != OVER_SCROLL_NEVER &&
+                (targetScrollY < 0L || targetScrollY > scrollRangeY)) {
+            setOverscrolling(true);
+            removeCallbacks(finishOverscroll);
+            postDelayed(finishOverscroll, OVERSCROLL_CAPTURE_TIMEOUT_MS);
+        }
+        return super.overScrollBy(
+                deltaX, deltaY,
+                scrollX, scrollY,
+                scrollRangeX, scrollRangeY,
+                maxOverScrollX, maxOverScrollY,
+                isTouchEvent
+        );
+    }
+
+    /**
+     * What is under the glass: the section backgrounds and the rows in
+     * {@code position} (this view's coordinates), drawn as this view draws them.
+     */
+    @Override
+    public void capture(Canvas canvas, RectF position) {
+        final long drawingTime = SystemClock.uptimeMillis();
+        if (hasActiveOverscroll() && getOverScrollMode() != OVER_SCROLL_NEVER) {
+            // Overscrolling transforms the whole view: capture it as drawn.
+            canvas.save();
+            try {
+                canvas.clipRect(position);
+                final Matrix matrix = getMatrix();
+                if (matrix.invert(inverseMatrix)) {
+                    canvas.concat(inverseMatrix);
+                }
+                canvas.translate(-getX(), -getY());
+                try {
+                    super.drawChild(canvas, this, drawingTime);
+                } catch (Throwable t) {
+                    FileLog.e(t);
+                }
+            } finally {
+                canvas.restore();
+            }
+            return;
+        }
+
+        final float scrollX = getScrollX();
+        final float scrollY = getScrollY();
+        final RectF captureRect = new RectF(position);
+        captureRect.offset(scrollX, scrollY);
+        canvas.save();
+        try {
+            canvas.clipRect(position);
+            canvas.translate(-scrollX, -scrollY);
+            drawSectionsBackgrounds(canvas);
+            canvas.translate(contentView.getX(), contentView.getY());
+            final float contentX = contentView.getX();
+            final float contentY = contentView.getY();
+            for (int i = 0; i < contentView.getChildCount(); i++) {
+                final View child = contentView.getChildAt(i);
+                if (child.getVisibility() != View.VISIBLE) continue;
+                final float childLeft = contentX + child.getX();
+                final float childTop = contentY + child.getY();
+                if (!captureRect.intersects(
+                        childLeft, childTop,
+                        childLeft + child.getWidth(), childTop + child.getHeight())) continue;
+                if (contentView instanceof SectionsLinearLayout) {
+                    // keeps the section corner clipping of the normal draw
+                    ((SectionsLinearLayout) contentView).drawChild(canvas, child, drawingTime);
+                } else {
+                    canvas.save();
+                    canvas.translate(child.getX(), child.getY());
+                    child.draw(canvas);
+                    canvas.restore();
+                }
+            }
+        } finally {
+            canvas.restore();
+        }
+    }
 
     private Theme.ResourcesProvider resourcesProvider;
     private LinearLayout contentView;

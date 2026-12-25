@@ -59,6 +59,7 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
     private LiquidGlassEffect liquidGlassEffect;
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    @Override
     public void setLiquidGlassEffectAllowed() {
         try {
             liquidGlassEffect = new LiquidGlassEffect(renderNodeFill);
@@ -123,15 +124,39 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
         renderNodeInvalidated = true;
     }
 
+    @Override
     public boolean hasDisplayList() {
         return renderNode.hasDisplayList();
+    }
+
+    @Override
+    public boolean shouldHaveDisplayList() {
+        return !boundProps.boundsWithPadding.isEmpty();
+    }
+
+    /** Records the display list now (the glass engine, after a capture), instead of on the next draw. */
+    @Override
+    public void buildDisplayList() {
+        if (boundProps.boundsWithPadding.isEmpty()) {
+            return;
+        }
+        if (!renderNode.hasDisplayList()) {
+            source.dispatchOnDrawablesRelativePositionChange();
+        }
+        updateDisplayList();
+        renderNodeInvalidated = false;
+    }
+
+    @Override
+    public boolean isInvalidated() {
+        return renderNodeInvalidated;
     }
 
     private void updateDisplayList() {
         final float offsetX = sourceOffsetX;
         final float offsetY = sourceOffsetY;
 
-        final boolean liquidGlassEnabled = LiteMode.isLiquidGlassEnabled();
+        final boolean liquidGlassEnabled = LiteMode.isLiquidGlassEnabled() && isLiquidGlassEffectAllowedByOwner();
         if (liquidGlassEffect == null && liquidGlassEnabled && Build.VERSION.SDK_INT >= 33) {
             setLiquidGlassEffectAllowed();
         } else if (liquidGlassEffect != null && !liquidGlassEnabled) {
@@ -236,6 +261,7 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
 
         if (!canvas.isHardwareAccelerated()) {
             drawSource(canvas, source);
+            drawRimOverlay(canvas);
             return;
         }
 
@@ -257,6 +283,7 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
         canvas.translate(boundProps.boundsWithPadding.left, boundProps.boundsWithPadding.top);
         canvas.drawRenderNode(renderNode);
         canvas.restore();
+        drawRimOverlay(canvas);
     }
 
     public void invalidateDisplayList() {
@@ -270,15 +297,14 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
         return this;
     }
 
+    // GlassDrawable.setAlpha is final and reports through here.
     @Override
-    public void setAlpha(int alpha) {
-        final int oldAlpha = getAlpha();
-
-        super.setAlpha(alpha);
-        renderNode.setAlpha(alpha / 255f);
+    protected void onAlphaChanged(int oldAlpha, int newAlpha) {
+        super.onAlphaChanged(oldAlpha, newAlpha);
+        renderNode.setAlpha(newAlpha / 255f);
         renderNodeInvalidated = true;
 
-        if (oldAlpha == 0 && alpha > 0) {
+        if (oldAlpha == 0 && newAlpha > 0) {
             source.dispatchOnDrawablesRelativePositionChange();
         }
     }

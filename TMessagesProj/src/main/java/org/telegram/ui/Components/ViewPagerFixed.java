@@ -111,6 +111,23 @@ public class ViewPagerFixed extends FrameLayout {
     private Rect rect = new Rect();
     private boolean allowDisallowInterceptTouch = true;
 
+    private final ArrayList<OnScrollListener> onScrollListeners = new ArrayList<>();
+
+    /** The pages moving, e.g. for the glass engine to follow what is under the glass. */
+    public interface OnScrollListener {
+        void onScrolled(int dx);
+    }
+
+    public void addOnScrollListener(@NonNull OnScrollListener listener) {
+        if (!onScrollListeners.contains(listener)) {
+            onScrollListeners.add(listener);
+        }
+    }
+
+    public void removeOnScrollListener(@NonNull OnScrollListener listener) {
+        onScrollListeners.remove(listener);
+    }
+
     public void onTabAnimationUpdate(boolean manual) {
 
     }
@@ -412,7 +429,16 @@ public class ViewPagerFixed extends FrameLayout {
     }
 
     protected void setTranslationX(View view, float tx) {
+        final int previousTranslationX = Math.round(view.getTranslationX());
         view.setTranslationX(tx);
+        if (view == viewPages[0] && !onScrollListeners.isEmpty()) {
+            final int dx = previousTranslationX - Math.round(tx);
+            if (dx != 0) {
+                for (int i = 0; i < onScrollListeners.size(); i++) {
+                    onScrollListeners.get(i).onScrolled(dx);
+                }
+            }
+        }
     }
 
     protected void invalidateBlur() {

@@ -5370,7 +5370,14 @@ public class Theme {
     public static final int key_walletStakingText2 = colorsCount++;
     public static final int key_wallet_staking_earned = colorsCount++;
     public static final int key_walletStakingEarnedGradient = colorsCount++;
+    public static final int key_wallet_comment = colorsCount++;
+    public static final int key_wallet_out_commentBorder = colorsCount++;
+    public static final int key_wallet_inputCurrency = colorsCount++;
     public static final int key_chat_topicPill = colorsCount++;
+    // Compact mode (official): the background the compact rows sit on, and the
+    // solid tint of an outgoing compact bubble. Appended, so no existing key shifts.
+    public static final int key_chat_compact_background = colorsCount++;
+    public static final int key_chat_compact_outBackground = colorsCount++;
 
     public static final String key_drawable_botInline = "drawableBotInline";
     public static final String key_drawable_botLink = "drawableBotLink";
@@ -5448,7 +5455,7 @@ public class Theme {
     private static SparseIntArray currentColorsNoAccent;
     private static SparseIntArray currentColors;
     private static SparseIntArray animatingColors;
-    private static boolean shouldDrawGradientIcons;
+    public static boolean shouldDrawGradientIcons;
 
     private static final ThreadLocal<float[]> hsvTemp1Local = new ThreadLocal<>();
     private static final ThreadLocal<float[]> hsvTemp2Local = new ThreadLocal<>();
@@ -5729,7 +5736,12 @@ public class Theme {
         registerFallbackColor(key_walletStakingText2, key_windowBackgroundWhiteGrayText2);
         registerFallbackColor(key_wallet_staking_earned, key_windowBackgroundWhiteGreenText2);
         registerFallbackColor(key_walletStakingEarnedGradient, key_windowBackgroundWhiteGreenText);
+        registerFallbackColor(key_wallet_comment, key_dialogBackgroundGray);
+        registerFallbackColor(key_wallet_out_commentBorder, key_divider);
+        registerFallbackColor(key_wallet_inputCurrency, key_color_green);
         registerFallbackColor(key_chat_topicPill, key_windowBackgroundGray);
+        registerFallbackColor(key_chat_compact_background, key_windowBackgroundWhite);
+        registerFallbackColor(key_chat_compact_outBackground, key_chat_outBubble);
 
         for (int i = 0; i < keys_avatar_background.length; i++) {
             themeAccentExclusionKeys.add(keys_avatar_background[i]);
@@ -7956,6 +7968,7 @@ public class Theme {
     }
 
     public static void refreshThemeColors(boolean bg, boolean messages) {
+        invalidateTheme();
         currentColors = currentColorsNoAccent.clone();
         shouldDrawGradientIcons = true;
         ThemeAccent accent = currentTheme.getAccent(false);
@@ -10978,7 +10991,12 @@ public class Theme {
             case "walletStakingText2": return getColor(key_walletStakingText2);
             case "wallet_staking_earned": return getColor(key_wallet_staking_earned);
             case "walletStakingEarnedGradient": return getColor(key_walletStakingEarnedGradient);
+            case "wallet_comment": return getColor(key_wallet_comment);
+            case "wallet_out_commentBorder": return getColor(key_wallet_out_commentBorder);
+            case "wallet_inputCurrency": return getColor(key_wallet_inputCurrency);
             case "chat_topicPill": return getColor(key_chat_topicPill);
+            case "chat_compact_background": return getColor(key_chat_compact_background);
+            case "chat_compact_outBackground": return getColor(key_chat_compact_outBackground);
             default: return 0;
         }
     }
@@ -12268,6 +12286,17 @@ public class Theme {
             }
             return DEFAULT;
         }
+    }
+
+    private static int themeGenerationId;
+
+    public static void invalidateTheme() {
+        themeGenerationId++;
+    }
+
+    /** Changes on every theme color update: an explicit {@link #invalidateTheme()} or a {@link ThemeBind} update pass. */
+    public static int getThemeGenerationId() {
+        return themeGenerationId + ThemeBind.generation();
     }
 
     public interface Colorable {
