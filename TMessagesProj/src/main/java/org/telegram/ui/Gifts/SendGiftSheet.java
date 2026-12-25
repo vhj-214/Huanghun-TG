@@ -89,6 +89,7 @@ import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.Stars.StarGiftSheet;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
+import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
 import xyz.nextalone.nagram.helper.LocalStarsHelper;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.PreviewView;
@@ -508,9 +509,9 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
                 messageEdit.editTextEmoji.closeKeyboard();
             }
             if (starGift != null) {
-                buyStarGiftFromServer();
+                buyStarGiftLocally();
             } else {
-                buyPremiumTier();
+                buyPremiumTierLocally();
             }
         });
 
@@ -707,6 +708,81 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         return starGift.stars
             + (upgrade ? starGift.upgrade_stars : 0)
             + (TextUtils.isEmpty(messageEdit.getText()) ? 0 : send_paid_messages_stars);
+    }
+
+
+    /**
+     * Huanghun local gift: the official confirmation sheet above (preview,
+     * message, anonymous, upgrade) is unchanged; confirming spends local
+     * Stars, mounts the gift on the recipient's profile locally (sender-side
+     * view only) and writes the sender's local gift record. No payment form
+     * is requested and the recipient is not notified.
+     */
+    private void buyStarGiftLocally() {
+        final long price = getLocalStarGiftPrice();
+        if (!LocalStarsHelper.spend(currentAccount, price)) {
+            button.setLoading(false);
+            BulletinFactory.of(topBulletinContainer, resourcesProvider)
+                .createSimpleBulletin(R.raw.error, getString(R.string.GiftLocalStarsNotEnough))
+                .show();
+            return;
+        }
+        final String senderName = anonymous ? "" : UserObject.getUserName(
+            UserConfig.getInstance(currentAccount).getCurrentUser());
+        LocalProfileGiftHelper.addLocalGift(dialogId, starGift, senderName);
+        LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, dialogId);
+        LocalGiftLedger.record(currentAccount, LocalGiftLedger.TYPE_STAR_GIFT, dialogId, name,
+            starGift.id, starGift.title, 0, price, anonymous,
+            getMessage() != null ? getMessage().text : null);
+        finishLocalGift(getString(R.string.GiftLocalSent));
+    }
+
+    /**
+     * Huanghun local Premium gift: same confirmation sheet, confirming spends
+     * local Stars (the server's Stars price when it gave one) and records the
+     * gift locally. No real payment is made and the recipient's Premium is
+     * not actually activated.
+     */
+    private void buyPremiumTierLocally() {
+        final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
+        if (user == null || premiumTier == null) {
+            button.setLoading(false);
+            return;
+        }
+        final long price = LocalGiftLedger.premiumStarsPrice(
+            premiumTier.getMonths(), premiumTier.getStarsPrice());
+        if (!LocalStarsHelper.spend(currentAccount, price)) {
+            button.setLoading(false);
+            BulletinFactory.of(topBulletinContainer, resourcesProvider)
+                .createSimpleBulletin(R.raw.error, getString(R.string.GiftLocalStarsNotEnough))
+                .show();
+            return;
+        }
+        LocalGiftLedger.record(currentAccount, LocalGiftLedger.TYPE_PREMIUM, dialogId, name,
+            0, null, premiumTier.getMonths(), price, false,
+            getMessage() != null ? getMessage().text : null);
+        MessagesController.getInstance(currentAccount).getMainSettings().edit()
+            .putBoolean("show_gift_for_" + dialogId, true)
+            .putBoolean(Calendar.getInstance().get(Calendar.YEAR) + "show_gift_for_" + dialogId, true)
+            .apply();
+        finishLocalGift(getString(R.string.GiftLocalPremiumSent));
+        AndroidUtilities.runOnUIThread(
+            () -> PremiumPreviewGiftSentBottomSheet.show(new ArrayList<>(Arrays.asList(user))), 250);
+    }
+
+    private void finishLocalGift(CharSequence bulletinText) {
+        if (LaunchActivity.instance != null && LaunchActivity.instance.getFireworksOverlay() != null) {
+            LaunchActivity.instance.getFireworksOverlay().start(true);
+        }
+        if (closeParentSheet != null) {
+            closeParentSheet.run();
+        }
+        AndroidUtilities.hideKeyboard(messageEdit);
+        dismiss();
+        final BulletinFactory bulletinFactory = getParentBulletinFactory();
+        if (bulletinFactory != null) {
+            bulletinFactory.createSimpleBulletin(R.raw.contact_check, bulletinText).show();
+        }
     }
 
     private void buyStarGiftFromServer() {

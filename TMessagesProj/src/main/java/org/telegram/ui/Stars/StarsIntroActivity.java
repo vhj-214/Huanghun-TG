@@ -147,6 +147,8 @@ import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.Components.ViewPagerFixed;
 import org.telegram.ui.Components.spoilers.SpoilerEffect2;
 import org.telegram.ui.Gifts.GiftSheet;
+import org.telegram.ui.Gifts.LocalGiftLedger;
+import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
 import org.telegram.ui.GradientHeaderActivity;
 import org.telegram.ui.ImageReceiverSpan;
 import org.telegram.ui.LaunchActivity;
@@ -5633,9 +5635,17 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         }
         linearLayout.addView(tableView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 17, 0, 12));
 
+        // Huanghun: a sold-out collectible can still be bought locally; it is
+        // mounted into the buyer's own profile gifts, sender-side only.
+        final LinearLayout buttonsLayout = new LinearLayout(context);
+        buttonsLayout.setOrientation(LinearLayout.HORIZONTAL);
+        final ButtonWithCounterView localBuyButton = new ButtonWithCounterView(context, resourcesProvider);
+        localBuyButton.setText(getString(R.string.GiftLocalBuy), false);
+        buttonsLayout.addView(localBuyButton, LayoutHelper.createLinear(0, 48, 1.0f, 0, 0, 6, 0));
         ButtonWithCounterView button = new ButtonWithCounterView(context, resourcesProvider);
         button.setText(getString(R.string.OK), false);
-        linearLayout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        buttonsLayout.addView(button, LayoutHelper.createLinear(0, 48, 1.0f, 6, 0, 0, 0));
+        linearLayout.addView(buttonsLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
 
         b.setCustomView(linearLayout);
         sheet[0] = b.create();
@@ -5643,6 +5653,29 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
         button.setOnClickListener(v -> {
             sheet[0].dismiss();
+        });
+        localBuyButton.setOnClickListener(v -> {
+            if (!LocalStarsHelper.spend(currentAccount, gift.stars)) {
+                BulletinFactory.of(sheet[0].topBulletinContainer, resourcesProvider)
+                    .createSimpleBulletin(R.raw.error, getString(R.string.GiftLocalStarsNotEnough))
+                    .show();
+                return;
+            }
+            final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
+            LocalProfileGiftHelper.addLocalGift(selfId, gift, "");
+            LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, selfId);
+            LocalGiftLedger.record(currentAccount, LocalGiftLedger.TYPE_LOCAL_BUY, selfId, null,
+                gift.id, gift.title, 0, gift.stars, false, null);
+            if (LaunchActivity.instance != null && LaunchActivity.instance.getFireworksOverlay() != null) {
+                LaunchActivity.instance.getFireworksOverlay().start(true);
+            }
+            sheet[0].dismiss();
+            final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
+            if (lastFragment != null) {
+                BulletinFactory.of(lastFragment)
+                    .createSimpleBulletin(R.raw.contact_check, getString(R.string.GiftLocalBought))
+                    .show();
+            }
         });
 
         sheet[0].fixNavigationBar();

@@ -2650,6 +2650,20 @@ public class StarsController {
 
         final String name = DialogObject.getName(currentAccount, dialogId);
 
+        if (useLocalPayment) {
+            // Purely local: no payment form (the server would refuse sold-out
+            // or limited gifts there), just the local Stars spend and mount.
+            final long stars = gift.stars + (upgraded ? gift.upgrade_stars : 0);
+            if (!LocalStarsHelper.spend(currentAccount, stars)) {
+                if (whenDone != null) {
+                    whenDone.run(false, "BALANCE_TOO_LOW");
+                }
+                return;
+            }
+            completeLocalStarGiftPurchase(gift, dialogId, stars, whenDone);
+            return;
+        }
+
         final TLRPC.TL_inputInvoiceStarGift inputInvoice = new TLRPC.TL_inputInvoiceStarGift();
         inputInvoice.hide_name = anonymous;
         inputInvoice.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);

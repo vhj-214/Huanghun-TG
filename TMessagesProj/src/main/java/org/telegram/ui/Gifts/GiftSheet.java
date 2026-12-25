@@ -624,7 +624,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                         }));
                         return;
                     }
-                    if (gift.require_premium && !UserConfig.getInstance(currentAccount).isPremium()) {
+                    if (gift.require_premium && !UserConfig.getInstance(currentAccount).isPremiumOrLocal()) {
                         final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
                         if (fragment == null) return;
                         PremiumPreviewBottomSheet sheet = new PremiumPreviewBottomSheet(fragment, currentAccount, null, null, gift, resourcesProvider);
@@ -866,6 +866,15 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                             .build());
                 }
             }
+            if (premiumTiers.isEmpty()) {
+                // Stars-only options (including the local fallback catalog):
+                // the tier is its own Stars option.
+                for (TLRPC.TL_premiumGiftCodeOption option : options) {
+                    if ("XTR".equalsIgnoreCase(option.currency)) {
+                        premiumTiers.add(new GiftPremiumBottomSheet.GiftTier(option, option));
+                    }
+                }
+            }
             if (BuildVars.useInvoiceBilling()) {
                 for (GiftPremiumBottomSheet.GiftTier tier : premiumTiers) {
                     tier.setPricePerMonthRegular(pricePerMonthMax);
@@ -903,12 +912,25 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             BoostRepository.loadGiftOptions(currentAccount, null, paymentOptions -> {
                 if (getContext() == null || !isShown()) return;
                 options = BoostRepository.filterGiftOptions(paymentOptions, 1);
-                options = BoostRepository.filterGiftOptionsByBilling(options);
-                if (!options.isEmpty()) {
-                    updatePremiumTiers();
-                    if (adapter != null) {
-                        adapter.update(true);
+                // Huanghun gifts complete locally, so do not hide tiers whose
+                // store product Google Billing cannot resolve on this build.
+                if (options.isEmpty()) {
+                    // Local catalog fallback: the 3/6/12-month tiers priced in
+                    // local Stars, so the cards always show and can be bought
+                    // locally even when the server options cannot be loaded.
+                    options = new ArrayList<>();
+                    for (int months : new int[]{3, 6, 12}) {
+                        TLRPC.TL_premiumGiftCodeOption option = new TLRPC.TL_premiumGiftCodeOption();
+                        option.users = 1;
+                        option.months = months;
+                        option.currency = "XTR";
+                        option.amount = LocalGiftLedger.premiumStarsPrice(months, 0);
+                        options.add(option);
                     }
+                }
+                updatePremiumTiers();
+                if (adapter != null) {
+                    adapter.update(true);
                 }
             });
         }
