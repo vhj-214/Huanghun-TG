@@ -221,6 +221,15 @@ public class BlurredBackgroundProviderImpl {
     }
 
     public static BlurredBackgroundProvider topPanelChatActivity(Theme.ResourcesProvider resourcesProvider) {
+        // Liquid glass: the chat top chrome (title pill, back/phone/menu
+        // buttons, pinned-message and translate bars in the top panel) uses
+        // the same transparent material as the chat list's folder tabs and
+        // the News tabs. The previous chat_topPanelBackground fill at 0.20
+        // alpha over a 0.50 backdrop read as a near-opaque blue-grey plate
+        // and hid the wallpaper. Glass off keeps the previous surface.
+        if (LiteMode.isLiquidGlassEnabled()) {
+            return mainNavigationTransparentGlass(resourcesProvider);
+        }
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     final int colorBg = Theme.getColor(isDark
@@ -284,6 +293,19 @@ public class BlurredBackgroundProviderImpl {
     }
 
     public static BlurredBackgroundProvider topPanelChatActivityTags(Theme.ResourcesProvider resourcesProvider) {
+        if (LiteMode.isLiquidGlassEnabled()) {
+            // Same transparent material as topPanelChatActivity, without the
+            // rim/shadow the tags row never had.
+            return new BlurredBackgroundProviderBuilder(resourcesProvider)
+                .setBackgroundColor((r, isDark) -> 0x00000000)
+                .setLiquidGlassTintColor((r, isDark) -> HuanghunLiquidGlass.tintColor(0xFFFFFFFF, isDark))
+                .setStrokeColorTop(0, 0)
+                .setStrokeColorBottom(0, 0)
+                .setShadowColor(0, 0)
+                .setShadowLayer(0, 0, 0)
+                .setStrokeWidth(0, 0)
+                .build();
+        }
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final int colorBg = Theme.getColor(isDark
