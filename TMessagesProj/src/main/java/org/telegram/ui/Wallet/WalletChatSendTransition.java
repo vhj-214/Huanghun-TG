@@ -129,9 +129,9 @@ public final class WalletChatSendTransition {
         updateSourceBounds();
         position(from.centerX(), from.centerY(), from.width());
         ChatActionCell cell = chat.findWalletSendLanding(transaction);
-        if (cell != null && cell.getWidth() > 0) {
+        if (cell != null && cell.walletActionLayout != null && cell.getWidth() > 0) {
             if (landing != cell) {
-                if (landing != null) landing.walletActionLayout.holdDiamondForFlight(false);
+                if (landing != null && landing.walletActionLayout != null) landing.walletActionLayout.holdDiamondForFlight(false);
                 landing = cell;
             }
             View target = landing.walletActionLayout.getDiamondSurface();
@@ -174,10 +174,10 @@ public final class WalletChatSendTransition {
         // RecyclerView can replace a cell while the transfer changes from pending to sent.
         ChatActionCell cell = chat.findWalletSendLanding(transaction);
         if (cell != landing) {
-            landing.walletActionLayout.holdDiamondForFlight(false);
+            if (landing.walletActionLayout != null) landing.walletActionLayout.holdDiamondForFlight(false);
             landing = cell;
         }
-        if (landing == null || renderFailed) {
+        if (landing == null || landing.walletActionLayout == null || renderFailed) {
             to.setEmpty();
             diamond.setAlpha(0f);
             coolDiamond.setAlpha(0f);
@@ -247,7 +247,7 @@ public final class WalletChatSendTransition {
         if (coolDiamond == null) return;
         float yaw = diamond.getFlightYaw();
         float pitch = diamond.getFlightPitch();
-        if (landing != null) {
+        if (landing != null && landing.walletActionLayout != null) {
             float blend = Math.max(0f, Math.min(1f, (progress - .55f) / .45f));
             blend = blend * blend * (3f - 2f * blend);
             yaw += (float) Math.IEEEremainder(landing.walletActionLayout.getFlightYaw() - yaw, Math.PI * 2) * blend;
@@ -268,7 +268,7 @@ public final class WalletChatSendTransition {
         finished = true;
         overlay.removeCallbacks(awaitLanding);
         diamond.whenReady(null);
-        if (landing != null) {
+        if (landing != null && landing.walletActionLayout != null) {
             landing.walletActionLayout.holdDiamondForFlight(false);
             if (landed && progress >= 1f && !to.isEmpty() && landing.isAttachedToWindow()
                     && GramWallet.messageMatchesTransaction(landing.getMessageObject(), transaction)) {

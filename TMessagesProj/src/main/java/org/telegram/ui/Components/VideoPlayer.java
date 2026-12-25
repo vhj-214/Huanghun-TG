@@ -114,6 +114,16 @@ import xyz.nextalone.nagram.NaConfig;
 @SuppressLint("NewApi")
 public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsListener, NotificationCenter.NotificationCenterDelegate {
 
+    /**
+     * Since media3 1.11 the playback loop is scheduled dynamically and, for audio, runs only when
+     * the AudioTrack needs data, so getCurrentPosition() advances in coarse steps.
+     * Progress bars poll the position every frame, so they need the loop on a fixed interval.
+     * (Fully qualified: this class otherwise uses the in-tree exoplayer2 package.)
+     */
+    public static androidx.media3.exoplayer.ExoPlayer.Builder withSteadyPositionUpdates(androidx.media3.exoplayer.ExoPlayer.Builder builder) {
+        return builder.experimentalSetDynamicSchedulingEnabled(false);
+    }
+
     private static int lastPlayerId = 0;
     public final int playerId = lastPlayerId++;
     public static final HashSet<Integer> activePlayers = new HashSet<>();

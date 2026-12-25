@@ -5378,6 +5378,8 @@ public class Theme {
     // solid tint of an outgoing compact bubble. Appended, so no existing key shifts.
     public static final int key_chat_compact_background = colorsCount++;
     public static final int key_chat_compact_outBackground = colorsCount++;
+    public static final int key_chat_compact_sideButtonIcon = colorsCount++;
+    public static final int key_chat_compact_botButtonText = colorsCount++;
 
     public static final String key_drawable_botInline = "drawableBotInline";
     public static final String key_drawable_botLink = "drawableBotLink";
@@ -5487,6 +5489,8 @@ public class Theme {
         fallbackKeys.put(key_chat_inAudioCacheSeekbar, key_chat_inAudioSeekbar);
         fallbackKeys.put(key_chat_outAudioCacheSeekbar, key_chat_outAudioSeekbar);
         fallbackKeys.put(key_chat_emojiSearchBackground, key_chat_emojiPanelStickerPackSelector);
+        fallbackKeys.put(key_chat_compact_sideButtonIcon, key_chat_serviceText);
+        fallbackKeys.put(key_chat_compact_botButtonText, key_chat_botButtonText);
         fallbackKeys.put(key_location_sendLiveLocationIcon, key_location_sendLocationIcon);
         fallbackKeys.put(key_changephoneinfo_image2, key_featuredStickers_addButton);
         fallbackKeys.put(key_graySectionText, key_windowBackgroundWhiteGrayText2);

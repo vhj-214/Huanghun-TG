@@ -155,11 +155,11 @@ public class VoIPEglBase implements EglBase14 {
         return heightArray[0];
     }
 
-    @Override
     public void releaseSurface() {
         releaseSurface(false);
     }
 
+    @Override
     public void releaseSurface(boolean background) {
         if (background) {
             if (eglSurfaceBackground != EGL14.EGL_NO_SURFACE) {
@@ -226,16 +226,15 @@ public class VoIPEglBase implements EglBase14 {
         }
     }
 
-    @Override
     public void swapBuffers() {
         swapBuffers(false);
     }
 
-    @Override
     public void swapBuffers(long timeStampNs) {
         swapBuffers(timeStampNs, false);
     }
 
+    @Override
     public void swapBuffers(boolean background) {
         checkIsNotReleased();
         EGLSurface surface = background ? eglSurfaceBackground : eglSurface;
@@ -247,6 +246,7 @@ public class VoIPEglBase implements EglBase14 {
         }
     }
 
+    @Override
     public void swapBuffers(long timeStampNs, boolean background) {
         checkIsNotReleased();
         EGLSurface surface = background ? eglSurfaceBackground : eglSurface;

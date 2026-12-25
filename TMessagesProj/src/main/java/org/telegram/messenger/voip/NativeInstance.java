@@ -37,6 +37,36 @@ public class NativeInstance {
         public int[] ssrcs;
     }
 
+    public interface BroadcastStateCallback {
+        /** Called on a native thread: whether the call's broadcast plays (listener or unified format). */
+        void onBroadcastStateChanged(boolean playing, boolean isUnified);
+    }
+
+    private BroadcastStateCallback broadcastStateCallback;
+
+    public void setBroadcastStateCallback(BroadcastStateCallback callback) {
+        broadcastStateCallback = callback;
+    }
+
+    private void onBroadcastStateChanged(boolean playing, boolean isUnified) {
+        final BroadcastStateCallback callback = broadcastStateCallback;
+        if (callback != null) {
+            callback.onBroadcastStateChanged(playing, isUnified);
+        }
+    }
+
+    /**
+     * A listener-audio part read without decoding: its duration in ms, then one
+     * "\n<endpointId>=<video channel>" per mapped endpoint; null when it is not one.
+     */
+    public static native String probeListenerAudio(byte[] data, int length);
+    /** Opens a listener video part for its endpoint's tile. */
+    public native void deliverListenerVideo(long timestampMs, byte[] data, int length);
+    /** Decodes the part and queues it in the call's broadcast audio core. */
+    public native boolean deliverListenerAudio(long timestampMs, byte[] data, int length);
+    /** The playhead enters the segment at startUs (System.nanoTime() / 1000), offsetMs into it. */
+    public native boolean playListenerAudio(long timestampMs, long startUs, int offsetMs);
+
     public interface PayloadCallback {
         void run(int ssrc, String value);
     }
@@ -210,10 +240,109 @@ public class NativeInstance {
 
     public native void onMediaDescriptionAvailable(long taskPtr, VoIPService.RequestedParticipant[] ssrcs);
     public native void setNoiseSuppressionEnabled(boolean value);
+    /** Live captions: keep the incoming audio of group call participants, and the own microphone's (as recorded, under
+     *  ssrc 0), 16 kHz mono, for {@link #readIncomingAudio}. */
+    public static void setIncomingAudioCapture(boolean enabled) {
+        // the own microphone comes from the recorder itself, so tgcalls stays untouched
+        ownAudioCapture = enabled;
+        updateRecordedSamplesCallback();
+        setIncomingAudioCaptureNative(enabled);
+    }
+
+    /*
+     * The own microphone's level in a private call. tgcalls reports only the peer's level there
+     * (InstanceV2 has no own one), so it is measured on the recorded samples, as tgcalls's
+     * AudioCapturePostProcessor did: the peak of every 1200 samples, over 8000.
+     */
+    private static volatile boolean ownAudioCapture;
+    private static volatile boolean ownAudioLevelMeter;
+    private static volatile float ownAudioLevel;
+    private static int ownPeak, ownPeakCount;
+
+    /** Measure the own microphone's level from the recorder (a private call); off clears it. */
+    public static void setOwnAudioLevelMeter(boolean enabled) {
+        ownAudioLevelMeter = enabled;
+        if (!enabled) {
+            ownAudioLevel = 0;
+        }
+        updateRecordedSamplesCallback();
+    }
+
+    /** The own microphone's latest level, 0 without the meter or without samples from the recorder. */
+    public static float getOwnAudioLevel() {
+        return ownAudioLevelMeter ? ownAudioLevel : 0;
+    }
+
+    private static synchronized void updateRecordedSamplesCallback() {
+        CallAudioDevice.setOnRecordedSamples(ownAudioCapture || ownAudioLevelMeter ? NativeInstance::onRecordedSamples : null);
+    }
+
+    // the recorder's thread
+    private static void onRecordedSamples(byte[] data, int sampleRate, int channels) {
+        if (ownAudioLevelMeter) {
+            measureOwnLevel(data, Math.max(1, channels));
+        }
+        if (ownAudioCapture) {
+            pushOwnAudio(data, sampleRate, channels);
+        }
+    }
+
+    private static void measureOwnLevel(byte[] data, int channels) {
+        // little-endian PCM16; the first channel
+        final int step = 2 * channels;
+        for (int i = 0; i + 1 < data.length; i += step) {
+            final int sample = Math.abs((short) ((data[i] & 0xff) | (data[i + 1] << 8)));
+            if (sample > ownPeak) {
+                ownPeak = sample;
+            }
+            if (++ownPeakCount >= 1200) {
+                ownAudioLevel = ownPeak / 8000f;
+                ownPeak = 0;
+                ownPeakCount = 0;
+            }
+        }
+    }
+    private static native void setIncomingAudioCaptureNative(boolean enabled);
+    private static native void pushOwnAudio(byte[] data, int sampleRate, int channels);
+    /** The incoming audio since the last call: [ssrc int32, samples int32, PCM16 x samples] per participant, little-endian; null if none. */
+    public static native byte[] readIncomingAudio();
     public native void activateVideoCapturer(long videoCapturer);
     public native void clearVideoCapturer();
+    // NOTE: unlike official, the native names keep this tree's JNI symbols
+    // (Java_..._NativeInstance_addIncomingVideoOutput / removeIncomingVideoOutput);
+    // renaming them to official's *Native would break the existing JNI binding.
+    // The endpoint->sink registry official maintains in its Java wrapper is kept
+    // here and fed by VoIPService via register/forgetIncomingVideoSink.
     public native long addIncomingVideoOutput(int quality, String endpointId, SsrcGroup[] ssrcGroups, VideoSink remoteSink, long userId);
     public native void removeIncomingVideoOutput(long nativeRemoteSink);
+
+    // The UI's sink per endpoint, for broadcast tiles decoded in Java.
+    private final java.util.HashMap<String, VideoSink> incomingSinks = new java.util.HashMap<>();
+
+    public void registerIncomingVideoSink(String endpointId, VideoSink remoteSink) {
+        synchronized (incomingSinks) {
+            if (endpointId != null && remoteSink != null) {
+                incomingSinks.put(endpointId, remoteSink);
+            }
+        }
+    }
+
+    public void forgetIncomingVideoSink(String endpointId) {
+        synchronized (incomingSinks) {
+            if (endpointId == null) {
+                incomingSinks.clear();
+            } else {
+                incomingSinks.remove(endpointId);
+            }
+        }
+    }
+
+    /** The sink the UI registered for the endpoint, or null. Any thread. */
+    public VideoSink getIncomingVideoSink(String endpointId) {
+        synchronized (incomingSinks) {
+            return incomingSinks.get(endpointId);
+        }
+    }
     public native void setVideoEndpointQuality(String endpointId, int quality);
     public native void setGlobalServerConfig(String serverConfigJson);
     public native void setBufferSize(int size);

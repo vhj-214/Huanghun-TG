@@ -476,21 +476,14 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
             if (cell.drawInstantView && !cell.instantButtonRect.isEmpty()) {
                 info.addChild(cell, INSTANT_VIEW);
             }
-            if (cell.contact != null && cell.contact.visible && cell.contactRect != null && !cell.contactRect.isEmpty()) {
+            // This tree's ChatMessageCell has no `contact` object (official does); the
+            // contact buttons live in its private contactButtons/drawContact* fields, so
+            // only the CONTACT node itself can be exposed here. The CONTACT_VIEW/ADD/
+            // MESSAGE actions below still work if invoked. Restoring the sub-button
+            // nodes needs those fields widened or a cell.contact host.
+            if (cell.currentMessageObject != null && cell.currentMessageObject.type == MessageObject.TYPE_CONTACT
+                    && cell.contactRect != null && !cell.contactRect.isEmpty()) {
                 info.addChild(cell, CONTACT);
-                if (cell.contact.buttons != null && cell.contact.buttons.size() > 1) {
-                    for (ChatMessageCell.InstantViewButton instantViewButton : cell.contact.buttons) {
-                        if (cell.contact.drawView && instantViewButton.type == ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_VIEW && !instantViewButton.rect.isEmpty()) {
-                            info.addChild(cell, CONTACT_VIEW);
-                        }
-                        if (cell.contact.drawAdd && instantViewButton.type == ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_ADD && !instantViewButton.rect.isEmpty()) {
-                            info.addChild(cell, CONTACT_ADD);
-                        }
-                        if (cell.contact.drawSendMessage && instantViewButton.type == ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_SEND_MESSAGE && !instantViewButton.rect.isEmpty()) {
-                            info.addChild(cell, CONTACT_MESSAGE);
-                        }
-                    }
-                }
             }
             if (cell.commentLayout != null) {
                 info.addChild(cell, COMMENT);
@@ -748,12 +741,8 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                     info.setText(cell.titleLayout.getText());
                 }
                 info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
-                cell.contactRect.round(rect);
-                if (cell.contact != null && cell.contact.buttons != null && cell.contact.buttons.size() > 1) {
-                    ChatMessageCell.InstantViewButton instantViewButton = cell.contact.buttons.get(0);
-                    if (!instantViewButton.rect.isEmpty()) {
-                        rect.set(rect.left, rect.top, rect.right, (int) (rect.bottom - instantViewButton.rect.height()));
-                    }
+                if (cell.contactRect != null) {
+                    cell.contactRect.round(rect);
                 }
                 info.setBoundsInParent(rect);
                 if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
@@ -771,25 +760,24 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                 } else {
                     requiredType = ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_SEND_MESSAGE;
                 }
-                for (int i = 0; cell.contact != null && i < cell.contact.buttons.size(); i++) {
-                    ChatMessageCell.InstantViewButton instantViewButton = cell.contact.buttons.get(i);
-                    if (instantViewButton.type == requiredType) {
-                        info.setClassName("android.widget.Button");
-                        info.setEnabled(true);
-                        if (instantViewButton.layout != null) {
-                            info.setText(instantViewButton.layout.getText());
-                        }
-                        info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
-                        instantViewButton.rect.round(rect);
-                        info.setBoundsInParent(rect);
-                        if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
-                            cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
-                        }
-                        rect.offset(pos[0], pos[1]);
-                        info.setBoundsInScreen(rect);
-                        info.setClickable(true);
-                        break;
+                // No accessible contact-button list in this tree (see CONTACT above):
+                // describe the action over the whole contact rect. requiredType is
+                // dispatched in performAction.
+                if (cell.contactRect != null && !cell.contactRect.isEmpty()) {
+                    info.setClassName("android.widget.Button");
+                    info.setEnabled(true);
+                    if (cell.titleLayout != null) {
+                        info.setText(cell.titleLayout.getText());
                     }
+                    info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    cell.contactRect.round(rect);
+                    info.setBoundsInParent(rect);
+                    if (cell.accessibilityVirtualViewBounds.get(virtualViewId) == null || !cell.accessibilityVirtualViewBounds.get(virtualViewId).equals(rect)) {
+                        cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                    }
+                    rect.offset(pos[0], pos[1]);
+                    info.setBoundsInScreen(rect);
+                    info.setClickable(true);
                 }
             } else if (virtualViewId == SHARE) {
                 info.setClassName("android.widget.ImageButton");
@@ -884,7 +872,7 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                 info.setText(cell.currentMessageObject.isVoiceTranscriptionOpen() ? getString("AccActionCloseTranscription", R.string.AccActionCloseTranscription) : getString("AccActionOpenTranscription", R.string.AccActionOpenTranscription));
                 info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
                 if (cell.transcribeButton != null) {
-                    rect.set((int) cell.ensureAudio().transcribeX, (int) cell.ensureAudio().transcribeY, (int) (cell.ensureAudio().transcribeX + cell.transcribeButton.width()), (int) (cell.ensureAudio().transcribeY + cell.transcribeButton.height()));
+                    rect.set(cell.transcribeButton.getBounds());
                 }
                 info.setBoundsInParent(rect);
                 rect.offset(pos[0], pos[1]);

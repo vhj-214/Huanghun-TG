@@ -396,6 +396,14 @@ public class JavaAudioDeviceModule implements AudioDeviceModule {
     }
   }
 
+  /**
+   * Official sdk entry point. This tree's native creator takes no webrtc::Environment,
+   * so webrtcEnvRef cannot be forwarded; the module is created by the existing native path.
+   */
+  public long getNative(long webrtcEnvRef) {
+    return getNativeAudioDeviceModulePointer();
+  }
+
   @Override
   public void release() {
     synchronized (nativeLock) {

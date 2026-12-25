@@ -323,6 +323,11 @@ public class TranscribeButton {
         this.diameter = this.radius * 2;
     }
     
+    /** Current bounds as set by {@link #setBounds}; do not mutate. */
+    public android.graphics.Rect getBounds() {
+        return bounds;
+    }
+
     public int width() {
         return this.bounds.width();
     }

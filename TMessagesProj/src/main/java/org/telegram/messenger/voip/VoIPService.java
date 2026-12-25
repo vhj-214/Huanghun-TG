@@ -615,6 +615,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		@Override
 		protected void entryRemoved(boolean evicted, String key, ProxyVideoSink oldValue, ProxyVideoSink newValue) {
 			super.entryRemoved(evicted, key, oldValue, newValue);
+			tgVoip[CAPTURE_DEVICE_CAMERA].forgetIncomingVideoSink(key);
 			tgVoip[CAPTURE_DEVICE_CAMERA].removeIncomingVideoOutput(oldValue.nativeInstance);
 		}
 	};
@@ -712,6 +713,11 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 			if (background != null) {
 				background.onFrame(frame);
 			}
+		}
+
+		/** Nothing receives its frames: no call UI renderer and no background receiver. */
+		synchronized public boolean isUnused() {
+			return target == null && background == null;
 		}
 
 		synchronized public void setTarget(VideoSink newTarget) {
@@ -1473,6 +1479,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		}
 		remoteSinks.put(endpointId, sink);
 		sink.nativeInstance = tgVoip[CAPTURE_DEVICE_CAMERA].addIncomingVideoOutput(QUALITY_MEDIUM, endpointId, createSsrcGroups(screencast ? participant.presentation : participant.video), sink, DialogObject.getPeerDialogId(participant.peer));
+		tgVoip[CAPTURE_DEVICE_CAMERA].registerIncomingVideoSink(endpointId, sink);
 		return sink;
 	}
 
@@ -1509,11 +1516,13 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		if (presentation) {
 			ProxyVideoSink sink = remoteSinks.remove(participant.presentationEndpoint);
 			if (sink != null) {
+				tgVoip[CAPTURE_DEVICE_CAMERA].forgetIncomingVideoSink(participant.presentationEndpoint);
 				tgVoip[CAPTURE_DEVICE_CAMERA].removeIncomingVideoOutput(sink.nativeInstance);
 			}
 		} else {
 			ProxyVideoSink sink = remoteSinks.remove(participant.videoEndpoint);
 			if (sink != null) {
+				tgVoip[CAPTURE_DEVICE_CAMERA].forgetIncomingVideoSink(participant.videoEndpoint);
 				tgVoip[CAPTURE_DEVICE_CAMERA].removeIncomingVideoOutput(sink.nativeInstance);
 			}
 		}

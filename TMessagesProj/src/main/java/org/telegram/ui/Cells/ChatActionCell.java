@@ -148,6 +148,7 @@ import org.telegram.ui.Stories.StoriesUtilities;
 import org.telegram.ui.Stories.UploadingDotsSpannable;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Stories.recorder.PreviewView;
+import org.telegram.ui.Wallet.WalletActionLayout;
 import org.telegram.ui.community.CommunityUtils;
 
 import java.util.ArrayList;
@@ -370,6 +371,8 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
     public SuggestBirthdayActionLayout birthdayLayout;
 
     private MessageObject currentMessageObject;
+    /** Official wallet card layout; null while the wallet action layout is not integrated/enabled here. Callers must null-check. */
+    public WalletActionLayout walletActionLayout;
     private int customDate;
     private CharSequence customText;
     private GiftSheet.CardBackground cardBackground;
