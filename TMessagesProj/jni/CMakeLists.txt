@@ -57,6 +57,31 @@ set_target_properties(tde2e PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}
 add_library(tdutils STATIC IMPORTED)
 set_target_properties(tdutils PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/tde2e/${ANDROID_ABI}/libtdutils.a)
 
+# Official 13.4.6 Rust bundle: tlottie, tinyasr, tinylid, Wallet Engine (gram-wallet), MTProto engine
+# and twidget_client in one prebuilt archive (prebuild/build_rust_bundle.sh upstream; commits in
+# prebuild/include/RUST_BUNDLE_COMMITS). Only the tinyasr/tinylid JNI bridges and the wallet engine
+# are wired into ${NATIVE_LIB} below; the MTProto/twidget parts stay unreferenced (gc-sections).
+add_library(tgrust STATIC IMPORTED)
+set_target_properties(tgrust PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtgrust.a)
+
+# Wallet Engine: generated UniFFI C++20 wrapper over its scaffolding in tgrust. C++20/exceptions/RTTI
+# are kept local to these targets (the legacy JNI sources build as C++14); -std= here comes after
+# CMAKE_CXX_FLAGS on the command line, so it wins for these files only (same trick as prisma's c++17).
+set(WALLET_ENGINE_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/prebuild/include/wallet-engine)
+add_library(wallet_engine_cpp STATIC
+        ${WALLET_ENGINE_INCLUDE_DIR}/wallet_engine.cpp
+        ${WALLET_ENGINE_INCLUDE_DIR}/gram_wallet.cpp)
+target_compile_options(wallet_engine_cpp PRIVATE -std=c++20 -fexceptions -frtti -ffunction-sections -fdata-sections)
+target_include_directories(wallet_engine_cpp PUBLIC ${WALLET_ENGINE_INCLUDE_DIR})
+target_link_libraries(wallet_engine_cpp PUBLIC tgrust dl m)
+
+# JNI bridge as an OBJECT library so its entry points land in the existing tmessages .so.
+add_library(wallet_engine_jni OBJECT wallet/WalletEngineBridge.cpp wallet/GramWalletAdapter.cpp)
+target_compile_options(wallet_engine_jni PRIVATE -std=c++20 -fexceptions -frtti)
+set_target_properties(wallet_engine_jni PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(wallet_engine_jni PRIVATE wallet_engine_cpp)
+
 # Official Telegram 13.4 Prisma syntax-highlighting engine.
 add_subdirectory(
         prisma
@@ -365,6 +390,10 @@ add_library(${NATIVE_LIB} SHARED
         tde2e/bridge.cpp
 )
 
+# [DICTATION] tinyasr (speech recognition) + tinylid (language ID): JNI bridges; the Rust libraries
+# themselves are in the prebuilt tgrust archive linked below.
+target_sources(${NATIVE_LIB} PRIVATE tinyasr_jni.c tinylid_jni.c)
+
 target_compile_options(${NATIVE_LIB} PUBLIC
         -ffast-math -Oz -funroll-loops -ffast-math -fno-strict-aliasing -fno-math-errno)
 
@@ -616,6 +645,9 @@ target_include_directories(${NATIVE_LIB} PUBLIC
         webrtc/
         tde2e/include
         prisma/bridge
+        tinylid/include
+        prebuild/include/tinylid
+        prebuild/include/tinyasr
 )
 
 target_link_options(${NATIVE_LIB} PRIVATE "-Wl,-z,max-page-size=16384")
@@ -628,6 +660,9 @@ target_link_libraries(${NATIVE_LIB}
 #        mozjpeg
         tgnet
         prisma
+        wallet_engine_jni
+        wallet_engine_cpp
+        tgrust
         flac
         rlottie
         sqlite

@@ -206,7 +206,11 @@ public final class DictationLid {
         executor.execute(() -> {
             final long m = model;
             model = 0;
-            if (m != 0) nativeFree(m);
+            if (m != 0) {
+                try {
+                    nativeFree(m);
+                } catch (Throwable ignore) {} // no native part on this build
+            }
         });
     }
 
@@ -245,10 +249,17 @@ public final class DictationLid {
                 return;
             }
             final float[] probs = new float[languages.length];
-            final boolean ok = nativePredict(m, speech, 0, len, false, probs);
-            if (ok && allowed != null && !allowed.isEmpty()) nativeRestrict(m, probs, allowed);
+            boolean ok;
+            try {
+                ok = nativePredict(m, speech, 0, len, false, probs);
+                if (ok && allowed != null && !allowed.isEmpty()) nativeRestrict(m, probs, allowed);
+            } catch (Throwable e) {
+                FileLog.e("Dictation: tinylid: predict failed", e); // no native part on this build: no verdict
+                ok = false;
+            }
             final long ms = SystemClock.elapsedRealtime() - t0;
-            AndroidUtilities.runOnUIThread(() -> result.done(ok ? probs : null, ms, speechMs));
+            final boolean okFinal = ok;
+            AndroidUtilities.runOnUIThread(() -> result.done(okFinal ? probs : null, ms, speechMs));
         });
     }
 
@@ -262,7 +273,12 @@ public final class DictationLid {
             final long m = model; // read here: a reload (on this executor) frees the one before
             if (speechMsOut[0] < minSpeechMs || m == 0) return null;
             final float[] probs = new float[languages.length];
-            return nativePredict(m, speech, 0, len, false, probs) ? probs : null;
+            try {
+                return nativePredict(m, speech, 0, len, false, probs) ? probs : null;
+            } catch (Throwable e) {
+                FileLog.e("Dictation: tinylid: predict failed", e); // no native part on this build
+                return null;
+            }
         });
         try {
             return f.get();

@@ -47,6 +47,25 @@ public class ProfileMusicView extends View {
     private final PorterDuffColorFilter filterColorBlack = new PorterDuffColorFilter(Color.BLACK, PorterDuff.Mode.SRC_IN);
 
     private Text author, title;
+    private ProfileMusicView trailingView;
+    private ProfileMusicView leadingView;
+
+    // The two pills (music + wallet balance) share a centered row and the same profile/blur animation state.
+    public void setTrailingView(ProfileMusicView view) {
+        trailingView = view;
+        view.leadingView = this;
+        invalidate();
+        view.invalidate();
+    }
+
+    private boolean hasVisibleCompanion() {
+        ProfileMusicView companion = trailingView != null ? trailingView : leadingView;
+        return companion != null && companion.getVisibility() == VISIBLE;
+    }
+
+    private float getPillWidth(float maxWidth) {
+        return dp(16) + getContentWidth(maxWidth);
+    }
     private final Paint iconPaint = new Paint();
     private final Paint arrowPaint = new Paint();
     private final Path arrowPath = new Path();
@@ -104,6 +123,7 @@ public class ProfileMusicView extends View {
     private boolean withShadows;
 
     public void setColor(MessagesController.PeerColor peerColor) {
+        if (trailingView != null) trailingView.setColor(peerColor);
         hasProfileColor = peerColor != null;
         int color1, color2;
         if (peerColor == null) {
@@ -139,6 +159,7 @@ public class ProfileMusicView extends View {
     }
 
     public void setParentExpanded(float expanded) {
+        if (trailingView != null) trailingView.setParentExpanded(expanded);
         if (parentExpanded != expanded) {
             parentExpanded = expanded;
             checkTextColor();
@@ -240,7 +261,14 @@ public class ProfileMusicView extends View {
         return parentExpanded >= 0.8f;
     }
 
+    @Override
+    public void setAlpha(float alpha) {
+        super.setAlpha(alpha);
+        if (trailingView != null) trailingView.setAlpha(alpha);
+    }
+
     public void updatePosition(float y, float newHeight) {
+        if (trailingView != null) trailingView.updatePosition(y, newHeight);
         currentHeight = newHeight;
         setTranslationY(y - dp(12));
         invalidate();
@@ -278,16 +306,29 @@ public class ProfileMusicView extends View {
         final int padding = dp(12);
         final int maxWidth = getWidth() - padding * 2;
 
-        final float width = getContentWidth(maxWidth);
-        final float containerWidth = dp(16) + width;
+        float containerWidth;
+        float left;
+        if (hasVisibleCompanion()) {
+            ProfileMusicView leading = leadingView != null ? leadingView : this;
+            ProfileMusicView trailing = trailingView != null ? trailingView : this;
+            // Reserve the balance first so long song titles cannot push it offscreen.
+            float trailingWidth = trailing.getPillWidth(maxWidth / 2f);
+            float leadingWidth = leading.getPillWidth(Math.max(0, maxWidth - trailingWidth - dp(6)));
+            left = (getWidth() - leadingWidth - dp(6) - trailingWidth) / 2f;
+            containerWidth = leadingView != null ? trailingWidth : leadingWidth;
+            if (leadingView != null) left += leadingWidth + dp(6);
+        } else {
+            containerWidth = getPillWidth(maxWidth);
+            left = (getWidth() - containerWidth) / 2f;
+        }
 
         canvas.save();
-        canvas.scale(scale, scale, getWidth() / 2f, getHeight() / 2f);
+        canvas.scale(scale, scale, left + containerWidth / 2f, getHeight() / 2f);
 
         rect.set(
-            (getWidth() - containerWidth) / 2f,
+            left,
             dp(10),
-            (getWidth() + containerWidth) / 2f,
+            left + containerWidth,
             dp(10) + dp(17) * alpha
         );
         if (withShadows && SharedConfig.shadowsInSections) {
@@ -318,7 +359,7 @@ public class ProfileMusicView extends View {
             canvas.restore();
         }
 
-        canvas.translate((getWidth() - width) / 2f, 0);
+        canvas.translate(left + dp(8), 0);
         drawContent(canvas, alpha);
 
         canvas.restore();

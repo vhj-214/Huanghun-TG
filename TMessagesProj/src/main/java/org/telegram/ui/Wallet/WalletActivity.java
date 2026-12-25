@@ -4168,6 +4168,12 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
     @Override
     public boolean onFragmentCreate() {
+        // Funds stay closed unless the server enables wallet_available (default false) and the native
+        // engine is linked; entry points gate on the same flag, this closes any stray/deep-link entry.
+        if (!MessagesController.getInstance(currentAccount).config.walletAvailable.get()
+                || !WalletEngine2.isNativeAvailable()) {
+            return false;
+        }
         WalletCard2DMaterial.prewarm(org.telegram.messenger.ApplicationLoader.applicationContext);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.walletUpdate);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.starBalanceUpdated);

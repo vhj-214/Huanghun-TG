@@ -83,6 +83,7 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessageSuggestionParams;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
@@ -100,6 +101,7 @@ import org.telegram.tgnet.tl.TL_keyboard;
 import org.telegram.tgnet.tl.TL_payments;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -148,7 +150,9 @@ import org.telegram.ui.Stories.StoriesUtilities;
 import org.telegram.ui.Stories.UploadingDotsSpannable;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Stories.recorder.PreviewView;
+import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.WalletActionLayout;
+import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.ui.community.CommunityUtils;
 
 import java.util.ArrayList;
@@ -371,8 +375,12 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
     public SuggestBirthdayActionLayout birthdayLayout;
 
     private MessageObject currentMessageObject;
-    /** Official wallet card layout; null while the wallet action layout is not integrated/enabled here. Callers must null-check. */
+    /** Official wallet card layout; created on demand for Gram transfer actions. Callers must null-check. */
     public WalletActionLayout walletActionLayout;
+    public float walletActionLayoutX, walletActionLayoutY;
+    private float walletTouchDownX;
+    private float walletTouchDownY;
+    private int walletSendState = -1;
     private int customDate;
     private CharSequence customText;
     private GiftSheet.CardBackground cardBackground;
@@ -614,7 +622,10 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
 
     public void setMessageObject(MessageObject messageObject, boolean force) {
         if (messageObject == null) return;
-        if (currentMessageObject == messageObject && (textLayout == null || TextUtils.equals(textLayout.getText(), messageObject.messageText)) && (hasReplyMessage || messageObject.replyMessageObject == null) && !force && messageObject.type != MessageObject.TYPE_SUGGEST_PHOTO && !messageObject.forceUpdate) {
+        final boolean walletStateChanged = messageObject.messageOwner != null
+                && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer
+                && walletSendState != messageObject.messageOwner.send_state;
+        if (!walletStateChanged && currentMessageObject == messageObject && (textLayout == null || TextUtils.equals(textLayout.getText(), messageObject.messageText)) && (hasReplyMessage || messageObject.replyMessageObject == null) && !force && messageObject.type != MessageObject.TYPE_SUGGEST_PHOTO && !messageObject.forceUpdate) {
             return;
         }
         if (BuildVars.DEBUG_PRIVATE_VERSION && Thread.currentThread() != ApplicationLoader.applicationHandler.getLooper().getThread()) {
@@ -634,6 +645,32 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             messageObject.playedGiftAnimation = currentMessageObject.playedGiftAnimation;
         }
         currentMessageObject = messageObject;
+        if (messageObject.messageOwner != null
+                && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer
+                && MessagesController.getInstance(currentAccount).config.walletAvailable.get()
+                && walletActionLayout == null) {
+            walletActionLayout = new WalletActionLayout(this, themeDelegate);
+            walletActionLayout.setOnClickListener(this::openGramTransaction);
+        }
+        if (walletActionLayout != null) {
+            walletActionLayout.setSurfaceEnabled(hasWalletActionLayout());
+        }
+        if (hasWalletActionLayout()) {
+            final MessagesController messagesController = MessagesController.getInstance(currentAccount);
+            final long peerDialogId = DialogObject.getPeerDialogId(messageObject.messageOwner.peer_id);
+            final String peerUsername = UserObject.isService(peerDialogId)
+                ? LocaleController.getString(R.string.WalletUnknownUser)
+                : messageObject.messageOwner.peer_id == null ? null : DialogObject.getName(messagesController.getUserOrChat(peerDialogId));
+            walletActionLayout.set(
+                messageObject.isOutOwner(),
+                (TLRPC.TL_messageActionGramTransfer) messageObject.messageOwner.action,
+                peerUsername,
+                messageObject.messageOwner.send_state,
+                messageIdChanged,
+                !messageObject.messageOwner.premiumEffectWasPlayed
+            );
+            walletSendState = messageObject.messageOwner.send_state;
+        }
         messageObject.forceUpdate = false;
         hasReplyMessage = messageObject.replyMessageObject != null;
         DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
@@ -1270,6 +1307,31 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             return true;
         }
 
+        if (hasWalletActionLayout() && walletActionLayout.onTouchEvent(
+            walletActionLayoutX + sideMenuWidth / 2.0f,
+            walletActionLayoutY + getPaddingTop(),
+            event
+        )) {
+            if (walletActionLayout.isDiamondDragging()) {
+                cancelCheckLongPress();
+                return true;
+            }
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                walletTouchDownX = event.getX();
+                walletTouchDownY = event.getY();
+                startCheckLongPress();
+            } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
+                final int touchSlop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                if (Math.abs(event.getX() - walletTouchDownX) > touchSlop
+                        || Math.abs(event.getY() - walletTouchDownY) > touchSlop) {
+                    cancelCheckLongPress();
+                }
+            } else {
+                cancelCheckLongPress();
+            }
+            return true;
+        }
+
         if (reactionsLayoutInBubble.checkTouchEvent(event)) {
             return true;
         }
@@ -1833,6 +1895,8 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                 additionalHeight = AndroidUtilities.roundMessageSize + dp(10);
             } else if (isButtonLayout(messageObject)) {
                 additionalHeight = giftRectSize + dp(12);
+            } else if (hasWalletActionLayout()) {
+                additionalHeight = dp(8) + walletActionLayout.getHeight();
             }
         }
 
@@ -1990,6 +2054,87 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             || currentMessageObject.type == MessageObject.TYPE_ACTION_WALLPAPER
             || currentMessageObject.isStoryMention()
             || (currentMessageObject.messageOwner != null && currentMessageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestedPostApproval && (((TLRPC.TL_messageActionSuggestedPostApproval) currentMessageObject.messageOwner.action).balance_too_low || ((TLRPC.TL_messageActionSuggestedPostApproval) currentMessageObject.messageOwner.action).rejected));
+    }
+
+    private boolean hasWalletActionLayout() {
+        // gated by wallet_available (default false): no card, no click target while the wallet is closed
+        return walletActionLayout != null && currentMessageObject != null
+            && currentMessageObject.messageOwner != null
+            && currentMessageObject.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer
+            && MessagesController.getInstance(currentAccount).config.walletAvailable.get();
+    }
+
+    public boolean playWalletReceiveAnimation(float visibleTop, float visibleBottom, Runnable onEnd) {
+        if (!hasWalletActionLayout() || currentMessageObject.isOutOwner()
+                || currentMessageObject.messageOwner.premiumEffectWasPlayed) return false;
+        final float cardTop = getY() + getPaddingTop() + getWalletActionTop();
+        if (cardTop < visibleTop || cardTop + dp(140) > visibleBottom) return false;
+        if (!walletActionLayout.playReceiveAnimation(onEnd)) return false;
+        currentMessageObject.messageOwner.premiumEffectWasPlayed = true;
+        MessagesStorage.getInstance(currentAccount).updateMessageCustomParams(
+            currentMessageObject.getDialogId(), currentMessageObject.messageOwner);
+        return true;
+    }
+
+    public void animateWalletActionHighlight() {
+        if (hasWalletActionLayout()) {
+            walletActionLayout.animateHighlight();
+        }
+    }
+
+    private float getWalletActionTop() {
+        return textY + textHeight + dp(11);
+    }
+
+    private void openGramTransaction() {
+        if (!hasWalletActionLayout()) return;
+        final MessageObject msg = currentMessageObject;
+        if (msg == null || msg.messageOwner == null) return;
+        final GramWallet wallet = GramWallet.getInstance(currentAccount);
+        final TLRPC.TL_messageActionGramTransfer action = (TLRPC.TL_messageActionGramTransfer) msg.messageOwner.action;
+        final boolean failed = msg.isOutOwner() && msg.messageOwner.send_state == MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+        final boolean sending = msg.isOutOwner() && msg.messageOwner.send_state == MessageObject.MESSAGE_SEND_STATE_SENDING;
+        playSoundEffect(SoundEffectConstants.CLICK);
+        TL_wallet.walletTransaction t = wallet.findTransaction(msg);
+        if (t == null) {
+            if ((sending || TextUtils.isEmpty(action.transaction_id)) && !action.comment_encrypted_preparing) return;
+            t = new TL_wallet.walletTransaction();
+            t.id = action.transaction_id;
+            t.failed = failed;
+            t.pending = sending;
+            t.incoming = !msg.isOutOwner();
+            t.comment = action.comment;
+            t.comment_encrypted = action.comment_encrypted;
+            t.comment_encrypted_preparing = action.comment_encrypted_preparing;
+            t.amount = action.amount;
+            if (!TextUtils.isEmpty(action.onramp_provider_name) && UserObject.isService(msg.getDialogId())) {
+                final TL_wallet.walletTransactionPeerOnramp onramp = new TL_wallet.walletTransactionPeerOnramp();
+                onramp.provider_name = action.onramp_provider_name;
+                onramp.address = action.peer_address;
+                t.peer = onramp;
+            } else {
+                t.peer = new TL_wallet.walletTransactionPeerUser();
+                t.peer.address = action.peer_address;
+                t.peer.user_id = msg.getDialogId();
+            }
+            t.preview = true;
+            t.date = msg.messageOwner.date;
+        }
+        final Runnable openWallet = () -> {
+            BaseFragment fragment = delegate != null ? delegate.getBaseFragment() : null;
+            if (fragment == null) fragment = LaunchActivity.getSafeLastFragment();
+            if (fragment == null) return;
+            fragment.presentFragment(new WalletActivity());
+        };
+        final TL_wallet.walletTransaction transaction = t;
+        if (!currentMessageObject.isOutOwner() && MessagesController.getInstance(currentAccount).pendingSuggestions.contains("WALLET_FIRST_INCOMING_TRANSFER")) {
+            MessagesController.getInstance(currentAccount).removeSuggestion(0, "WALLET_FIRST_INCOMING_TRANSFER");
+            WalletActivity.openWalletFirstGramsAlert(getContext(), currentAccount, themeDelegate).setOnDismissListener(() -> {
+                WalletActivity.openTransactionSheet(getContext(), currentAccount, transaction, null, null, null, openWallet, themeDelegate);
+            });
+        } else {
+            WalletActivity.openTransactionSheet(getContext(), currentAccount, transaction, null, null, null, openWallet, themeDelegate);
+        }
     }
 
     private int getImageSize(MessageObject messageObject) {
@@ -2795,6 +2940,18 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
         }
 
         drawBackground(canvas, false);
+
+        if (hasWalletActionLayout()) {
+            canvas.save();
+            canvas.translate(
+                walletActionLayoutX = (getWidth() - walletActionLayout.getWidth()) / 2.0f,
+                walletActionLayoutY = getWalletActionTop()
+            );
+            walletActionLayout.setSurfaceOrigin(walletActionLayoutX + sideMenuWidth / 2f,
+                    walletActionLayoutY + getPaddingTop());
+            walletActionLayout.draw(canvas);
+            canvas.restore();
+        }
 
         if (starGiftLayout.has()) {
             canvas.save();

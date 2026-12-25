@@ -119,6 +119,10 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         list.load();
     }
 
+    private boolean withWallet() {
+        return org.telegram.ui.TON.GramEarningsWithdraw.isAvailable(currentAccount);
+    }
+
     private Runnable closeParentSheet;
     public ResaleGiftsFragment setCloseParentSheet(Runnable closeParentSheet) {
         this.closeParentSheet = closeParentSheet;
@@ -198,9 +202,26 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         StarsIntroActivity.StarsBalanceView balanceView = new StarsIntroActivity.StarsBalanceView(context, currentAccount, resourceProvider);
         balanceView.withTon();
         ScaleStateListAnimator.apply(balanceView);
+        if (withWallet() && org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).getAddress() == null) {
+            org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).invalidateState();
+        }
         balanceView.setOnClickListener(v -> {
-            if (balanceView.lastBalance <= 0) return;
-            presentFragment(new StarsIntroActivity());
+            // Official BalancePill.open, adapted to this page's balance view: the Grams (Gram Earnings
+            // plus the wallet) open the wallet; without wallet_available the old Stars-only behaviour stays.
+            final long gramsNano = withWallet() ?
+                Math.max(0, StarsController.getTonInstance(currentAccount).getBalanceAmount().asNano())
+                    + Math.max(0, org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).getBalance()) : 0;
+            if (gramsNano > 0 && balanceView.lastBalance > 0) {
+                ItemOptions.makeOptions(this, balanceView)
+                    .add(R.drawable.settings_stars, getString(R.string.Gift2BalanceStars) + " · " + LocaleController.formatNumber(balanceView.lastBalance, ' '), () -> presentFragment(new StarsIntroActivity()))
+                    .add(R.drawable.menu_gram_24, getString(R.string.Gift2BalanceGrams) + " · " + AmountUtils.Amount.fromNano(gramsNano, AmountUtils.Currency.TON).round(2).asFormatString(), () -> presentFragment(new org.telegram.ui.Wallet.WalletActivity()))
+                    .show();
+            } else if (gramsNano > 0) {
+                presentFragment(new org.telegram.ui.Wallet.WalletActivity());
+            } else {
+                if (balanceView.lastBalance <= 0) return;
+                presentFragment(new StarsIntroActivity());
+            }
         });
         actionBar.addView(balanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 4, 0));
 

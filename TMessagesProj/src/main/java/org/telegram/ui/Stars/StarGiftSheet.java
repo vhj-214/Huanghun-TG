@@ -166,7 +166,13 @@ import org.telegram.ui.Components.TextHelper;
 import org.telegram.ui.Components.ViewPagerFixed;
 import org.telegram.ui.Components.spoilers.SpoilersTextView;
 import org.telegram.ui.DialogsActivity;
+import org.telegram.messenger.AppGlobalConfig;
+import org.telegram.ui.Gifts.GiftMessageBottomSheet;
 import org.telegram.ui.Gifts.GiftSheet;
+import org.telegram.ui.Gifts.OnchainGiftOffers;
+import org.telegram.ui.Gifts.OnchainGiftSale;
+import org.telegram.ui.Gifts.OnchainOfferSheet;
+import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Gifts.ProfileGiftsContainer;
 import org.telegram.ui.Gifts.ResaleGiftsFragment;
 import org.telegram.ui.GradientClip;
@@ -1083,7 +1089,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             .addIf(canCraft(), R.drawable.outline_craft, getString(R.string.GiftCraft), () -> {
                 openCrafting(true);
             })
-            .addIf(getUniqueGift() != null && isMineWithActions(currentAccount, DialogObject.getPeerDialogId(getUniqueGift().owner_id)) && getUniqueGift().resell_amount != null, R.drawable.menu_edit_price, getString(R.string.Gift2ChangePrice), () -> {
+            .addIf(getUniqueGift() != null && isMineWithActions(currentAccount, DialogObject.getPeerDialogId(getUniqueGift().owner_id)) && getUniqueGift().resell_amount != null && !(MessagesController.getInstance(currentAccount).config.walletAvailable.get() && OnchainGiftSale.usesOnchainMarket(getUniqueGift())), R.drawable.menu_edit_price, getString(R.string.Gift2ChangePrice), () -> {
                 onUpdatePriceClick(null);
             })
             .addIf(link != null, R.drawable.msg_link, getString(R.string.CopyLink), () -> {
@@ -1096,7 +1102,8 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             .addIf(link != null, R.drawable.msg_share, getString(R.string.ShareFile), () -> {
                 onSharePressed(null);
             })
-            .addIf(giftUnique != null && giftUnique.offer_min_stars > 0, R.drawable.input_suggest_paid_24, getString(R.string.GiftOfferToBuyMenu), this::showGiftOfferSheet)
+            .addIf(canOfferOnchain(), R.drawable.input_suggest_paid_24, getString(R.string.GiftOfferToBuyMenu), this::showOnchainOfferSheet)
+            .addIf(walletTransaction == null && (OnchainGiftOffers.canOfferOffchain(giftUnique) || !MessagesController.getInstance(currentAccount).config.walletAvailable.get() && giftUnique != null && giftUnique.offer_min_stars > 0), R.drawable.input_suggest_paid_24, getString(R.string.GiftOfferToBuyMenu), this::showGiftOfferSheet)
             .addIf(canSetAsTheme(), R.drawable.msg_colors, getString(R.string.GiftThemesSetIn), this::openSetAsTheme)
             .addIf(walletColorDelegate != null, R.drawable.filled_card_color, getString(walletColorDelegate != null && walletColorDelegate.isApplied() ? R.string.WalletGiftRemoveColor : R.string.WalletGiftApplyColor), () -> {
                 final WalletColorDelegate delegate = walletColorDelegate;
@@ -1108,7 +1115,10 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 dismiss();
                 AndroidUtilities.runOnUIThread(delegate::toggle, 250);
             })
-            .addIf(canTransfer(), R.drawable.menu_feature_transfer, getString(R.string.Gift2TransferOption), this::openTransfer)
+            .addIf(canTransfer() && !(MessagesController.getInstance(currentAccount).config.walletAvailable.get() && OnchainGiftSale.isOnchainLot(giftUnique)), R.drawable.menu_feature_transfer, getString(R.string.Gift2TransferOption), this::openTransfer)
+            .addIf(canSellOnchain() && !OnchainGiftSale.isOnchainLot(giftUnique), R.drawable.menu_feature_paid, getString(R.string.GiftOnchainSellMenu), this::openOnchainSell)
+            .addIf(canSellOnchain() && OnchainGiftSale.isOnchainLot(giftUnique), R.drawable.menu_edit_price, getString(R.string.Gift2ChangePrice), this::openOnchainChangePrice)
+            .addIf(canSellOnchain() && OnchainGiftSale.isOnchainLot(giftUnique), R.drawable.msg_delete, getString(R.string.Gift2ActionUnlist), this::openOnchainUnlist)
             .addIf(savedStarGift == null && getDialogId() != 0, R.drawable.msg_view_file, getString(R.string.Gift2ViewInProfile), this::openInProfile)
             .setDrawScrim(false)
             .setOnTopOfScrim()
@@ -1126,6 +1136,125 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             dismiss();
         }).show();
     }
+    /** Direct TON offer on a gift that is on chain now (layer 234), paid from the built-in wallet; never with the off-chain one. */
+    private boolean canOfferOnchain() {
+        // not on an own gift: from the profile it has no owner_id, and the wallet's address may not be loaded yet
+        // nor on a gift hosted on the own profile, whichever wallet holds its NFT
+        // (OnchainGiftOffers.canOffer itself gates on wallet_available, default false)
+        return walletTransaction == null && OnchainGiftOffers.canOffer(currentAccount, getUniqueGift(), walletCollectible != null || isInMyWallet(getUniqueGift()) || isHostedByMe(getUniqueGift()));
+    }
+
+    private void showOnchainOfferSheet() {
+        final TL_stars.TL_starGiftUnique giftUnique = getUniqueGift();
+        if (giftUnique == null) return;
+        new OnchainOfferSheet(getContext(), currentAccount, giftUnique, DialogObject.getPeerDialogId(giftUnique.owner_id), resourcesProvider, () -> {
+            if (closeParentSheet != null) {
+                closeParentSheet.run();
+            }
+            dismiss();
+        }).show();
+    }
+
+    private boolean isInMyWallet(TL_stars.TL_starGiftUnique gift) {
+        if (gift == null || TextUtils.isEmpty(gift.owner_address)) return false;
+        final GramWallet wallet = GramWallet.getInstance(currentAccount);
+        final String myAddress = wallet.getAddress();
+        if (TextUtils.isEmpty(myAddress)) return isHostedByMe(gift);
+        return GramWallet.addressEquals(gift.owner_address, myAddress) || wallet.getCollectibles().has(gift.gift_address);
+    }
+
+    private boolean isHostedByMe(TL_stars.TL_starGiftUnique gift) {
+        return gift != null && gift.host_id != null && DialogObject.getPeerDialogId(gift.host_id) == UserConfig.getInstance(currentAccount).getClientUserId();
+    }
+
+    private boolean isMyOnchainLot(TL_stars.StarGift gift) {
+        if (!(gift instanceof TL_stars.TL_starGiftUnique)) return false;
+        final TL_stars.TL_starGiftUnique unique = (TL_stars.TL_starGiftUnique) gift;
+        if (!OnchainGiftSale.isOnchainLot(unique)) return false;
+        if (unique.my_sale) return true;
+        if (walletCollectible != null) return true;
+        if (unique.host_id != null && DialogObject.getPeerDialogId(unique.host_id) == UserConfig.getInstance(currentAccount).getClientUserId()) {
+            return true;
+        }
+        return !TextUtils.isEmpty(unique.owner_address)
+            && GramWallet.addressEquals(unique.owner_address, GramWallet.getInstance(currentAccount).getAddress());
+    }
+
+    public static boolean isHiddenOnchainLot(int currentAccount, TL_stars.StarGift gift) {
+        if (!OnchainGiftSale.isOnchainLot(gift)) return false;
+        final AppGlobalConfig config = MessagesController.getInstance(currentAccount).config;
+        if (!config.walletAvailable.get()) return true;
+        if (((TL_stars.TL_starGiftUnique) gift).fixed_sale) return false;
+        return !config.stargiftsFragmentResaleEnabled.get();
+    }
+
+    private boolean canSellOnchain() {
+        final TL_stars.TL_starGiftUnique gift = getUniqueGift();
+        if (gift == null || TextUtils.isEmpty(gift.slug)) return false;
+        final boolean mine = walletCollectible != null || isMyOnchainLot(gift) || isInMyWallet(gift)
+            || OnchainGiftSale.usesOnchainMarket(gift) && isMine(currentAccount, DialogObject.getPeerDialogId(gift.owner_id));
+        if (!mine) return false;
+        final AppGlobalConfig config = MessagesController.getInstance(currentAccount).config;
+        // every on-chain listing, price change and cancel is signed by the built-in wallet
+        if (!config.walletAvailable.get()) return false;
+        return config.stargiftsFragmentResaleEnabled.get() || config.stargiftsFixedSaleEnabled.get() || isMyOnchainLot(gift);
+    }
+
+    private void openOnchainSell() {
+        final TL_stars.TL_starGiftUnique gift = getUniqueGift();
+        if (!canSellOnchain()) return;
+        final org.telegram.ui.Gifts.OnchainSellPriceSheet[] sheet = new org.telegram.ui.Gifts.OnchainSellPriceSheet[1];
+        sheet[0] = new org.telegram.ui.Gifts.OnchainSellPriceSheet(getContext(), currentAccount, resourcesProvider, price -> {
+            sheet[0].dismiss();
+            OnchainGiftSale.list(getContext(), currentAccount, gift, price, resourcesProvider, button::setLoading, getBulletinFactory(), () -> {
+                if (onGiftUpdatedListener != null) {
+                    onGiftUpdatedListener.run();
+                }
+                dismiss();
+            });
+        });
+        final AppGlobalConfig sellConfig = MessagesController.getInstance(currentAccount).config;
+        sheet[0].setFixedSale(gift != null && gift.onchain_sale ? gift.fixed_sale : sellConfig.stargiftsFixedSaleEnabled.get());
+        sheet[0].show();
+    }
+
+    private void openOnchainChangePrice() {
+        final TL_stars.TL_starGiftUnique gift = getUniqueGift();
+        if (gift != null && gift.fixed_sale) {
+            if (!canSellOnchain()) return;
+            final org.telegram.ui.Gifts.OnchainSellPriceSheet[] sheet = new org.telegram.ui.Gifts.OnchainSellPriceSheet[1];
+            sheet[0] = new org.telegram.ui.Gifts.OnchainSellPriceSheet(getContext(), currentAccount, resourcesProvider, price -> {
+                sheet[0].dismiss();
+                OnchainGiftSale.changePrice(getContext(), currentAccount, gift, price, resourcesProvider, button::setLoading, getBulletinFactory(), () -> {
+                    if (onGiftUpdatedListener != null) {
+                        onGiftUpdatedListener.run();
+                    }
+                    dismiss();
+                });
+            });
+            sheet[0].setChangePrice(gift.getResellAmount(AmountUtils.Currency.TON).asNano());
+            sheet[0].show();
+            return;
+        }
+        new AlertDialog.Builder(getContext(), resourcesProvider)
+            .setTitle(getString(R.string.Gift2ChangePrice))
+            .setMessage(getString(R.string.GiftOnchainChangePriceText))
+            .setPositiveButton(getString(R.string.Gift2ActionUnlist), (d, w) -> openOnchainUnlist())
+            .setNegativeButton(getString(R.string.Cancel), null)
+            .show();
+    }
+
+    private void openOnchainUnlist() {
+        final TL_stars.TL_starGiftUnique gift = getUniqueGift();
+        if (!canSellOnchain()) return;
+        OnchainGiftSale.cancel(getContext(), currentAccount, gift, resourcesProvider, button::setLoading, getBulletinFactory(), () -> {
+            if (onGiftUpdatedListener != null) {
+                onGiftUpdatedListener.run();
+            }
+            dismiss();
+        });
+    }
+
 
     private boolean canSetAsTheme() {
         final TL_stars.TL_starGiftUnique giftUnique = getUniqueGift();
@@ -4582,11 +4711,21 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         if (gift.resale_ton_only) {
             final AmountUtils.Amount ton = gift.getResellAmount(AmountUtils.Currency.TON);
             button.setText(StarsIntroActivity.replaceStars(true, LocaleController.formatString(R.string.ResellGiftBuyTON, ton.asFormatString())), !firstSet);
-            button.setSubText(StarsIntroActivity.replaceStars(formatPluralStringComma("ResellGiftBuyEq", (int) stars.asDecimal())), !firstSet);
+            // "Equal to N Stars" only for a lot Stars can pay for: an on-chain lot is paid in Grams from the wallet
+            button.setSubText(MessagesController.getInstance(currentAccount).config.walletAvailable.get() && OnchainGiftSale.isOnchainLot(gift) ? null : StarsIntroActivity.replaceStars(formatPluralStringComma("ResellGiftBuyEq", (int) stars.asDecimal())), !firstSet);
         } else {
             button.setText(StarsIntroActivity.replaceStars(formatPluralStringComma("ResellGiftBuy", (int) stars.asDecimal())), !firstSet);
-            button.setSubText(null, !firstSet);
+            // "or N TON" only when the purchase alert offers paying this lot with Grams from the wallet
+            final AmountUtils.Amount ton = gift.getResellAmount(AmountUtils.Currency.TON);
+            final boolean grams = gift instanceof TL_stars.TL_starGiftUnique && ton != null && ton.asNano() > 0
+                && OnchainGiftSale.canPayStarsLotFromWallet(currentAccount, (TL_stars.TL_starGiftUnique) gift, getResaleRecipient());
+            button.setSubText(grams ? StarsIntroActivity.replaceStars(true, LocaleController.formatString(R.string.ResellGiftBuyOrTON, ton.asFormatString())) : null, !firstSet);
         }
+    }
+
+    /** Who a resale purchase from this sheet is for: the chat it was opened from with a gift for someone, else oneself. */
+    private long getResaleRecipient() {
+        return slugStarGift != null && resale && dialogId != 0 ? dialogId : UserConfig.getInstance(currentAccount).getClientUserId();
     }
 
     public boolean isSaved() {
@@ -6444,6 +6583,16 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                         .setMessage(formatPluralString("Gift2ExportTONUnlocksAlertText", Math.max(1, days)))
                         .setPositiveButton(getString(R.string.OK), null)
                         .show();
+                } else if (MessagesController.getInstance(currentAccount).config.walletAvailable.get()) {
+                    // with the built-in wallet the TON option moves the gift to it (official OPTION_MY_WALLET)
+                    new AlertDialog.Builder(getContext(), resourcesProvider)
+                        .setTitle(getString(R.string.Gift2MoveToMyWallet))
+                        .setMessage(getString(R.string.Gift2MoveToMyWalletText))
+                        .setPositiveButton(getString(R.string.Gift2Move), (di, w) -> {
+                            startMoveToWallet(di, di.makeButtonLoading(w), sheet[0]::dismiss);
+                        })
+                        .setNegativeButton(getString(R.string.Cancel), null)
+                        .show();
                 } else {
                     final LinearLayout topView = new LinearLayout(getContext());
                     topView.setOrientation(LinearLayout.VERTICAL);
@@ -6623,6 +6772,138 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             .create()
             .setShowStarsBalance(true)
             .show();
+    }
+
+private TL_account.tmpPassword getValidTmpPassword() {
+        final UserConfig userConfig = UserConfig.getInstance(currentAccount);
+        if (userConfig.tmpPassword != null && userConfig.tmpPassword.valid_until < ConnectionsManager.getInstance(currentAccount).getCurrentTime() + 60) {
+            userConfig.tmpPassword = null;
+            userConfig.saveConfig(false);
+        }
+        return userConfig.tmpPassword;
+    }
+
+    private void startMoveToWallet(android.content.DialogInterface dialog, Browser.Progress progress, Runnable dismiss) {
+        progress.init();
+        final TL_account.tmpPassword tmpPassword = getValidTmpPassword();
+        if (tmpPassword == null) {
+            openMoveToWalletPassword(progress, dismiss);
+            return;
+        }
+        initMoveToWallet(tmpPassword.tmp_password, null, tmpInvalid -> {
+            if (tmpInvalid) {
+                final UserConfig userConfig = UserConfig.getInstance(currentAccount);
+                userConfig.tmpPassword = null;
+                userConfig.saveConfig(false);
+                openMoveToWalletPassword(progress, dismiss);
+            } else {
+                progress.end();
+                dialog.dismiss();
+                dismiss.run();
+            }
+        });
+    }
+
+    private void openMoveToWalletPassword(Browser.Progress progress, Runnable dismiss) {
+        final TwoStepVerificationActivity passwordFragment = new TwoStepVerificationActivity();
+        passwordFragment.setDelegate(3, password -> requestTmpPasswordAndMove(password, passwordFragment));
+        passwordFragment.setDelegateString(getGiftName());
+        passwordFragment.preload(() -> {
+            dismiss.run();
+            progress.end();
+            presentFragment(passwordFragment);
+        });
+    }
+
+    private void requestTmpPasswordAndMove(TLRPC.InputCheckPasswordSRP password, TwoStepVerificationActivity passwordFragment) {
+        final TL_account.getTmpPassword req = new TL_account.getTmpPassword();
+        req.password = password;
+        req.period = 60 * 10;
+        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (response instanceof TL_account.tmpPassword) {
+                final TL_account.tmpPassword tmpPassword = (TL_account.tmpPassword) response;
+                UserConfig.getInstance(currentAccount).tmpPassword = tmpPassword;
+                UserConfig.getInstance(currentAccount).saveConfig(false);
+                initMoveToWallet(tmpPassword.tmp_password, passwordFragment, null);
+            } else {
+                onMoveToWalletError(error, passwordFragment);
+            }
+        }));
+    }
+
+    private void initMoveToWallet(byte[] tmpPassword, TwoStepVerificationActivity passwordFragment, Utilities.Callback<Boolean> onTmpPasswordResult) {
+        final TL_stars.InputSavedStarGift stargift = getInputStarGift();
+        if (stargift == null) {
+            if (onTmpPasswordResult != null) {
+                onTmpPasswordResult.run(false);
+            }
+            return;
+        }
+        final TL_stars.withdrawStarGift req = new TL_stars.withdrawStarGift();
+        req.keep_on_profile = true;
+        req.stargift = stargift;
+        req.tmp_password = tmpPassword;
+        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (getContext() == null) return;
+            if (error != null && onTmpPasswordResult != null && error.text.startsWith("TMP_PASSWORD")) {
+                onTmpPasswordResult.run(true);
+                return;
+            }
+            if (onTmpPasswordResult != null) {
+                onTmpPasswordResult.run(false);
+            }
+            if (error != null) {
+                onMoveToWalletError(error, passwordFragment);
+            } else if (response instanceof TLRPC.TL_boolTrue) {
+                if (passwordFragment != null) {
+                    passwordFragment.needHideProgress();
+                    passwordFragment.finishFragment();
+                }
+                final TL_stars.TL_starGiftUnique gift = getUniqueGift();
+                GramWallet.getInstance(currentAccount).onCollectibleReceived(gift != null ? gift.gift_address : null, gift != null ? gift.slug : null);
+                final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
+                StarsController.getInstance(currentAccount).invalidateProfileGifts(selfId);
+                if (dialogId != 0 && dialogId != selfId) {
+                    StarsController.getInstance(currentAccount).invalidateProfileGifts(dialogId);
+                }
+                if (gift != null && !TextUtils.isEmpty(gift.slug)) {
+                    OnchainGiftSale.syncGiftOwner(currentAccount, gift.slug, true);
+                    showGiftMovedToWalletBulletin(gift.getDocument());
+                }
+                dismiss();
+            } else {
+                onMoveToWalletError(error, passwordFragment);
+            }
+        }));
+    }
+
+    private void onMoveToWalletError(TLRPC.TL_error error, TwoStepVerificationActivity passwordFragment) {
+        if (passwordFragment != null) {
+            passwordFragment.needHideProgress();
+            passwordFragment.finishFragment();
+        }
+        if (error != null) {
+            BulletinFactory.showError(error);
+        }
+    }
+
+    private static void showGiftMovedToWalletBulletin(TLRPC.Document document) {
+        AndroidUtilities.runOnUIThread(() -> {
+            final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
+            final BulletinFactory factory = fragment != null ? BulletinFactory.of(fragment) : BulletinFactory.global();
+            final Runnable onView = () -> {
+                final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
+                if (lastFragment == null) return;
+                // "View": the wallet, on its collectibles
+                final org.telegram.ui.Wallet.WalletActivity wallet = new org.telegram.ui.Wallet.WalletActivity();
+                wallet.showCollectibles();
+                lastFragment.presentFragment(wallet);
+            };
+            final Bulletin bulletin = document != null ?
+                factory.createEmojiBulletin(document, getString(R.string.Gift2MovedToWallet), "", getString(R.string.Gift2UniqueView), onView) :
+                factory.createSimpleBulletin(R.raw.contact_check, getString(R.string.Gift2MovedToWallet), getString(R.string.Gift2UniqueView), onView);
+            bulletin.ignoreDetach().show();
+        });
     }
 
     private void initTONTransfer(TLRPC.InputCheckPasswordSRP password, TwoStepVerificationActivity passwordFragment) {
@@ -7004,6 +7285,24 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     public void onBuyPressed() {
         final TL_stars.TL_starGiftUnique gift = getUniqueGift();
         if (button.isLoading() || gift == null) return;
+        if (MessagesController.getInstance(currentAccount).config.walletAvailable.get() && OnchainGiftSale.isOnchainLot(gift)) {
+            if (isHiddenOnchainLot(currentAccount, gift) || isMyOnchainLot(gift)) {
+                return;
+            }
+            // on-chain lot: bought from the wallet; opened from "Send a Gift" to someone, the NFT goes to them
+            final long recipient = getResaleRecipient();
+            if (slugStarGift != null && resale && recipient != UserConfig.getInstance(currentAccount).getClientUserId()) {
+                final GiftMessageBottomSheet giftMessageBottomSheet = new GiftMessageBottomSheet(getContext(), resourcesProvider, gift, recipient);
+                giftMessageBottomSheet.setCallback((message, hideMyName) -> {
+                    if (giftMessageBottomSheet.isLoading()) return;
+                    buyOnchain(gift, recipient, message, hideMyName, giftMessageBottomSheet);
+                });
+                giftMessageBottomSheet.show();
+                return;
+            }
+            buyOnchain(gift, recipient, null, true, null);
+            return;
+        }
         button.setLoading(true);
         final long to = slugStarGift != null && resale && dialogId != 0 ? dialogId : UserConfig.getInstance(currentAccount).getClientUserId();
         final AmountUtils.Currency currency = gift.resale_ton_only ?
@@ -7046,6 +7345,12 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                         .show();
                 dismiss();
             });
+        if (OnchainGiftSale.canPayStarsLotFromWallet(currentAccount, gift, to)) {
+            resaleAlert.setPayFromWallet(() -> {
+                button.setLoading(false);
+                buyStarsLotFromWallet(gift, to, null, true, null);
+            });
+        }
         final PaymentFormState localTonState = PaymentFormState.fromLocalGift(gift, AmountUtils.Currency.TON);
         if (!gift.resale_ton_only && localTonState != null && !localTonState.amount.isZero()) {
             // ResaleBuyTransferAlert can switch to Gram without falling back
@@ -7053,6 +7358,44 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             resaleAlert.putLocalCurrencyState(localTonState);
         }
         resaleAlert.show();
+    }
+
+    private void buyOnchain(TL_stars.TL_starGiftUnique gift, long recipient, TLRPC.TL_textWithEntities message, boolean hideMyName,
+                            GiftMessageBottomSheet giftMessageBottomSheet) {
+        final StarsController.IGiftsList boughtFrom = giftsList;
+        final BulletinFactory bulletins = getBulletinFactory();
+        OnchainGiftSale.buy(getContext(), currentAccount, gift, recipient, message, !hideMyName, resourcesProvider, loading -> {
+            button.setLoading(loading);
+            if (giftMessageBottomSheet != null) giftMessageBottomSheet.setLoading(loading);
+        }, bulletins, () -> {
+            if (giftMessageBottomSheet != null) {
+                giftMessageBottomSheet.dismiss();
+            }
+            dismiss();
+        }, () -> {
+            if (boughtFrom instanceof ResaleGiftsFragment.ResaleGiftsList) {
+                ((ResaleGiftsFragment.ResaleGiftsList) boughtFrom).removeGift(gift);
+            }
+        });
+    }
+
+    private void buyStarsLotFromWallet(TL_stars.TL_starGiftUnique gift, long recipient, TLRPC.TL_textWithEntities message, boolean hideMyName,
+                                       GiftMessageBottomSheet giftMessageBottomSheet) {
+        final StarsController.IGiftsList boughtFrom = giftsList;
+        final BulletinFactory bulletins = getBulletinFactory();
+        OnchainGiftSale.buyStarsLot(getContext(), currentAccount, gift, recipient, message, !hideMyName, resourcesProvider, loading -> {
+            button.setLoading(loading);
+            if (giftMessageBottomSheet != null) giftMessageBottomSheet.setLoading(loading);
+        }, bulletins, () -> {
+            if (giftMessageBottomSheet != null) {
+                giftMessageBottomSheet.dismiss();
+            }
+            dismiss();
+        }, () -> {
+            if (boughtFrom instanceof ResaleGiftsFragment.ResaleGiftsList) {
+                ((ResaleGiftsFragment.ResaleGiftsList) boughtFrom).removeGift(gift);
+            }
+        });
     }
 
     @Override
@@ -7844,6 +8187,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         public final AlertDialog alertDialog;
         private final @Nullable HorizontalRoundTabsLayout currencyTabsView;
         private final TextView textInfoView;
+        private Runnable payFromWallet;
         private BalanceCloud balanceCloud;
         private TextView positiveButton;
         private FrameLayout rootView;
@@ -7853,6 +8197,16 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         private final HashSet<AmountUtils.Currency> loadingForms = new HashSet<>();
         private AmountUtils.Currency selectedCurrency;
         private @Nullable  HintView2 tonHint;
+
+        /** "Pay in Grams" buys the listing for Stars on-chain from the wallet (the alert closes first). */
+        public ResaleBuyTransferAlert setPayFromWallet(Runnable payFromWallet) {
+            this.payFromWallet = payFromWallet;
+            return this;
+        }
+
+        private boolean isGramsOnchain() {
+            return payFromWallet != null && selectedCurrency == AmountUtils.Currency.TON;
+        }
 
         public ResaleBuyTransferAlert(
             Context context,
@@ -7952,6 +8306,12 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             alertDialog = new AlertDialog.Builder(context, resourcesProvider)
                 .setView(frameView)
                 .setPositiveButton("_", (di, w) -> {
+                    if (isGramsOnchain()) {
+                        // the wallet's own sheets quote the amount and check its balance
+                        di.dismiss();
+                        payFromWallet.run();
+                        return;
+                    }
                     PaymentFormState state = forms.get(selectedCurrency);
                     if (state == null) {
                         return;

@@ -57,9 +57,34 @@ public class WalletEngine2 implements AutoCloseable {
     /** Returns the 2,048 English mnemonic words in their canonical order. */
     private static String[] mnemonicWordlist;
     private static native String[] mnemonicWordlist();
+
+    private static volatile Boolean nativeAvailable;
+
+    /** The wallet-engine native part (libtgrust + JNI bridge) is linked into this build. Probed once
+     *  with a harmless call; false means every wallet entry must stay closed (no UnsatisfiedLinkError). */
+    public static boolean isNativeAvailable() {
+        Boolean available = nativeAvailable;
+        if (available == null) {
+            try {
+                isValidCellBoc("");
+                available = Boolean.TRUE;
+            } catch (LinkageError e) {
+                FileLog.e("Wallet: native engine unavailable", e);
+                available = Boolean.FALSE;
+            }
+            nativeAvailable = available;
+        }
+        return available;
+    }
+
     public static String[] getMnemonicWordlist() {
         if (mnemonicWordlist == null) {
-            mnemonicWordlist = mnemonicWordlist();
+            try {
+                mnemonicWordlist = mnemonicWordlist();
+            } catch (LinkageError e) {
+                FileLog.e("Wallet: native engine unavailable", e);
+                mnemonicWordlist = new String[0];
+            }
         }
         return mnemonicWordlist;
     }

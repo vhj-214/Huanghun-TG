@@ -387,10 +387,16 @@ public final class DictationAsr {
         prefs().edit().putBoolean("asr_show_detected", on).apply();
     }
 
+    /** The tinyasr/tinylid native part is linked into this build (version() falls back to 1 without it):
+     *  without it the speech features hide instead of failing at the first native call. */
+    public static boolean isNativeAvailable() {
+        return version() > 1;
+    }
+
     /** The server has speech models: without them none of the speech features (dictation, the voice recording's live
      *  transcript, call captions, local transcription, the speech settings) is shown. */
     public static boolean isSupported() {
-        return isAllowed(org.telegram.messenger.UserConfig.selectedAccount) && DictationModels.hasModels();
+        return isNativeAvailable() && isAllowed(org.telegram.messenger.UserConfig.selectedAccount) && DictationModels.hasModels();
     }
 
     /** The speech_to_text app config lets {@code account}'s user have the speech features ("premium" / "enabled"). */

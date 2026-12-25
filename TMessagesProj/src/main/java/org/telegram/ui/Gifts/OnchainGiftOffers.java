@@ -355,6 +355,11 @@ public class OnchainGiftOffers {
      */
     public static void send(Context context, int currentAccount, TL_stars.TL_starGiftUnique gift, long ownerDialogId, long amount, int duration, long randomId,
                             Theme.ResourcesProvider resourcesProvider, Utilities.Callback<Boolean> setLoading, BulletinFactory bulletins, Runnable onSent, Runnable onBroadcast) {
+        if (!OnchainGiftSale.isWalletGateOpen(currentAccount)) {
+            OnchainGiftSale.showAlert(context, resourcesProvider,
+                org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.GiftOnchainErrorWalletUnavailableFixed));
+            return;
+        }
         final TL_stars.sendStarGiftOnchainOffer req = new TL_stars.sendStarGiftOnchainOffer();
         req.slug = gift.slug;
         req.amount = amount;

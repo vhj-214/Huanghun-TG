@@ -1396,6 +1396,11 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                     if ((long) args[0] == bot_id) {
                         listView.adapter.update(true);
                     }
+                } else if (id == NotificationCenter.walletUpdate) {
+                    // Gram Earnings withdrawals show the wallet's address, which may load after the history
+                    if (walletAddressFormatter != null && !android.text.TextUtils.equals(walletAddressShown, org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).getAddress())) {
+                        listView.adapter.update(true);
+                    }
                 }
             }
 
@@ -1406,6 +1411,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                     NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.botStarsTransactionsLoaded);
                 } else {
                     NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.starTransactionsLoaded);
+                    if (ton) NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.walletUpdate);
                 }
                 listView.adapter.update(false);
             }
@@ -1417,6 +1423,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                     NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.botStarsTransactionsLoaded);
                 } else {
                     NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starTransactionsLoaded);
+                    if (ton) NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.walletUpdate);
                 }
             }
 
@@ -1433,8 +1440,16 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                     }
                 } else {
                     final StarsController c = StarsController.getInstance(currentAccount, ton);
-                    for (TL_stars.StarsTransaction t : c.transactions[type]) {
-                        items.add(StarsTransactionView.Factory.asTransaction(t, false));
+                    if (ton && org.telegram.ui.TON.GramEarningsWithdraw.isAvailable(currentAccount)) {
+                        if (walletAddressFormatter == null) {
+                            walletAddressFormatter = new org.telegram.ui.Wallet.TransactionCell.SmartWalletAddressFormatter();
+                        }
+                        walletAddressShown = org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).getAddress();
+                        org.telegram.ui.TON.GramEarningsWithdraw.fillHistory(currentAccount, type, c.transactions[type], items, walletAddressFormatter);
+                    } else {
+                        for (TL_stars.StarsTransaction t : c.transactions[type]) {
+                            items.add(StarsTransactionView.Factory.asTransaction(t, false));
+                        }
                     }
                     if (!c.didFullyLoadTransactions(type)) {
                         items.add(UItem.asFlicker(items.size(), FlickerLoadingView.DIALOG_CELL_TYPE));
@@ -1444,9 +1459,17 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                 }
             }
 
+            private org.telegram.ui.Wallet.TransactionCell.SmartWalletAddressFormatter walletAddressFormatter;
+            private String walletAddressShown;
+
             private void onClick(UItem item, View view, int position, float x, float y) {
                 if (item.object instanceof TL_stars.StarsTransaction) {
                     showTransactionSheet(getContext(), false, 0, currentAccount, (TL_stars.StarsTransaction) item.object, resourcesProvider);
+                } else if (item.object instanceof org.telegram.tgnet.tl.TL_wallet.walletTransaction
+                        && org.telegram.messenger.MessagesController.getInstance(currentAccount).config.walletAvailable.get()) {
+                    // a Gram Earnings withdrawal: the Grams went to the wallet
+                    final org.telegram.ui.ActionBar.BaseFragment fragment = org.telegram.ui.LaunchActivity.getSafeLastFragment();
+                    if (fragment != null) fragment.presentFragment(new org.telegram.ui.Wallet.WalletActivity());
                 }
             }
 

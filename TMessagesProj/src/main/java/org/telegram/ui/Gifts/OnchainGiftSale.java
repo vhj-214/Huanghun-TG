@@ -55,6 +55,16 @@ public class OnchainGiftSale {
     /** Left in the wallet for the network fee when Gram Earnings are moved there to buy a lot. */
     private static final long EARNINGS_FEE_RESERVE = 100_000_000L;
 
+    /** On-chain gift money-out actions need the built-in wallet: server flag wallet_available
+     *  (default false) plus the linked native engine. Entry points hide on the same flag
+     *  (OnchainGiftOffers.canOffer, canPayStarsLotFromWallet, GiftRecipientSheet); this is the
+     *  explicit prompt if a stale entry still reaches an action. Unwinding actions (cancel a
+     *  listing, withdraw/accept/decline an offer) stay ungated so existing positions can close. */
+    public static boolean isWalletGateOpen(int currentAccount) {
+        return MessagesController.getInstance(currentAccount).config.walletAvailable.get()
+            && org.telegram.ui.Wallet.WalletEngine2.isNativeAvailable();
+    }
+
     /**
      * Whether the gift goes through the on-chain market methods (layer 234: listing, price change, cancel and buying
      * via payments.*StarGiftOnchain*), not the old ones (payments.updateStarGiftPrice): {@code onchain_sale}, whether
@@ -125,6 +135,10 @@ public class OnchainGiftSale {
     public static void buy(Context context, int currentAccount, TL_stars.TL_starGiftUnique gift, long recipientId, TLRPC.TL_textWithEntities caption, boolean showName,
                            Theme.ResourcesProvider resourcesProvider, Utilities.Callback<Boolean> setLoading, BulletinFactory bulletins, Runnable onSent, Runnable onBought) {
         if (gift == null || TextUtils.isEmpty(gift.slug)) return;
+        if (!isWalletGateOpen(currentAccount)) {
+            showAlert(context, resourcesProvider, getString(R.string.GiftOnchainErrorWalletUnavailableFixed));
+            return;
+        }
         final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
         final long toId = recipientId != 0 && recipientId != selfId ? recipientId : 0;
         final TLRPC.InputPeer peer = toId != 0 ? MessagesController.getInstance(currentAccount).getInputPeer(toId) : null;
@@ -245,6 +259,10 @@ public class OnchainGiftSale {
     public static void buyStarsLot(Context context, int currentAccount, TL_stars.TL_starGiftUnique gift, long recipientId, TLRPC.TL_textWithEntities caption, boolean showName,
                                    Theme.ResourcesProvider resourcesProvider, Utilities.Callback<Boolean> setLoading, BulletinFactory bulletins, Runnable onSent, Runnable onPaid) {
         if (gift == null || TextUtils.isEmpty(gift.slug) || recipientId < 0) return;
+        if (!isWalletGateOpen(currentAccount)) {
+            showAlert(context, resourcesProvider, getString(R.string.GiftOnchainErrorWalletUnavailableFixed));
+            return;
+        }
         final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
         final long toId = recipientId != 0 && recipientId != selfId ? recipientId : 0;
         final TLRPC.InputPeer peer = toId != 0 ? MessagesController.getInstance(currentAccount).getInputPeer(toId) : null;
