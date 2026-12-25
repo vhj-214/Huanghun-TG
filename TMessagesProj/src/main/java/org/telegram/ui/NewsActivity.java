@@ -101,6 +101,7 @@ import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Components.FilterTabsView;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.FragmentSearchField;
+import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.FeedRefreshLayout;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LinkSpanDrawable;
@@ -137,6 +138,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 saveInterestsBlurSource.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
             }
             if (searchField != null) searchField.updateColors();
+            updateNewsWallpaper();
             int pillColor = getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
             for (int i = 0; i < 2; i++) {
                 FeedState state = feeds[i];
@@ -176,6 +178,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private ButtonWithCounterView saveInterestsButton;
     private Boolean saveInterestsPillVisible;
     private View headerFade;
+    private NewsRoot newsRoot;
     private ActionBarMenuItem modeToggle;
     private boolean searching, searchResultsVisible;
     private int imeHeight, targetImeHeight;
@@ -273,6 +276,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         getNotificationCenter().addWeakObserver(this, NotificationCenter.newsSettingsUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.newsFeedRead);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.dialogsNeedReload);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.didSetNewWallpapper);
         loadArchiveForSources();
         // [NEWS-SETTINGS] the saved settings without loading a feed; News opens on the tab the user left it on
         shownTab = NewsSettings.isOpenAdded(currentAccount) ? 1 : 0;
@@ -285,7 +289,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     @Override public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.channelNewsUpdated) {
+        if (id == NotificationCenter.didSetNewWallpapper) {
+            updateNewsWallpaper();
+        } else if (id == NotificationCenter.channelNewsUpdated) {
             loadFeed(1, true);
             // [NEWS-LOCAL] For you is the same aggregate: it follows too
             if (useLocalFeed(feeds[0]) && feeds[0].loaded) loadFeed(0, true);
@@ -400,6 +406,47 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             }
     }
 
+    /** Wallpaper-backed root: SizeNotifierFrameLayout draws the cached wallpaper behind the feed. */
+    private class NewsRoot extends SizeNotifierFrameLayout {
+        NewsRoot(Context context) { super(context); }
+        void captureWallpaper(Canvas canvas, android.graphics.RectF position) {
+            canvas.save();
+            canvas.clipRect(position);
+            drawBackgroundForCapture(canvas);
+            canvas.restore();
+        }
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            updateListPaddings();
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+        // The user's own touch, wheel or key on News (the main tab bar is not News's).
+        @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+            for (FeedReports.Reads r : reads) r.tracker.userActivity();
+            timed.touch(ev.getDownTime());
+            return super.dispatchTouchEvent(ev);
+        }
+        @Override public boolean dispatchGenericMotionEvent(MotionEvent ev) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_SCROLL) for (FeedReports.Reads r : reads) r.tracker.userActivity();
+            return super.dispatchGenericMotionEvent(ev);
+        }
+        @Override public boolean dispatchKeyEvent(KeyEvent event) {
+            for (FeedReports.Reads r : reads) r.tracker.userActivity();
+            return super.dispatchKeyEvent(event);
+        }
+    }
+
+    /** Wallpaper behind the feed, like Dialogs/Profile: transparent root over it, themed colour without. */
+    private void updateNewsWallpaper() {
+        if (newsRoot == null) return;
+        newsRoot.setDrawBackgroundBehindTopBars(true);
+        android.graphics.drawable.Drawable wallpaper = Theme.getCachedWallpaper();
+        newsRoot.setBackgroundImage(wallpaper, Theme.isWallpaperMotion());
+        newsRoot.setBackgroundColor(wallpaper != null
+                ? Color.TRANSPARENT
+                : getThemedColor(Theme.key_windowBackgroundWhite));
+        newsRoot.invalidate();
+    }
+
     @Override
     public View createView(Context context) {
         // A rebuild (clearViews) brings a new action bar with the search closed: so is the state.
@@ -427,26 +474,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             simpleActionBar.setBackButtonImage(R.drawable.news_customize);
             simpleActionBar.setBackButtonContentDescription(getString(R.string.NewsSettings));
         }
-        FrameLayout root = new FrameLayout(context) {
-            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                updateListPaddings();
-                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-            }
-            // The user's own touch, wheel or key on News (the main tab bar is not News's).
-            @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-                for (FeedReports.Reads r : reads) r.tracker.userActivity();
-                timed.touch(ev.getDownTime());
-                return super.dispatchTouchEvent(ev);
-            }
-            @Override public boolean dispatchGenericMotionEvent(MotionEvent ev) {
-                if (ev.getActionMasked() == MotionEvent.ACTION_SCROLL) for (FeedReports.Reads r : reads) r.tracker.userActivity();
-                return super.dispatchGenericMotionEvent(ev);
-            }
-            @Override public boolean dispatchKeyEvent(KeyEvent event) {
-                for (FeedReports.Reads r : reads) r.tracker.userActivity();
-                return super.dispatchKeyEvent(event);
-            }
-        };
+        NewsRoot root = new NewsRoot(context);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             androidx.core.graphics.Insets system = AndroidUtilities.getDefaultWindowInsets(insets, false);
             navigationBarHeight = system.bottom;
@@ -460,7 +488,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             });
             return WindowInsetsCompat.CONSUMED;
         });
-        ThemeBind.backgroundColor(root, Theme.key_windowBackgroundWhite, getResourceProvider());
+        newsRoot = root;
+        updateNewsWallpaper();
         fragmentView = root;
         if (LaunchActivity.instance != null) {
             LaunchActivity.instance.getRootAnimatedInsetsListener().subscribeToWindowInsetsAnimation(this);
@@ -551,6 +580,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // The header islands wear the chat list's top-panel glass (its fill tint, rim and shadow), as its folder tabs do.
         simpleActionBar.setButtonsGlassColorProvider(headerGlassColors(false));
         getBaseSimpleGlass().setCapture((canvas, position) -> {
+            // Wallpaper first, so header/search glass tints over the same
+            // background the eye sees instead of an empty (white) capture.
+            if (newsRoot != null) newsRoot.captureWallpaper(canvas, position);
             for (FeedState state : feeds) {
                 UniversalRecyclerView list = state.list;
                 if (list == null || !list.isAttachedToWindow() || list.getVisibility() != View.VISIBLE || list.getAlpha() <= 0f) continue;
@@ -591,7 +623,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         root.addView(searchField, root.indexOfChild(headerFade), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.SEARCH_FIELD_HEIGHT, Gravity.TOP, 7, 0, 7, 0));
         simpleActionBar.setBackground(null);
         tabs = createTabs(context);
-        simpleActionBar.addView(tabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        simpleActionBar.addView(tabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 50, Gravity.CENTER_HORIZONTAL));
         BlurredBackgroundDrawableViewFactory factory = whiteIslandFactory();
         saveInterestsPill = new ProfileActivity.Button2(context);
         BlurredBackgroundDrawable background = factory.create(saveInterestsPill,
@@ -4619,6 +4651,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * [NEWS-HEADER] The top-panel glass with a denser white in Day (85% / 90% instead of 76% / 85%), so pictures under the header tint it less.
      */
     private org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider headerGlassColors(boolean tabs) {
+        // Liquid glass: the same transparent provider the chat list's folder
+        // tabs use, so the pill shows wallpaper/feed through it instead of a
+        // near-opaque white card. Non-liquid keeps the denser official tint.
+        if (org.telegram.messenger.LiteMode.isLiquidGlassEnabled()) {
+            return BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider);
+        }
         return new org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder(resourceProvider)
             .setBackgroundColor((r, isDark) -> {
                 final boolean liquid = org.telegram.messenger.LiteMode.isLiquidGlassEnabled(); // Huanghun entry point (legacy glass preference migration)
