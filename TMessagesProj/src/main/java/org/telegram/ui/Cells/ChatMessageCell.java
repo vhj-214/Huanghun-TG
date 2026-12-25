@@ -961,7 +961,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     final static int DOCUMENT_ATTACH_TYPE_GIF = 2;
     final static int DOCUMENT_ATTACH_TYPE_AUDIO = 3;
     final static int DOCUMENT_ATTACH_TYPE_VIDEO = 4;
-    private final static int DOCUMENT_ATTACH_TYPE_MUSIC = 5;
+    final static int DOCUMENT_ATTACH_TYPE_MUSIC = 5;
     private final static int DOCUMENT_ATTACH_TYPE_STICKER = 6;
     final static int DOCUMENT_ATTACH_TYPE_ROUND = 7;
     final static int DOCUMENT_ATTACH_TYPE_WALLPAPER = 8;
@@ -1066,13 +1066,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     private boolean playedDice;
     private long starsPrice;
-    private Text starsPriceText;
+    Text starsPriceText;
     private LinkPath starsPriceTextPath;
     private CornerPathEffect starsPriceTextPathEffect;
     public int starsPriceTopPadding;
 
     private long diceStakeOutcome;
-    private Text bottomActionText;
+    Text bottomActionText;
     private LinkPath bottomActionTextPath;
     private CornerPathEffect bottomActionTextPathEffect;
     public int bottomActionPadding;
@@ -1503,7 +1503,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     int closeExplanationY;
     boolean closeExplanationPressed;
 
-    private String lastPostAuthor;
+    String lastPostAuthor;
     private TLRPC.Message lastReplyMessage;
 
     private boolean hasPsaHint;
@@ -1589,7 +1589,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private boolean forcedLayout;
     public boolean isAvatarVisible;
     private boolean isThreadPost;
-    private boolean drawBackground = true;
+    boolean drawBackground = true;
     int substractBackgroundHeight;
     private boolean allowAssistant;
     public Theme.MessageDrawable currentBackgroundDrawable;
@@ -1638,13 +1638,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private boolean[] commentAvatarImagesVisible;
     StaticLayout commentLayout;
     private AnimatedNumberLayout commentNumberLayout;
-    private boolean drawCommentNumber;
-    private int commentArrowX;
-    private int commentUnreadX;
-    private boolean commentDrawUnread;
+    boolean drawCommentNumber;
+    int commentArrowX;
+    int commentUnreadX;
+    boolean commentDrawUnread;
     private int commentWidth;
-    private int commentX;
-    private int totalCommentWidth;
+    int commentX;
+    int totalCommentWidth;
     private int commentNumberWidth;
     boolean drawCommentButton;
     Rect commentButtonRect = new Rect();
@@ -1678,7 +1678,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     int replyNameWidth;
     private int replyNameOffset;
     int replyTextWidth;
-    private int replyTextHeight;
+    int replyTextHeight;
     public int replyTextOffset;
     public boolean replyTextRTL;
     public boolean needReplyImage;
@@ -1758,14 +1758,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     float nameX;
     float nameY;
     boolean drawName;
-    private boolean drawNameLayout;
-    private boolean drawNameAvatar;
+    boolean drawNameLayout;
+    boolean drawNameAvatar;
 
     private float ephemeralX, ephemeralY;
     private StaticLayout ephemeralLayout;
     private int ephemeralWidth;
 
-    private boolean drawTopic;
+    boolean drawTopic;
     private TopicButton topicButton;
 
     private AvatarDrawable sideAvatarDrawable;
@@ -1826,7 +1826,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private Path unlockSpoilerPath = new Path();
     private float[] unlockSpoilerRadii = new float[8];
 
-    private StaticLayout viewsLayout;
+    StaticLayout viewsLayout;
     private int viewsTextWidth;
     private String currentViewsString;
 
@@ -1834,7 +1834,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private int forwardsTextWidth;
     private String currentForwardsString;
 
-    private StaticLayout repliesLayout;
+    StaticLayout repliesLayout;
     private int repliesTextWidth;
     private String currentRepliesString;
 
@@ -1900,7 +1900,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private float alphaInternal = 1f;
 
     public final TransitionParams transitionParams = new TransitionParams();
-    private boolean edited;
+    boolean edited;
     private boolean ayuDeleted;
     boolean imageDrawn;
     private boolean photoImageOutOfBounds;
@@ -1948,7 +1948,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     };
     SparseArray<Rect> accessibilityVirtualViewBounds = new SparseArray<>();
     boolean isRoundVideo;
-    private boolean isPlayingRound;
+    boolean isPlayingRound;
     private float roundProgressAlpha;
     private float roundToPauseProgress;
     private float roundToPauseProgress2;
@@ -2215,7 +2215,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return linkPath;
     }
 
-    private int[] getRealSpanStartAndEnd(Spannable buffer, CharacterStyle link) {
+    int[] getRealSpanStartAndEnd(Spannable buffer, CharacterStyle link) {
         int start = 0;
         int end = 0;
         boolean ok = false;
@@ -2287,7 +2287,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return boostCounterPressed;
     }
 
-    private CharSequence getAdminAccessibilityText() {
+    CharSequence getAdminAccessibilityText() {
         if (adminLayout == null || TextUtils.isEmpty(adminLayout.getText())) return null;
         final SpannableStringBuilder text = new SpannableStringBuilder(adminLayout.getText());
         final BoostCounterSpan[] spans = text.getSpans(0, text.length(), BoostCounterSpan.class);
@@ -2451,7 +2451,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private void resetCodeSelectors() {
+    void resetCodeSelectors() {
         if (currentMessageObject != null && currentMessageObject.textLayoutBlocks != null) {
             for (int i = 0; i < currentMessageObject.textLayoutBlocks.size(); ++i) {
                 MessageObject.TextLayoutBlock block = currentMessageObject.textLayoutBlocks.get(i);
@@ -4246,7 +4246,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return result;
     }
 
-    private void setInstantButtonPressed(boolean pressed) {
+    void setInstantButtonPressed(boolean pressed) {
         if (instantButtonBounce == null) {
             instantButtonBounce = new ButtonBounce(this);
         }
@@ -6108,7 +6108,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private void didClickedImage() {
+    void didClickedImage() {
         if (currentMessageObject.hasMediaSpoilers() && !currentMessageObject.needDrawBluredPreview() && !currentMessageObject.isMediaSpoilersRevealed) {
             if (delegate != null && currentMessageObject.isSensitive()) {
                 delegate.didPressRevealSensitiveContent(this);
@@ -6277,7 +6277,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return false;
     }
 
-    private int getRepliesCount() {
+    int getRepliesCount() {
         if (currentMessagesGroup != null && !currentMessagesGroup.messages.isEmpty()) {
             MessageObject messageObject = currentMessagesGroup.messages.get(0);
             return messageObject.getRepliesCount();
@@ -12273,7 +12273,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     boolean hadLongPress = false;
 
-    private static boolean spanSupportsLongPress(CharacterStyle span) {
+    static boolean spanSupportsLongPress(CharacterStyle span) {
         return span instanceof URLSpanMono || span instanceof URLSpan;
     }
 
@@ -12870,7 +12870,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private int seekBarWaveformTranslateX;
     private int seekBarTranslateX;
 
-    private void updateSeekBarWaveformWidth(Canvas canvas) {
+    void updateSeekBarWaveformWidth(Canvas canvas) {
         seekBarWaveformTranslateX = 0;
         seekBarTranslateX = 0;
         int offset = -dp(92 + (hasLinkPreview ? 10 : 0));
@@ -12927,7 +12927,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private int createDocumentLayout(int maxWidth, MessageObject messageObject) {
+    int createDocumentLayout(int maxWidth, MessageObject messageObject) {
         if (messageObject.sponsoredMedia != null) {
             documentAttach = messageObject.sponsoredMedia.document;
         } else if (messageObject.type == MessageObject.TYPE_TEXT) {
@@ -13922,7 +13922,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return 0;
     }
 
-    private int getExtraTimeX() {
+    int getExtraTimeX() {
         if (!currentMessageObject.isOutOwner() && (!mediaBackground || captionLayout != null) && SharedConfig.bubbleRadius > 11) {
             return dp((SharedConfig.bubbleRadius - 11) / 1.5f);
         }
@@ -15477,7 +15477,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private void updateReactionLayoutPosition() {
+    void updateReactionLayoutPosition() {
         if (!currentMessageObject.shouldDrawReactions()) {
             return;
         }
@@ -16591,7 +16591,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return isSmallImage ? 1f : 0f;
     }
 
-    private boolean shouldDrawMenuDrawable() {
+    boolean shouldDrawMenuDrawable() {
         return (currentMessagesGroup == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0) && !hasLinkPreview && (currentMessageObject == null || !currentMessageObject.isRepostPreview && !currentMessageObject.isSponsored());
     }
 
@@ -16818,7 +16818,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return false;
     }
 
-    private boolean allowDrawPhotoImage() {
+    boolean allowDrawPhotoImage() {
         return !currentMessageObject.hasMediaSpoilers() || currentMessageObject.isMediaSpoilersRevealed || mediaSpoilerRevealProgress != 0f || blurredPhotoImage.getBitmap() == null;
     }
 
@@ -17470,7 +17470,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return backgroundHeight;
     }
 
-    private int getMiniIconForCurrentState() {
+    int getMiniIconForCurrentState() {
         if (miniButtonState < 0) {
             return MediaActionDrawable.ICON_NONE;
         }
@@ -17481,7 +17481,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private int getIconForCurrentState() {
+    int getIconForCurrentState() {
         if (currentMessageObject == null || currentMessageObject.hasExtendedMedia()) {
             return MediaActionDrawable.ICON_NONE;
         }
@@ -18058,7 +18058,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private void didPressMiniButton(boolean animated) {
+    void didPressMiniButton(boolean animated) {
         if (miniButtonState == 0) {
             miniButtonState = 1;
             radialProgress.setProgress(0, false);
@@ -18089,7 +18089,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private void didPressButton(boolean animated, boolean video) {
+    void didPressButton(boolean animated, boolean video) {
         if (delegate != null && currentMessageObject.isSensitive() && currentMessageObject.hasMediaSpoilers() && !currentMessageObject.needDrawBluredPreview() && !currentMessageObject.isMediaSpoilersRevealed) {
             delegate.didPressRevealSensitiveContent(this);
             return;
@@ -18634,7 +18634,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         allowAssistant = value;
     }
 
-    private void measureTime(MessageObject messageObject) {
+    void measureTime(MessageObject messageObject) {
         CharSequence signString;
         MessageObject primaryMessageObject = getPrimaryMessageObject();
         long fromId = messageObject.getFromChatId();
@@ -18965,7 +18965,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return (isPressed() && isCheckPressed || !isCheckPressed && isPressed || isHighlighted) && !textIsSelectionMode() && !hasSelectionOverlay() && (currentMessageObject == null || !currentMessageObject.preview);
     }
 
-    private boolean isOpenChatByShare(MessageObject messageObject) {
+    boolean isOpenChatByShare(MessageObject messageObject) {
         return messageObject.messageOwner.fwd_from != null && messageObject.messageOwner.fwd_from.saved_from_peer != null && (delegate == null || delegate.isReplyOrSelf());
     }
 
@@ -19081,7 +19081,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private void setMessageObjectInternal(MessageObject messageObject) {
+    void setMessageObjectInternal(MessageObject messageObject) {
         if (((messageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0 || messageObject.messageOwner.replies != null) && !currentMessageObject.scheduled && !currentMessageObject.isSponsored()) {
             if (!currentMessageObject.viewsReloaded) {
                 MessagesController.getInstance(currentAccount).addToViewsQueue(currentMessageObject);
@@ -22228,7 +22228,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private boolean isSideMenuPossibleLeftMargin() {
         return isSideMenued && (currentMessageObject != null && !currentMessageObject.isOutOwner()) && (currentPosition == null);
     }
-    private boolean isSideMenuLeftMargin() {
+    boolean isSideMenuLeftMargin() {
         return isSideMenuEnabled && (currentMessageObject != null && !currentMessageObject.isOutOwner()) && (currentPosition == null);
     }
 
@@ -29712,7 +29712,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return Theme.getColor(key, resourcesProvider);
     }
 
-    private Drawable getThemedDrawable(String key) {
+    Drawable getThemedDrawable(String key) {
         Drawable drawable = resourcesProvider != null ? resourcesProvider.getDrawable(key) : null;
         return drawable != null ? drawable : Theme.getThemeDrawable(key);
     }
@@ -29754,7 +29754,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     private ColorFilter[] adaptiveEmojiColorFilter;
     private int[] adaptiveEmojiColor;
-    private ColorFilter getAdaptiveEmojiColorFilter(int n, int color) {
+    ColorFilter getAdaptiveEmojiColorFilter(int n, int color) {
         if (adaptiveEmojiColorFilter == null) {
             adaptiveEmojiColor = new int[3];
             adaptiveEmojiColorFilter = new ColorFilter[3];

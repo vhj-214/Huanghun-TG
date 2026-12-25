@@ -71,6 +71,8 @@ public class VoIPPiPView implements VoIPService.StateListener, IPipSourceDelegat
     private WindowManager windowManager;
     public WindowManager.LayoutParams windowLayoutParams;
     private PipSource pipSource;
+    /** An overlay window; otherwise an in-app window on the activity (utils.pip replaces it with system PiP). */
+    private boolean isOverlay;
 
     public final int parentWidth;
     public final int parentHeight;
@@ -144,9 +146,10 @@ public class VoIPPiPView implements VoIPService.StateListener, IPipSourceDelegat
         }
         WindowManager.LayoutParams windowLayoutParams = createWindowLayoutParams(activity, parentWidth, parentHeight, SCALE_NORMAL);
         instance = new VoIPPiPView(activity, parentWidth, parentHeight, false);
+        instance.isOverlay = AndroidUtilities.checkInlinePermissions(activity);
 
         WindowManager wm;
-        if (AndroidUtilities.checkInlinePermissions(activity)) {
+        if (instance.isOverlay) {
             wm = (WindowManager) ApplicationLoader.applicationContext.getSystemService(Context.WINDOW_SERVICE);
         } else {
             wm = (WindowManager) activity.getSystemService(Context.WINDOW_SERVICE);
@@ -194,6 +197,7 @@ public class VoIPPiPView implements VoIPService.StateListener, IPipSourceDelegat
                     .build();
             }
         }
+        VoIPPipContent.update();
     }
 
     private static WindowManager.LayoutParams createWindowLayoutParams(Context context, int parentWidth, int parentHeight, float scale) {
@@ -249,6 +253,7 @@ public class VoIPPiPView implements VoIPService.StateListener, IPipSourceDelegat
         }
         expandedInstance = null;
         instance = null;
+        VoIPPipContent.update();
     }
 
     public static boolean isExpanding() {
@@ -615,6 +620,43 @@ public class VoIPPiPView implements VoIPService.StateListener, IPipSourceDelegat
         windowViewSkipRender = false;
         windowView.invalidate();
 
+        final VoIPService voip = VoIPService.getSharedInstance();
+        if (voip != null) {
+            voip.setSinks(currentUserTextureView.renderer, callingUserTextureView.renderer);
+        }
+    }
+
+    /* utils.pip: system PiP shows the remote video in a view owned by VoIPPipContent.
+       The old PipSource delegate above is kept as is (dual PiP). */
+
+    public boolean isOverlay() {
+        return isOverlay;
+    }
+
+    public View getFloatingVideoView() {
+        return floatingView;
+    }
+
+    public void enterSystemPip(VoIPTextureView view) {
+        final VoIPService voip = VoIPService.getSharedInstance();
+        if (voip != null) {
+            voip.setSinks(currentUserTextureView.renderer, view.renderer);
+        }
+        try {
+            windowManager.removeView(windowView);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    public void exitSystemPip() {
+        try {
+            if (windowView.getParent() == null) {
+                windowManager.addView(windowView, windowLayoutParams);
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
         final VoIPService voip = VoIPService.getSharedInstance();
         if (voip != null) {
             voip.setSinks(currentUserTextureView.renderer, callingUserTextureView.renderer);

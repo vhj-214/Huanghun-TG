@@ -65,7 +65,6 @@ import org.telegram.messenger.utils.tlutils.TlUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.Cells.ChatMessageCell.PollButton;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
@@ -2069,7 +2068,7 @@ class ChatMessagePoll {
         }
 
         if (cell.quoteHighlight != null && (cell.quoteHighlight.todo || cell.quoteHighlight.poll)) {
-            MessageDrawable backgroundDrawable = cell.currentBackgroundDrawable;
+            Theme.MessageDrawable backgroundDrawable = cell.currentBackgroundDrawable;
             if (backgroundDrawable != null) {
                 canvas.save();
                 canvas.clipPath(backgroundDrawable.makePath());

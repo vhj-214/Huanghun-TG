@@ -90,6 +90,7 @@ import xyz.nextalone.nagram.helper.LocalGramHelper;
 import xyz.nextalone.nagram.helper.LocalStarsHelper;
 import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -929,6 +930,42 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         }
     }
 
+    /** The lists that are alive, for {@link #onLotSynced}: held weakly, a list goes with its screen. UI thread only. */
+    private static final ArrayList<WeakReference<ResaleGiftsList>> liveLists = new ArrayList<>();
+
+    /**
+     * The server shows the new state of an on-chain lot that was unlisted or repriced (OnchainGiftSale.syncGiftState).
+     * An open catalog still holds the old object: its cell keeps the old price, and a second Unlist of a lot that is
+     * gone fails. A gift that is no longer a lot leaves the list, a lot is replaced with the fresh gift in place.
+     * UI thread only.
+     */
+    public static void onLotSynced(int account, TL_stars.TL_starGiftUnique fresh) {
+        if (fresh == null || TextUtils.isEmpty(fresh.slug)) return;
+        final boolean lot = OnchainGiftSale.isOnchainLot(fresh);
+        // over a copy: a list's listener is called from here, and a new list registers itself
+        for (final WeakReference<ResaleGiftsList> ref : new ArrayList<>(liveLists)) {
+            final ResaleGiftsList list = ref.get();
+            if (list == null) {
+                liveLists.remove(ref);
+                continue;
+            }
+            if (list.account != account || list.gift_id != fresh.gift_id) continue;
+            for (int i = 0; i < list.gifts.size(); i++) {
+                final TL_stars.TL_starGiftUnique gift = list.gifts.get(i);
+                if (!fresh.slug.equals(gift.slug)) continue;
+                // only an on-chain lot is synced: a listing made off-chain is not touched
+                if (!OnchainGiftSale.isOnchainLot(gift)) break;
+                if (!lot) {
+                    list.removeGift(gift);
+                } else {
+                    list.gifts.set(i, fresh);
+                    if (list.onUpdate != null) list.onUpdate.run(false);
+                }
+                break;
+            }
+        }
+    }
+
     public static class ResaleGiftsList implements StarsController.IGiftsList {
         private final int account;
         public final long gift_id;
@@ -980,12 +1017,31 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         }
 
+        /** A lot that was bought (an on-chain purchase that went through): out of the loaded list, by its slug. */
+        public void removeGift(TL_stars.TL_starGiftUnique gift) {
+            if (gift == null) return;
+            for (int i = 0; i < gifts.size(); i++) {
+                final TL_stars.TL_starGiftUnique g = gifts.get(i);
+                if (g == gift || g.slug != null && g.slug.equals(gift.slug)) {
+                    gifts.remove(i);
+                    if (totalCount > 0) totalCount--;
+                    if (onUpdate != null) onUpdate.run(false);
+                    return;
+                }
+            }
+        }
+
         private String last_offset;
 
         public ResaleGiftsList(int account, long gift_id, Utilities.Callback<Boolean> onUpdate) {
             this.account = account;
             this.gift_id = gift_id;
             this.onUpdate = onUpdate;
+            // for onLotSynced; the lists that are gone leave on the way
+            for (int i = liveLists.size() - 1; i >= 0; --i) {
+                if (liveLists.get(i).get() == null) liveLists.remove(i);
+            }
+            liveLists.add(new WeakReference<>(this));
         }
 
         @Override

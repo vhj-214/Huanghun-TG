@@ -5380,6 +5380,7 @@ public class Theme {
     public static final int key_chat_compact_outBackground = colorsCount++;
     public static final int key_chat_compact_sideButtonIcon = colorsCount++;
     public static final int key_chat_compact_botButtonText = colorsCount++;
+    public static final int key_chat_compact_actionText = colorsCount++;
 
     public static final String key_drawable_botInline = "drawableBotInline";
     public static final String key_drawable_botLink = "drawableBotLink";
@@ -5746,6 +5747,7 @@ public class Theme {
         registerFallbackColor(key_chat_topicPill, key_windowBackgroundGray);
         registerFallbackColor(key_chat_compact_background, key_windowBackgroundWhite);
         registerFallbackColor(key_chat_compact_outBackground, key_chat_outBubble);
+        registerFallbackColor(key_chat_compact_actionText, key_windowBackgroundWhiteBlackText);
 
         for (int i = 0; i < keys_avatar_background.length; i++) {
             themeAccentExclusionKeys.add(keys_avatar_background[i]);
@@ -11001,6 +11003,7 @@ public class Theme {
             case "chat_topicPill": return getColor(key_chat_topicPill);
             case "chat_compact_background": return getColor(key_chat_compact_background);
             case "chat_compact_outBackground": return getColor(key_chat_compact_outBackground);
+            case "chat_compact_actionText": return getColor(key_chat_compact_actionText);
             default: return 0;
         }
     }

@@ -118,6 +118,7 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.PhotoViewer;
 import org.telegram.ui.Stories.DarkThemeResourceProvider;
 import org.telegram.ui.Stories.recorder.StoryEntry;
+import org.telegram.utils.settings.SharedSettings;
 
 import java.io.File;
 import java.io.FileDescriptor;
@@ -4763,6 +4764,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 hasRecordAudioFocus = false;
             }
         }
+    }
+
+    public static boolean shouldUseAudioRecorderV2(int account) {
+        return SharedSettings.audioRecorderV2Enabled.isSet() ?
+            SharedSettings.audioRecorderV2Enabled.get() :
+            !MessagesController.getInstance(account).config.audioRecorderV2Disabled.get();
     }
 
     // Official SendMessageChatArguments entry point: the legacy Huanghun recording path below still takes the

@@ -36,6 +36,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.voip.RTMPStreamPipOverlay;
+import org.telegram.ui.Components.voip.GroupCallPipContent;
 import org.telegram.ui.GroupCallActivity;
 
 import static android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
@@ -55,6 +56,8 @@ public class GroupCallPip implements NotificationCenter.NotificationCenterDelega
     GroupCallPipAlertView pipAlertView;
     int currentAccount;
     WindowManager windowManager;
+    /** An overlay window; otherwise an in-app window on the activity, shown only while the app is on screen. */
+    boolean isOverlay;
     WindowManager.LayoutParams windowLayoutParams;
     AvatarsImageView avatarsImageView;
     RLottieDrawable deleteIcon;
@@ -722,6 +725,7 @@ public class GroupCallPip implements NotificationCenter.NotificationCenterDelega
             return;
         }
         instance = new GroupCallPip(context, account);
+        instance.isOverlay = AndroidUtilities.checkInlinePermissions(context);
         WindowManager wm = (WindowManager) ApplicationLoader.applicationContext.getSystemService(Context.WINDOW_SERVICE);
         instance.windowManager = wm;
 
@@ -763,6 +767,11 @@ public class GroupCallPip implements NotificationCenter.NotificationCenterDelega
         NotificationCenter.getInstance(instance.currentAccount).addObserver(instance, NotificationCenter.groupCallUpdated);
         NotificationCenter.getGlobalInstance().addObserver(instance, NotificationCenter.webRtcSpeakerAmplitudeEvent);
         NotificationCenter.getGlobalInstance().addObserver(instance, NotificationCenter.didEndCall);
+        GroupCallPipContent.onBubbleChanged();
+    }
+
+    public boolean isOverlay() {
+        return isOverlay;
     }
 
     private void onDestroy() {
@@ -810,6 +819,7 @@ public class GroupCallPip implements NotificationCenter.NotificationCenterDelega
 
             instance.onDestroy();
             instance = null;
+            GroupCallPipContent.onBubbleChanged();
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.groupCallVisibilityChanged);
         }
     }
@@ -999,6 +1009,7 @@ public class GroupCallPip implements NotificationCenter.NotificationCenterDelega
     }
 
     public static void updateVisibility(Context context) {
+        GroupCallPipContent.update();
         VoIPService service = VoIPService.getSharedInstance();
 
         boolean groupCall = false;

@@ -30,6 +30,7 @@ import java.util.ArrayList;
 public abstract class UniversalFragment extends BaseFragment {
 
     public UniversalRecyclerView listView;
+    protected SizeNotifierFrameLayout contentView;
 
     @Override
     public View createView(Context context) {
@@ -45,7 +46,7 @@ public abstract class UniversalFragment extends BaseFragment {
             }
         });
 
-        SizeNotifierFrameLayout contentView = new SizeNotifierFrameLayout(context) {
+        contentView = new SizeNotifierFrameLayout(context) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 super.onMeasure(

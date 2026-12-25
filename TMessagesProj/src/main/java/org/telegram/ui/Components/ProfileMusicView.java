@@ -90,12 +90,14 @@ public class ProfileMusicView extends View {
         );
     }
 
-    private int textColor = Color.WHITE;
+    protected int textColor = Color.WHITE;
+    protected boolean hasProfileColor;
     private float parentExpanded;
     private int backgroundColor;
     private boolean withShadows;
 
     public void setColor(MessagesController.PeerColor peerColor) {
+        hasProfileColor = peerColor != null;
         int color1, color2;
         if (peerColor == null) {
             color1 = color2 = Theme.getColor(Theme.key_actionBarDefault, resourcesProvider);
@@ -227,6 +229,10 @@ public class ProfileMusicView extends View {
 
     private float currentHeight;
 
+    protected boolean isOnProfilePhoto() {
+        return parentExpanded >= 0.8f;
+    }
+
     public void updatePosition(float y, float newHeight) {
         currentHeight = newHeight;
         setTranslationY(y - dp(12));
@@ -265,10 +271,7 @@ public class ProfileMusicView extends View {
         final int padding = dp(12);
         final int maxWidth = getWidth() - padding * 2;
 
-        this.author.ellipsize((maxWidth - dp(35)) / 2f);
-        this.title.ellipsize(maxWidth - this.author.getWidth() - dp(35));
-
-        final float width = dp(16.6f) + this.author.getWidth() + this.title.getWidth() + dp(8);
+        final float width = getContentWidth(maxWidth);
         final float containerWidth = dp(16) + width;
 
         canvas.save();
@@ -309,9 +312,22 @@ public class ProfileMusicView extends View {
         }
 
         canvas.translate((getWidth() - width) / 2f, 0);
+        drawContent(canvas, alpha);
 
-//        final long now = System.currentTimeMillis();
-        final float cy = getHeight() / 2f, hh = dp(6), w = dp(2);
+        canvas.restore();
+
+        canvas.restore();
+    }
+
+    /** Width of the pill's content; subclasses (e.g. the balance pill) draw their own. */
+    protected float getContentWidth(float maxWidth) {
+        this.author.ellipsize((maxWidth - dp(35)) / 2f);
+        this.title.ellipsize(maxWidth - this.author.getWidth() - dp(35));
+        return dp(16.6f) + this.author.getWidth() + this.title.getWidth() + dp(8);
+    }
+
+    protected void drawContent(Canvas canvas, float alpha) {
+        final float cy = getHeight() / 2f;
 
         final int iconSz = dp(13);
         icon.setBounds(0, (int) cy - iconSz / 2, iconSz, (int) cy + iconSz / 2);
@@ -326,9 +342,5 @@ public class ProfileMusicView extends View {
         arrowPaint.setStrokeWidth(dpf2(1.16f));
         canvas.translate(dpf2(4.8f), cy);
         canvas.drawPath(arrowPath, arrowPaint);
-
-        canvas.restore();
-
-        canvas.restore();
     }
 }

@@ -118,6 +118,11 @@ public class PipSource {
             final int width = ((TextureViewRenderer) v).rotatedFrameWidth;
             final int height = ((TextureViewRenderer) v).rotatedFrameHeight;
             changed |= params.setRatio(width, height);
+        } else if (v instanceof org.telegram.messenger.voip.render.TextureViewRenderer) {
+            // the call renderers (VoIPTextureView) use this fork of the same class
+            final int width = ((org.telegram.messenger.voip.render.TextureViewRenderer) v).rotatedFrameWidth;
+            final int height = ((org.telegram.messenger.voip.render.TextureViewRenderer) v).rotatedFrameHeight;
+            changed |= params.setRatio(width, height);
         } else if (v.getWidth() != 0 && v.getHeight() != 0) {
             final int width = v.getWidth();
             final int height = v.getHeight();

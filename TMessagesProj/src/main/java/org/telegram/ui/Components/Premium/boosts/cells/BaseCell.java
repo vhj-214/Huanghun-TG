@@ -22,6 +22,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.ColoredImageSpan;
@@ -151,6 +152,15 @@ public abstract class BaseCell extends FrameLayout {
                 subtitleTextView.setTranslationX(AndroidUtilities.dp(-40));
             }
         }
+    }
+
+    public void setSubtitleColorKey(int key) {
+        ThemeBind.textColor(subtitleTextView, key, resourcesProvider);
+    }
+
+    /** False for a cell in a section of a list: the section draws the background. */
+    public void setCellBackgroundVisible(boolean visible) {
+        backgroundView.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     public void setDivider(boolean divider) {

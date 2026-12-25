@@ -413,9 +413,9 @@ public class ChatMessageTransitionParams {
         lastDrawAvatar = cell.drawNameAvatar;
         lastDrawTopic = cell.drawTopic;
 
-        lastDrawingFactCheckHeight = cell.factCheck != null ? cell.factCheck.contentHeight : 0;
+        lastDrawingFactCheckHeight = cell.hasFactCheck ? cell.factCheckHeight : 0;
         lastDrawingFactCheckExpanded = cell.getPrimaryMessageObject() != null && cell.getPrimaryMessageObject().factCheckExpanded;
-        lastDrawingFactCheck = cell.hasFactCheck();
+        lastDrawingFactCheck = cell.hasFactCheck;
         lastDrawingPollAddOptionHeight = cell.pollAddButtonHeight;
 
         lastDrawingSummaryReply = cell.drawSummaryReply;
@@ -659,7 +659,7 @@ public class ChatMessageTransitionParams {
             String oldCaption = lastDrawingCaptionLayout == null ? null : lastDrawingCaptionLayout.text.toString();
             String currentCaption = cell.captionLayout == null ? null : cell.captionLayout.text.toString();
             if (
-                !cell.isTranscriptionAnimating() && (
+                (
                     (lastDrawingSideMenuEnabled != cell.isSideMenuEnabled || lastDrawingSummarized != summarized) && (cell.captionLayout == null ? 0 : cell.captionLayout.textWidth) != (lastDrawingCaptionLayout == null ? 0 : lastDrawingCaptionLayout.textWidth) ||
                     (currentCaption == null) != (oldCaption == null) ||
                     (oldCaption != null && !oldCaption.equals(currentCaption))
@@ -677,7 +677,7 @@ public class ChatMessageTransitionParams {
                 changed = true;
             } else {
                 cell.updateCaptionLayout();
-                if (!cell.isTranscriptionAnimating() && lastDrawingCaptionLayout != null && (lastDrawingCaptionX != cell.captionX || lastDrawingCaptionY != cell.captionY)) {
+                if (lastDrawingCaptionLayout != null && (lastDrawingCaptionX != cell.captionX || lastDrawingCaptionY != cell.captionY)) {
                     moveCaption = true;
                     captionFromX = lastDrawingCaptionX;
                     captionFromY = lastDrawingCaptionY;
@@ -832,7 +832,7 @@ public class ChatMessageTransitionParams {
             changed = true;
         }
 
-        if (lastDrawingFactCheckHeight != (cell.factCheck != null ? cell.factCheck.contentHeight : 0)) {
+        if (lastDrawingFactCheckHeight != (cell.hasFactCheck ? cell.factCheckHeight : 0)) {
             animateFactCheckHeight = true;
             animateFactCheckHeightFrom = lastDrawingFactCheckHeight;
             changed = true;
@@ -841,7 +841,7 @@ public class ChatMessageTransitionParams {
             animateFactCheckExpanded = true;
             changed = true;
         }
-        if (lastDrawingFactCheck != cell.hasFactCheck()) {
+        if (lastDrawingFactCheck != cell.hasFactCheck) {
             animateFactCheck = true;
             changed = true;
         }

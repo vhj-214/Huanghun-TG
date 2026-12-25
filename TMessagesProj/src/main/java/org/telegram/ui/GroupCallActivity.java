@@ -9606,6 +9606,11 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         return call != null && call.call.rtmp_stream;
     }
 
+    /** Participant the user opened full screen in the call sheet, if any (utils.pip picks it first). */
+    public @Nullable ChatObject.VideoParticipant getFullscreenVideoParticipant() {
+        return renderersContainer != null && renderersContainer.inFullscreenMode ? renderersContainer.fullscreenParticipant : null;
+    }
+
     public boolean isConference() {
         final VoIPService voip = VoIPService.getSharedInstance();
         return voip != null && voip.isConference();

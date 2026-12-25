@@ -664,7 +664,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 					AndroidUtilities.runOnUIThread(() -> {
 						final TLRPC.GroupCallParticipant currentParticipant = waitingFrameParticipant.remove(endpointId);
 						final ProxyVideoSink proxyVideoSink = remoteSinks.get(endpointId);
-						if (proxyVideoSink != null && proxyVideoSink.target == thisSink) {
+						if (proxyVideoSink != null && proxyVideoSink.target == thisSink && !proxyVideoSink.hasExtras()) {
 							proxyVideoSinkLruCache.put(endpointId, proxyVideoSink);
 							remoteSinks.remove(endpointId);
 							proxyVideoSink.setTarget(null);
@@ -702,6 +702,8 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 	public static class ProxyVideoSink implements VideoSink {
 		private VideoSink target;
 		private VideoSink background;
+		// independent receivers (PiP) that the call UI's target / background switching never touches
+		private final ArrayList<VideoSink> extras = new ArrayList<>(1);
 
 		private long nativeInstance;
 
@@ -713,11 +715,28 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 			if (background != null) {
 				background.onFrame(frame);
 			}
+			for (int i = 0; i < extras.size(); i++) {
+				extras.get(i).onFrame(frame);
+			}
 		}
 
-		/** Nothing receives its frames: no call UI renderer and no background receiver. */
+		synchronized void addExtra(VideoSink sink) {
+			if (!extras.contains(sink)) {
+				extras.add(sink);
+			}
+		}
+
+		synchronized void removeExtra(VideoSink sink) {
+			extras.remove(sink);
+		}
+
+		synchronized boolean hasExtras() {
+			return !extras.isEmpty();
+		}
+
+		/** Nothing receives its frames: no call UI renderer, no background, no PiP receiver. */
 		synchronized public boolean isUnused() {
-			return target == null && background == null;
+			return target == null && background == null && extras.isEmpty();
 		}
 
 		synchronized public void setTarget(VideoSink newTarget) {
@@ -1465,6 +1484,14 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		if (sink != null && sink.target == remote) {
 			return sink;
 		}
+		if (sink != null && sink.hasExtras()) {
+			// the native output is alive for PiP: only switch the call UI's renderers
+			sink.setTarget(remote);
+			if (background != null) {
+				sink.setBackground(background);
+			}
+			return sink;
+		}
 		if (sink == null) {
 			sink = proxyVideoSinkLruCache.remove(endpointId);
 		}
@@ -1513,18 +1540,73 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 	}
 
 	public void removeRemoteSink(TLRPC.GroupCallParticipant participant, boolean presentation) {
-		if (presentation) {
-			ProxyVideoSink sink = remoteSinks.remove(participant.presentationEndpoint);
-			if (sink != null) {
-				tgVoip[CAPTURE_DEVICE_CAMERA].forgetIncomingVideoSink(participant.presentationEndpoint);
-				tgVoip[CAPTURE_DEVICE_CAMERA].removeIncomingVideoOutput(sink.nativeInstance);
-			}
-		} else {
-			ProxyVideoSink sink = remoteSinks.remove(participant.videoEndpoint);
-			if (sink != null) {
-				tgVoip[CAPTURE_DEVICE_CAMERA].forgetIncomingVideoSink(participant.videoEndpoint);
-				tgVoip[CAPTURE_DEVICE_CAMERA].removeIncomingVideoOutput(sink.nativeInstance);
-			}
+		final String endpointId = presentation ? participant.presentationEndpoint : participant.videoEndpoint;
+		final ProxyVideoSink sink = remoteSinks.get(endpointId);
+		if (sink == null) {
+			return;
+		}
+		if (sink.hasExtras()) {
+			// still received by PiP: drop only the call UI's renderers, keep the native output
+			sink.setTarget(null);
+			sink.setBackground(null);
+			return;
+		}
+		remoteSinks.remove(endpointId);
+		removeIncomingVideoOutput(endpointId, sink);
+	}
+
+	private void removeIncomingVideoOutput(String endpointId, ProxyVideoSink sink) {
+		if (tgVoip[CAPTURE_DEVICE_CAMERA] != null) {
+			tgVoip[CAPTURE_DEVICE_CAMERA].forgetIncomingVideoSink(endpointId);
+			tgVoip[CAPTURE_DEVICE_CAMERA].removeIncomingVideoOutput(sink.nativeInstance);
+		}
+	}
+
+	/**
+	 * Adds a receiver of the participant's video that lives independently of the call UI
+	 * (addRemoteSink / removeRemoteSink of the grid do not affect it).
+	 */
+	public boolean addExtraRemoteSink(TLRPC.GroupCallParticipant participant, boolean presentation, VideoSink sink) {
+		final String endpointId = presentation ? participant.presentationEndpoint : participant.videoEndpoint;
+		if (endpointId == null || tgVoip[CAPTURE_DEVICE_CAMERA] == null) {
+			return false;
+		}
+		ProxyVideoSink proxy = remoteSinks.get(endpointId);
+		if (proxy == null) {
+			proxy = addRemoteSink(participant, presentation, null, null);
+		}
+		if (proxy == null) {
+			return false;
+		}
+		proxy.addExtra(sink);
+		return true;
+	}
+
+	/** Adds a receiver of the own camera that lives independently of the call UI's sinks (PiP). */
+	public void addExtraLocalSink(VideoSink sink) {
+		final ProxyVideoSink proxy = localSink[CAPTURE_DEVICE_CAMERA];
+		if (proxy != null) {
+			proxy.addExtra(sink);
+		}
+	}
+
+	public void removeExtraLocalSink(VideoSink sink) {
+		final ProxyVideoSink proxy = localSink[CAPTURE_DEVICE_CAMERA];
+		if (proxy != null) {
+			proxy.removeExtra(sink);
+		}
+	}
+
+	public void removeExtraRemoteSink(TLRPC.GroupCallParticipant participant, boolean presentation, VideoSink sink) {
+		final String endpointId = presentation ? participant.presentationEndpoint : participant.videoEndpoint;
+		final ProxyVideoSink proxy = remoteSinks.get(endpointId);
+		if (proxy == null) {
+			return;
+		}
+		proxy.removeExtra(sink);
+		if (proxy.isUnused()) {
+			remoteSinks.remove(endpointId);
+			removeIncomingVideoOutput(endpointId, proxy);
 		}
 	}
 

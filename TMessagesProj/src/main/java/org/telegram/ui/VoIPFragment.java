@@ -132,6 +132,7 @@ import org.telegram.ui.Components.voip.VoIPFloatingLayout;
 import org.telegram.ui.Components.voip.VoIPHelper;
 import org.telegram.ui.Components.voip.VoIPNotificationsLayout;
 import org.telegram.ui.Components.voip.VoIPPiPView;
+import org.telegram.ui.Components.voip.VoIPPipContent;
 import org.telegram.ui.Components.voip.VoIPStatusTextView;
 import org.telegram.ui.Components.voip.VoIPTextureView;
 import org.telegram.ui.Components.voip.VoIPToggleButton;
@@ -443,6 +444,7 @@ public class VoIPFragment implements
                     .build();
             }
         }
+        VoIPPipContent.update();
     }
 
     private void onBackPressed() {
@@ -501,6 +503,7 @@ public class VoIPFragment implements
             instance.destroy();
         }
         instance = null;
+        VoIPPipContent.update();
     }
 
     public static VoIPFragment getInstance() {
@@ -648,6 +651,7 @@ public class VoIPFragment implements
             pipSource.destroy();
             pipSource = null;
         }
+        VoIPPipContent.update();
         updateViewState();
     }
 
@@ -3333,6 +3337,53 @@ public class VoIPFragment implements
             pipTextureView.renderer.release();
             pipTextureView = null;
         }
+    }
+
+    /* utils.pip: system PiP shows the remote video in a view owned by VoIPPipContent.
+       The old PipSource delegate above is kept as is (dual PiP); both drive
+       pipTextureView / windowViewSkipRender, the system view is not released here. */
+
+    public View getCallingUserVideoView() {
+        return callingUserTextureView;
+    }
+
+    public void enterSystemPip(VoIPTextureView view) {
+        pipTextureView = view;
+        windowViewSkipRender = true;
+        updateViewState();
+        try {
+            WindowManager wm = (WindowManager) activity.getSystemService(Context.WINDOW_SERVICE);
+            wm.removeView(windowView);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    public void exitSystemPip() {
+        try {
+            if (windowView.getParent() == null) {
+                WindowManager wm = (WindowManager) activity.getSystemService(Context.WINDOW_SERVICE);
+                wm.addView(windowView, windowView.createWindowLayoutParams());
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        windowViewSkipRender = false;
+        pipTextureView = null;
+        updateViewState();
+        windowView.invalidate();
+    }
+
+    /** System PiP was closed by the user: drop the call screen, the call goes on. */
+    public void closeWithoutPip() {
+        isFinished = true;
+        callingUserTextureView.renderer.release();
+        currentUserTextureView.renderer.release();
+        callingUserMiniTextureRenderer.release();
+        destroy();
+        windowView.finishImmediate();
+        instance = null;
+        VoIPPipContent.update();
     }
 
     private static class ConferenceParticipantsView extends View {

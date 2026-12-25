@@ -48,6 +48,7 @@ import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceBitmap;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.utils.glass.source.GlassSourceBitmap;
@@ -126,6 +127,9 @@ public class GiftMessageBottomSheet extends BottomSheet {
                 if (child == backgroundView) {
                     if (navbarContentSourceWallpaper.getSource() instanceof GlassSourceBitmap) {
                         ((GlassSourceBitmap) navbarContentSourceWallpaper.getSource())
+                                .setParentSize(getWidth(), getHeight(), 0);
+                    } else if (navbarContentSourceWallpaper.getSource() instanceof BlurredBackgroundSourceBitmap) {
+                        ((BlurredBackgroundSourceBitmap) navbarContentSourceWallpaper.getSource())
                                 .setParentSize(getWidth(), getHeight(), 0);
                     }
                     navbarContentSourceWallpaper.draw(canvas, 0, 0, getWidth(), getHeight());

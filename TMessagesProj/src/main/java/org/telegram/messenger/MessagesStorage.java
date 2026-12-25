@@ -59,6 +59,7 @@ import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.EditWidgetActivity;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.StoriesController;
+import org.telegram.utils.twidget.WidgetMedia;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -784,6 +785,39 @@ public class MessagesStorage extends BaseController {
 
     public boolean isDatabaseMigrationInProgress() {
         return databaseMigrationInProgress;
+    }
+
+    /** Debug only: shows the database migration hint on the chat list for a while. The database is not touched. */
+    public void debugShowMigrationHint(long durationMs) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (databaseMigrationInProgress) {
+                return;
+            }
+            databaseMigrationInProgress = true;
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, true);
+            AndroidUtilities.runOnUIThread(() -> {
+                databaseMigrationInProgress = false;
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, false);
+            }, durationMs);
+        });
+    }
+
+    /** Development: forgets every widget message's content heights, so widgets lay out as on first sight. */
+    public void clearWidgetHeights() {
+        storageQueue.postRunnable(() -> {
+            try {
+                // the widget_heights table is not created yet in this tree: only clear it when it exists
+                final SQLiteCursor cursor = database.queryFinalized("SELECT name FROM sqlite_master WHERE type='table' AND name='widget_heights'");
+                final boolean exists = cursor.next();
+                cursor.dispose();
+                if (exists) {
+                    database.executeFast("DELETE FROM widget_heights").stepThis().dispose();
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            }
+            WidgetMedia.onHeightsCleared(currentAccount);
+        });
     }
 
     private void updateDbToLastVersion(int currentVersion) throws Exception {
