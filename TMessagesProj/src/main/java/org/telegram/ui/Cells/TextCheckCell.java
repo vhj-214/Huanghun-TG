@@ -144,6 +144,10 @@ public class TextCheckCell extends FrameLayout {
         return checkBox;
     }
 
+    public TextView getValueTextView() { // [AI-ALWAYS]
+        return valueTextView;
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         if (isMultiline) {

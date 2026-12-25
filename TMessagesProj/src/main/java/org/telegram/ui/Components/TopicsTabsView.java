@@ -1015,6 +1015,18 @@ public class TopicsTabsView extends FrameLayout implements NotificationCenter.No
         return false;
     }
 
+    /** [TopicsSidePanel] Whether this forum has any topics to show in the side panel. */
+    public boolean hasTopics() {
+        final ArrayList<TLRPC.TL_forumTopic> topics = MessagesController.getInstance(currentAccount).getTopicsController().getTopics(-dialogId);
+        return topics != null && !topics.isEmpty();
+    }
+
+    /** [TopicsSidePanel] The topic's menu over its row in the side panel (same menu as a tab long-press, no reordering). */
+    public boolean showTopicOptions(TLRPC.TL_forumTopic topic, View row, boolean fromPanel) {
+        if (topic == null || row == null) return false;
+        return onTabLongClick(VerticalTabView.Factory.asTab(dialogId, topic, mono), row, 0, 0, 0);
+    }
+
     public TLRPC.TL_forumTopic getTopic(long id) {
         final ArrayList<TLRPC.TL_forumTopic> topics = MessagesController.getInstance(currentAccount).getTopicsController().getTopics(-dialogId);
         if (topics != null) {

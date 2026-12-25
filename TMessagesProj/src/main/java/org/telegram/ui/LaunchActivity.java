@@ -24,6 +24,7 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Dialog;
 import android.app.PictureInPictureParams;
+import android.app.PictureInPictureUiState;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -146,6 +147,8 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.pip.PipActivityController;
+import org.telegram.utils.pip.PipCoordinator;
+import org.telegram.utils.twidget.WidgetMedia;
 import org.telegram.messenger.pip.activity.IPipActivity;
 import org.telegram.messenger.pip.activity.IPipActivityHandler;
 import org.telegram.messenger.pip.activity.IPipActivityListener;
@@ -323,6 +326,18 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private boolean wasMutedByAdminRaisedHand;
 
     private boolean isInPictureInPictureMode;
+    // PiP ownership (official 13.4.6 utils.pip vs Huanghun legacy messenger.pip):
+    // PipCoordinator owns every registered PipContent (group call, RTMP stream, VoIP,
+    // live story, round video) and gets the full activity lifecycle below, exactly as
+    // official LaunchActivity forwards it. The legacy PipActivityController is kept
+    // only for PipSource contents utils.pip has no content type for yet (video
+    // PipVideoOverlay, PhotoViewer); it enters PiP only while it has a source.
+    // Mutex: the enter triggers (onUserLeaveHint/onPictureInPictureRequested) go to
+    // the coordinator first, and the legacy manual enter is skipped while a
+    // coordinator floating window exists (same rule PipVideoOverlay.showInternal
+    // already applies), so the two never fight over enterPictureInPictureMode.
+    // PictureInPictureParams are last-writer-wins between SystemHost and the legacy
+    // sources; SystemHost resets them when it loses its candidate.
     private final PipActivityController pipActivityController = new PipActivityController(this);
     private final IPipActivityHandler pipActivityHandler = pipActivityController.getHandler();
 
@@ -509,6 +524,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
+        PipCoordinator.getInstance().onActivityCreate(this, createActivityVisibilityController(false));
         pipActivityController.addPipListener(new IPipActivityListener() {
             final ActivityVisibilityController activityVisibilityController = createActivityVisibilityController(false);
 
@@ -2962,7 +2978,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         if (progress != null) {
                                             progress.end();
                                         }
-                                        presentFragment(new TONIntroActivity());
+                                        // the built-in wallet, as the settings' Money row; without it the Gram Earnings
+                                        if (MessagesController.getInstance(intentAccount[0]).config.walletAvailable.get()) {
+                                            presentFragment(new org.telegram.ui.Wallet.WalletActivity());
+                                        } else {
+                                            presentFragment(new TONIntroActivity());
+                                        }
                                         return pushOpened;
                                     } else if (url.startsWith("tg:stars") || url.startsWith("tg://stars")) {
                                         if (progress != null) {
@@ -4995,7 +5016,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 profile_args.putBoolean("my_profile", true);
                                             }
                                         }
-                                        getActionBarLayout().presentFragment(new ProfileActivity(profile_args));
+                                        BotProfileWidgetActivity botPage = giftCollectionId > 0 ? null : BotProfileWidgetActivity.of(currentAccount, peerId);
+                                        getActionBarLayout().presentFragment(botPage != null ? botPage : new ProfileActivity(profile_args));
                                     } else if (chat != null && chat.forum) {
                                         Long topicId = threadId;
                                         if (topicId == null && messageId != null) {
@@ -6920,10 +6942,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onPause() {
         super.onPause();
         isResumed = false;
+        WidgetMedia.onAppPaused(true);
         com.Huanghun.HuanghunUpdatePrompt.onAppPaused(this);
         if (huanghunPetOverlay != null) {
             huanghunPetOverlay.onHostPause();
         }
+        PipCoordinator.getInstance().onActivityPause(this);
         pipActivityHandler.onPause();
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 4096);
         ApplicationLoader.mainInterfacePaused = true;
@@ -6976,6 +7000,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onStart() {
         super.onStart();
         isStarted = true;
+        PipCoordinator.getInstance().onActivityStart(this);
         pipActivityHandler.onStart();
         Browser.bindCustomTabsService(this);
         ApplicationLoader.mainInterfaceStopped = false;
@@ -6989,6 +7014,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onStop() {
         super.onStop();
         isStarted = false;
+        PipCoordinator.getInstance().onActivityStop(this);
         pipActivityHandler.onStop();
         Browser.unbindCustomTabsService(this);
         ApplicationLoader.mainInterfaceStopped = true;
@@ -7000,8 +7026,17 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     public boolean onPictureInPictureRequested() {
-        pipActivityHandler.onPictureInPictureRequested();
+        PipCoordinator.getInstance().onPictureInPictureRequested();
+        if (PipCoordinator.getInstance().findFloating() == null) {
+            pipActivityHandler.onPictureInPictureRequested();
+        }
         return super.onPictureInPictureRequested();
+    }
+
+    @Override
+    public void onPictureInPictureUiStateChanged(@NonNull PictureInPictureUiState pipState) {
+        super.onPictureInPictureUiStateChanged(pipState);
+        PipCoordinator.getInstance().onPictureInPictureUiStateChanged(pipState);
     }
 
     @Override
@@ -7014,9 +7049,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, @NonNull Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        PipCoordinator.getInstance().onPictureInPictureModeChanged(isInPictureInPictureMode);
         pipActivityHandler.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
 
         if (!isInPictureInPictureMode && !isStarted) {
+            // legacy overlay dismiss cleanup, kept as a fallback for the old path
             if (RTMPStreamPipOverlay.isVisible()) {
                 RTMPStreamPipOverlay.dismiss();
             }
@@ -7042,6 +7079,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        PipCoordinator.getInstance().onActivityDestroy(this);
         isActive = false;
         activeInstanceCount--;
         unregisterReceiver(batteryReceiver);
@@ -7158,7 +7196,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onUserLeaveHint() {
-        pipActivityHandler.onUserLeaveHint();
+        PipCoordinator.getInstance().onUserLeaveHint();
+        if (PipCoordinator.getInstance().findFloating() == null) {
+            pipActivityHandler.onUserLeaveHint();
+        }
         for (Runnable callback : onUserLeaveHintListeners) {
             callback.run();
         }
@@ -7172,10 +7213,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onResume() {
         super.onResume();
+        WidgetMedia.onAppPaused(false);
         isResumed = true;
         if (huanghunPetOverlay != null) {
             huanghunPetOverlay.onHostResume();
         }
+        PipCoordinator.getInstance().onActivityResume(this);
         pipActivityHandler.onResume();
         if (onResumeStaticCallback != null) {
             onResumeStaticCallback.run();
@@ -7359,6 +7402,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         orientationController.update();
         AndroidUtilities.setPreferredMaxRefreshRate(getWindow());
         super.onConfigurationChanged(newConfig);
+        PipCoordinator.getInstance().onConfigurationChanged(newConfig);
         pipActivityHandler.onConfigurationChanged(newConfig);
         AndroidUtilities.resetTabletFlag();
         invalidateTabletMode();

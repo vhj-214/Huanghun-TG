@@ -26,6 +26,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.AppGlobalConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
@@ -47,6 +48,10 @@ import org.telegram.ui.PremiumPreviewFragment;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 
 public class CreateBotAlert {
 
@@ -86,6 +91,19 @@ public class CreateBotAlert {
             }
             return;
         }
+
+        // Configured Premium suffixes (AppGlobalConfig.botAllowedSuffixes); "bot" is always
+        // available for creation and is never a Premium suffix. (official 13.4.6 CreateBotAlert)
+        final Set<String> allowedBotSuffixes = new TreeSet<>();
+        final Set<String> configuredSuffixes = AppGlobalConfig.getInstance(currentAccount).botAllowedSuffixes.get();
+        if (configuredSuffixes != null) {
+            for (String suffix : configuredSuffixes) {
+                if (!TextUtils.isEmpty(suffix)) {
+                    allowedBotSuffixes.add(suffix.toLowerCase(Locale.US));
+                }
+            }
+        }
+        allowedBotSuffixes.remove("bot");
 
         final BottomSheet.Builder b = new BottomSheet.Builder(context, true, resourcesProvider);
 
@@ -132,7 +150,7 @@ public class CreateBotAlert {
         nameEditInfo.setText(getString(R.string.CreateManagedBotNameInfo));
         layout.addView(nameEditInfo, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        final EditTextCell usernameEdit = new EditTextCell(context, getString(R.string.CreateManagedBotUsername), false, false, 32 - 3, resourcesProvider);
+        final EditTextCell usernameEdit = new EditTextCell(context, getString(R.string.CreateManagedBotUsername), false, false, 32, resourcesProvider);
         final LinearLayout usernameLayout = new LinearLayout(context);
         usernameLayout.setOrientation(LinearLayout.HORIZONTAL);
         usernameEdit.removeView(usernameEdit.editText);
@@ -154,9 +172,7 @@ public class CreateBotAlert {
         if (suggested_username != null) {
             suggested_username = suggested_username.trim();
         }
-        if (suggested_username != null && suggested_username.toLowerCase().endsWith("bot")) {
-            suggested_username = suggested_username.substring(0, suggested_username.length() - 3);
-        }
+        // Keep the suggestion intact, including its explicit (possibly Premium) suffix.
         usernameEdit.setText(suggested_username);
         layout.addView(usernameEdit, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 12, 0, 12, 0));
 
@@ -198,11 +214,40 @@ public class CreateBotAlert {
         final String[] checkedUsername = new String[1];
         final int[] creatingRequestId = new int[] { -1 };
 
+        final Runnable openPremium = () -> {
+            final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
+            if (lastFragment != null) {
+                sheet.dismiss();
+                final PremiumPreviewFragment fragment = new PremiumPreviewFragment("create_bot");
+                fragment.setCurrentAccount(currentAccount);
+                lastFragment.presentFragment(fragment);
+            }
+        };
+        final String visibleSuffixes = formatSuffixes(allowedBotSuffixes);
+        final CharSequence usernameHint = TextUtils.isEmpty(visibleSuffixes)
+                ? getString(R.string.CreateManagedBotUsernameInfo)
+                : replaceSingleLink(
+                formatString(R.string.CreateManagedBotUsernameSuffixesInfo, visibleSuffixes),
+                Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider), openPremium);
+        final Runnable showUsernameHint = () -> {
+            usernameEditInfo.setText(usernameHint);
+            usernameEditInfo.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4, resourcesProvider));
+        };
+        final Runnable checkRightText = () -> {
+            final String usernameInput = usernameEdit.getText().toString();
+            final String suffix = getSuffixToAdd(usernameInput, allowedBotSuffixes);
+            usernameEdit.editText.setRightText(suffix);
+            usernameEdit.editText.setPadding(0, dp(15), dp(TextUtils.isEmpty(suffix) ? 21 : 42 + 21), dp(15));
+        };
+        checkRightText.run();
+        showUsernameHint.run();
+
         final String[] checking = new String[1];
         final int[] checkingRequestId = new int[] { -1 };
         final int[] shake = new int[] { 4 };
         final Runnable checkUsername = () -> {
-            final String username = usernameEdit.getText() + "bot";
+            final String usernameInput = usernameEdit.getText().toString();
+            final String username = usernameInput + getSuffixToAdd(usernameInput, allowedBotSuffixes);
             if (username.length() < 4) {
                 if (checkingRequestId[0] >= 0) {
                     ConnectionsManager.getInstance(currentAccount).cancelRequest(checkingRequestId[0], true);
@@ -254,7 +299,9 @@ public class CreateBotAlert {
 
                 checkedUsername[0] = null;
                 create.setEnabled(false);
-                usernameEditInfo.setText(getString(R.string.UsernameInUse));
+                final CharSequence message = getUsernameError(currentAccount, username, allowedBotSuffixes,
+                        err == null ? "USERNAME_OCCUPIED" : err.text, openPremium, resourcesProvider);
+                usernameEditInfo.setText(message != null ? message : getString(R.string.CreateManagedBotUsernameCheckFailed));
                 usernameEditInfo.setTextColor(Theme.getColor(Theme.key_text_RedBold, resourcesProvider));
                 AndroidUtilities.shakeViewSpring(usernameEditInfo, shake[0] = -shake[0]);
             });
@@ -293,7 +340,15 @@ public class CreateBotAlert {
                     return;
                 }
                 if (err != null) {
-                    if ("BOT_CREATE_LIMIT_EXCEEDED".equalsIgnoreCase(err.text)) {
+                    final CharSequence usernameError = getUsernameError(currentAccount, req.username, allowedBotSuffixes,
+                            err.text, openPremium, resourcesProvider);
+                    if (usernameError != null) {
+                        checkedUsername[0] = null;
+                        create.setEnabled(false);
+                        usernameEditInfo.setText(usernameError);
+                        usernameEditInfo.setTextColor(Theme.getColor(Theme.key_text_RedBold, resourcesProvider));
+                        AndroidUtilities.shakeViewSpring(usernameEditInfo, shake[0] = -shake[0]);
+                    } else if ("BOT_CREATE_LIMIT_EXCEEDED".equalsIgnoreCase(err.text)) {
                         final MessagesController m = MessagesController.getInstance(currentAccount);
                         final boolean premium = UserConfig.getInstance(currentAccount).isPremium();
                         BulletinFactory.of(sheet.topBulletinContainer, resourcesProvider)
@@ -354,6 +409,7 @@ public class CreateBotAlert {
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override
             public void afterTextChanged(Editable s) {
+                checkRightText.run();
                 checkUsername.run();
             }
         });
@@ -390,6 +446,85 @@ public class CreateBotAlert {
         });
 
         sheet.show();
+    }
+
+    private static String getSuffixToAdd(String input, Set<String> allowedSuffixes) {
+        if (endsWithIgnoreCase(input, "bot") || getPremiumSuffix(input, allowedSuffixes) != null) {
+            return "";
+        }
+        return "bot";
+    }
+
+    private static boolean endsWithIgnoreCase(String input, String suffix) {
+        return input.length() >= suffix.length()
+                && input.regionMatches(true, input.length() - suffix.length(), suffix, 0, suffix.length());
+    }
+
+    private static String getPremiumSuffix(String username, Set<String> allowedSuffixes) {
+        if (endsWithIgnoreCase(username, "bot")) {
+            return null;
+        }
+        String result = null;
+        for (String suffix : allowedSuffixes) {
+            if (!TextUtils.isEmpty(suffix) && endsWithIgnoreCase(username, suffix)
+                    && (result == null || suffix.length() > result.length())) {
+                result = suffix;
+            }
+        }
+        return result;
+    }
+
+    private static String formatSuffixes(Set<String> suffixes) {
+        final ArrayList<String> sorted = new ArrayList<>(suffixes.size());
+        for (String suffix : suffixes) {
+            // Easter egg: accepted by the server, but not advertised in suffix lists.
+            if (!"gay".equalsIgnoreCase(suffix)) {
+                sorted.add(suffix);
+            }
+        }
+        Collections.sort(sorted);
+        String result = "";
+        for (int i = 0; i < sorted.size(); i++) {
+            final String suffix = "'" + sorted.get(i) + "'";
+            if (i == 0) {
+                result = suffix;
+            } else if (i == sorted.size() - 1) {
+                result = formatString(R.string.CreateManagedBotUsernameSuffixesOr, result, suffix);
+            } else {
+                result = formatString(R.string.CreateManagedBotUsernameSuffixesComma, result, suffix);
+            }
+        }
+        return result;
+    }
+
+    private static CharSequence getUsernameError(int currentAccount, String username, Set<String> allowedSuffixes,
+                                                 String error, Runnable openPremium, Theme.ResourcesProvider resourcesProvider) {
+        if (error == null) {
+            return null;
+        }
+        switch (error.toUpperCase(Locale.US)) {
+            case "PREMIUM_ACCOUNT_REQUIRED": {
+                final String suffix = getPremiumSuffix(username, allowedSuffixes);
+                final String text = suffix == null
+                        ? getString(R.string.CreateManagedBotUsernamePremiumRequiredGeneric)
+                        : formatString(R.string.CreateManagedBotUsernamePremiumRequired, suffix);
+                return replaceSingleLink(text, Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider), openPremium);
+            }
+            case "OWNER_USERNAMES_LIMIT_EXCEEDED":
+                return formatString(R.string.CreateManagedBotUsernameOwnerLimit,
+                        AppGlobalConfig.getInstance(currentAccount).botAdditionalUsernamesLimit.get(), formatSuffixes(allowedSuffixes));
+            case "BOT_USERNAMES_LIMIT_EXCEEDED":
+                return getString(R.string.CreateManagedBotUsernameBotLimit);
+            case "ADDITIONAL_USERNAME_SUFFIX_MISSING":
+                return formatString(R.string.CreateManagedBotUsernameSuffixMissing, formatSuffixes(allowedSuffixes));
+            case "USERNAME_INVALID":
+                return getString(R.string.UsernameInvalid);
+            case "USERNAME_OCCUPIED":
+            case "USERNAME_PURCHASE_AVAILABLE":
+                return getString(R.string.UsernameInUse);
+            default:
+                return null;
+        }
     }
 
     private static SpannableStringBuilder highlightBotFather(Context context, CharSequence c, Runnable onClick, Theme.ResourcesProvider resourcesProvider) {

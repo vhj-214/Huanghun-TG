@@ -14,6 +14,7 @@ import static org.telegram.ui.Components.TranslateAlert2.languageName;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.PorterDuffXfermode;
@@ -84,6 +85,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.EditTextCell;
+import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.PremiumPreviewFragment;
@@ -131,6 +133,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     private String to_lang;
     private String translateTone;
     private String translateToneTitle;
+    private TL_aicompose.AiComposeTone translateToneObj; // [AI-ALWAYS] style picked for Translate (null = Neutral)
     private boolean emojify;
 
     private final AiTonesController tonesController;
@@ -627,9 +630,29 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
                 .show();
             return;
         }
-        if (styleTabs.getSelectedTone() == tone) return;
+        if (styleTabs.getSelectedTone() == tone) {
+            deselectStyle(); // [AI-ALWAYS] second tap on the selected chip deselects it
+            return;
+        }
         styleTabs.selectTone(tone);
         request();
+        adapter.update(true);
+    }
+
+    /** [AI-ALWAYS] Back to the initial "no style" state: Original preview, "Always" off + its subtitle gone. */
+    private void deselectStyle() {
+        if (loading || styledTextLoading) cancelRequest();
+        styleTabs.selectTab(-1);
+        styledTextLoading = false;
+        styledText = null;
+        styledTextRich = null;
+        lastRequest[TAB_STYLE] = null;
+        if (hasAlways() && AiAlways.get(currentAccount, dialogId) != null) {
+            AiAlways.set(currentAccount, dialogId, null);
+            if (onAlwaysChanged != null) onAlwaysChanged.run();
+        }
+        updateButton();
+        request(); // emoji-only still rewrites; otherwise a no-op that refreshes the Always cell
         adapter.update(true);
     }
 
@@ -921,16 +944,6 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         }
         return this;
     }
-    private Runnable onAlwaysChanged;
-
-    /** [AI-ALWAYS] Called after the per-chat "Always use in this chat" setting was turned on / off / changed
-     *  (the composer updates its send button). The Huanghun sheet does not have the Always cell yet, so nothing
-     *  fires this for now; the callback is kept so the composer wiring stays as in the official EnterView. */
-    public AIEditorAlert setOnAlwaysChanged(Runnable r) {
-        onAlwaysChanged = r;
-        return this;
-    }
-
     public AIEditorAlert setOnUse(Utilities.Callback<CharSequence> onUse) {
         this.onUseListener = onUse;
         return this;
@@ -947,6 +960,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         this.dialogId = dialogId;
         this.editing = editing;
         this.onSendListener = onSend;
+        ensureAlwaysCell(); // [AI-ALWAYS]
         return this;
     }
     public AIEditorAlert setOnSendRich(long dialogId, Utilities.Callback4<TL_iv.RichMessage, Integer, Integer, Boolean> onSend) {
@@ -1119,7 +1133,257 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             items.add(isRich() ? previewItem(6, fixedTextLoading || fixedTextRich == null ? textRich : fixedTextRich, fixedTextLoading) : TranslateAlert3.Text.Factory.of(fixedTextLoading ? 7 : 6, fixedText, false, false, null, null, !fixedTextLoading ? this::copyResult : null));
         }
         adapter.whiteSectionEnd();
+        if (hasAlways()) { // [AI-ALWAYS]
+            items.add(UItem.asShadow(21, null));
+            adapter.whiteSectionStart();
+            items.add(UItem.asCustom(20, alwaysCell));
+            adapter.whiteSectionEnd();
+            items.add(UItem.asShadow(22, ALWAYS_FOOTER));
+            return;
+        }
         items.add(UItem.asShadow(null));
+    }
+    // ---------------------------------------------------------------- [AI-ALWAYS] "Always use in this chat"
+
+    private static final String ALWAYS_TITLE = "Always use in this chat";
+    private static final String ALWAYS_FOOTER = "Every message you send in this chat will be rewritten with these settings.";
+    private AlwaysCell alwaysCell;
+    private Runnable onAlwaysChanged;
+    private boolean alwaysRestored;
+
+    /** Called after the per-chat setting was turned on / off / changed (the composer updates its send button). */
+    public AIEditorAlert setOnAlwaysChanged(Runnable r) {
+        onAlwaysChanged = r;
+        return this;
+    }
+
+    private boolean hasAlways() {
+        return alwaysCell != null && onSendListener != null && !editing && !isRich() && dialogId != 0;
+    }
+
+    private void ensureAlwaysCell() {
+        if (alwaysCell != null) return;
+        alwaysCell = new AlwaysCell(getContext(), resourcesProvider);
+        // ON = the same accent as the Apply / send buttons (key_featuredStickers_addButton), Day and Night
+        alwaysCell.getCheckBox().setColors(Theme.key_switchTrack, Theme.key_featuredStickers_addButton, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
+        // same selector as the island rows in Profile / Settings (RecyclerListView.setSections -> key_settings_listSelector);
+        // the list clips each child to its rounded section, so a full-rect mask ends up island-shaped
+        alwaysCell.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_settings_listSelector), Theme.RIPPLE_MASK_ALL));
+        alwaysCell.setOnClickListener(v -> {
+            final AiAlways.Setting stored = AiAlways.get(currentAccount, dialogId);
+            if (stored != null) {
+                AiAlways.set(currentAccount, dialogId, null);
+            } else {
+                final AiAlways.Setting cur = currentAlways();
+                if (cur == null) {
+                    AndroidUtilities.shakeViewSpring(alwaysCell, 4);
+                    return;
+                }
+                AiAlways.set(currentAccount, dialogId, cur);
+            }
+            updateAlways();
+            if (onAlwaysChanged != null) onAlwaysChanged.run();
+        });
+    }
+
+    /** The current selection as a storable setting, or null when it rewrites nothing (e.g. Style with no style picked). */
+    private AiAlways.Setting currentAlways() {
+        if (tabs == null) return null;
+        final int tab = tabs.getSelectedTab();
+        final TLRPC.TL_messages_composeMessageWithAI req = buildRequest(tab);
+        if (!req.proofread && req.translate_to_lang == null && req.tone == null) return null;
+        if (req.tone instanceof TL_aicompose.inputAiComposeToneSingleUse) return null; // a one-off prompt can't be kept for the chat
+        final AiAlways.Setting s = new AiAlways.Setting();
+        s.tab = tab;
+        s.proofread = req.proofread;
+        s.emojify = req.emojify;
+        s.lang = req.translate_to_lang;
+        s.tone = req.tone;
+        if (tab == TAB_TRANSLATE) {
+            final String lng = capitalFirst(TranslateAlert2.languageName(to_lang));
+            s.label = translateToneTitle != null ? translateToneTitle + " " + lng : lng;
+        } else if (tab == TAB_STYLE) {
+            final TL_aicompose.AiComposeTone tone = styleTabs.getSelectedTone();
+            s.label = tone instanceof PromptTone ? getString(R.string.AIEditorTabStyle) : tone != null && !TextUtils.isEmpty(tone.title) ? tone.title : getString(R.string.AIEditorTabStyle);
+        } else {
+            s.label = getString(R.string.AIEditorTabFix);
+        }
+        if (s.emojify) s.label += " + Emoji";
+        return s;
+    }
+
+    private ArrowRightSpan alwaysArrowSpan;
+
+    /** [AI-ALWAYS] TextCheckCell that morphs 50dp single-line <-> 60dp title + subtitle. */
+    private static class AlwaysCell extends TextCheckCell {
+        boolean inited;
+        private float progress, target;
+        private android.animation.ValueAnimator animator;
+
+        AlwaysCell(Context context, Theme.ResourcesProvider resourcesProvider) {
+            super(context, 21, false, resourcesProvider);
+        }
+
+        void setSubtitle(CharSequence sub, boolean animated) {
+            if (sub != null) getValueTextView().setText(sub); // on hide the old text stays while it fades out
+            final float t = sub != null ? 1.0f : 0.0f;
+            if (target == t && (animator != null || progress == t)) return;
+            target = t;
+            if (animator != null) {
+                animator.removeAllListeners();
+                animator.cancel();
+                animator = null;
+            }
+            if (!animated) {
+                progress = t;
+                requestLayout();
+                return;
+            }
+            animator = android.animation.ValueAnimator.ofFloat(progress, t);
+            animator.addUpdateListener(a -> {
+                progress = (float) a.getAnimatedValue();
+                requestLayout();
+            });
+            animator.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(android.animation.Animator animation) {
+                    animator = null;
+                    progress = target;
+                    requestLayout();
+                }
+            });
+            animator.setDuration(240);
+            animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+            animator.start();
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            setMeasuredDimension(getMeasuredWidth(), Math.round(AndroidUtilities.lerp(dp(50), dp(60), progress)));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            super.onLayout(changed, left, top, right, bottom);
+            final View title = getChildAt(0), value = getValueTextView();
+            if (title == null || value == null) return;
+            final int th = title.getMeasuredHeight(), vh = value.getMeasuredHeight(), gap = dp(3);
+            final float oneLineTop = (dp(50) - th) / 2f;
+            final float twoLineTop = (dp(60) - (th + gap + vh)) / 2f;
+            title.setTranslationY(AndroidUtilities.lerp(oneLineTop, twoLineTop, progress) - title.getTop());
+            value.setTranslationY(twoLineTop + th + gap + (1f - progress) * dp(5) - value.getTop());
+            value.setAlpha(progress);
+        }
+    }
+
+    /** Small right-pointing arrow (BackDrawable geometry mirrored), sized from the text, coloured with the text. */
+    private static class ArrowRightSpan extends ReplacementSpan {
+        private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final android.graphics.Rect xBounds = new android.graphics.Rect();
+        private float cachedSize = -1, w, stroke, gap, xHeight;
+
+        ArrowRightSpan() {
+            arrowPaint.setStyle(Paint.Style.STROKE);
+            arrowPaint.setStrokeCap(Paint.Cap.ROUND);
+            arrowPaint.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        private void measure(Paint paint) {
+            final float size = paint.getTextSize();
+            if (size == cachedSize) return;
+            cachedSize = size;
+            w = size * 0.62f;              // shaft length, ~8dp at 13sp
+            stroke = size * 0.1f;          // BackDrawable: 2dp on a ~15dp arrow
+            gap = size * 0.3f;
+            paint.getTextBounds("x", 0, 1, xBounds);
+            xHeight = xBounds.height();
+            // BackDrawable proportions: head reaches 0.475 of the length back and 0.46 up/down
+            final float hx = w * 0.475f, hy = w * 0.46f;
+            path.rewind();
+            path.moveTo(0, 0);
+            path.lineTo(w, 0);
+            path.moveTo(w - hx, -hy);
+            path.lineTo(w, 0);
+            path.lineTo(w - hx, hy);
+            arrowPaint.setStrokeWidth(stroke);
+        }
+
+        @Override
+        public int getSize(@NonNull Paint paint, CharSequence text, int start, int end, @Nullable Paint.FontMetricsInt fm) {
+            measure(paint);
+            return (int) Math.ceil(stroke + w + gap);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas, CharSequence text, int start, int end, float x, int top, int y, int bottom, @NonNull Paint paint) {
+            measure(paint);
+            arrowPaint.setColor(paint.getColor());
+            canvas.save();
+            canvas.translate(x + stroke / 2f, y - xHeight / 2f);
+            canvas.drawPath(path, arrowPaint);
+            canvas.restore();
+        }
+    }
+
+    private void updateAlways() {
+        if (!hasAlways()) return;
+        AiAlways.Setting stored = AiAlways.get(currentAccount, dialogId);
+        final AiAlways.Setting cur = currentAlways();
+        if (stored != null && cur != null && (!AiAlways.same(stored, cur) || !TextUtils.equals(stored.label, cur.label))) {
+            // while on, the setting follows what the user picks in the sheet
+            AiAlways.set(currentAccount, dialogId, cur);
+            stored = cur;
+            if (onAlwaysChanged != null) onAlwaysChanged.run();
+        }
+        final boolean on = stored != null;
+        final AiAlways.Setting shown = on ? stored : cur;
+        // text first (keeps the switch where it is), then the switch animates to the new state
+        if (!alwaysCell.inited) {
+            alwaysCell.inited = true;
+            alwaysCell.setTextAndValueAndCheck(ALWAYS_TITLE, "", false, false, false);
+        }
+        CharSequence sub = null;
+        if (shown != null) {
+            if (alwaysArrowSpan == null) alwaysArrowSpan = new ArrowRightSpan();
+            final SpannableStringBuilder ssb = new SpannableStringBuilder("→");
+            ssb.setSpan(alwaysArrowSpan, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            ssb.append(shown.label);
+            sub = ssb;
+        }
+        // no subtitle -> single-line 50dp cell; subtitle -> 60dp two-line, animated
+        alwaysCell.setSubtitle(sub, alwaysCell.isLaidOut() && alwaysCell.isAttachedToWindow());
+        alwaysCell.setChecked(on);
+    }
+
+    /** On open: a chat that already rewrites shows its stored mode / language. */
+    private TL_aicompose.AiComposeTone findTone(TL_aicompose.InputAiComposeTone in) {
+        return AiAlways.findTone(currentAccount, in);
+    }
+
+    private void restoreAlways() {
+        if (alwaysRestored || !hasAlways()) return;
+        alwaysRestored = true;
+        final AiAlways.Setting stored = AiAlways.get(currentAccount, dialogId);
+        if (stored == null) return;
+        if (stored.tab == TAB_STYLE) {
+            // the chat's style (server, possibly set on another device): its chip, if that tone is loaded
+            final TL_aicompose.AiComposeTone tone = findTone(stored.tone);
+            if (tone != null && styleTabs != null) {
+                emojify = stored.emojify;
+                tabs.selectTab(TAB_STYLE, false);
+                styleTabs.selectTone(tone, false);
+            }
+        } else if (stored.tab == TAB_TRANSLATE && stored.lang != null) {
+            emojify = stored.emojify;
+            to_lang = stored.lang;
+            translateToneObj = findTone(stored.tone);
+            translateToneTitle = translateToneObj != null && !TextUtils.isEmpty(translateToneObj.title) ? translateToneObj.title : null;
+            tabs.selectTab(TAB_TRANSLATE, false);
+        } else if (stored.tab == TAB_FIX) {
+            tabs.selectTab(TAB_FIX, false);
+        }
     }
 
     @Override
@@ -1129,6 +1393,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             actionBar.setTitle(getTitle());
         }
         updateSendButtonIcon();
+        restoreAlways(); // [AI-ALWAYS]
         adapter.update(false);
         request();
 
@@ -1250,28 +1515,12 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         return MathUtils.clamp(layout.getLineCount(), 1, 10);
     }
 
-    private int requestId = -1;
-
-    private boolean loading;
-    private TLRPC.TL_messages_composeMessageWithAI[] lastRequest = new TLRPC.TL_messages_composeMessageWithAI[3];
-    private TLRPC.TL_messages_composeRichMessageWithAI[] lastRequestRich = new TLRPC.TL_messages_composeRichMessageWithAI[3];
-    private void request() {
-        if (isRich()) {
-            requestRich();
-            return;
-        }
-        final TLRPC.TL_textWithEntities fromText = new TLRPC.TL_textWithEntities();
-        final CharSequence[] message = new CharSequence[] { text };
-        fromText.entities = MediaDataController.getInstance(currentAccount).getEntities(message, true);
-        fromText.text = message[0] == null ? "" : message[0].toString();
-
-        final int tab = tabs.getSelectedTab();
-
+    /** [AI-ALWAYS] The compose request for a tab (everything but the text) — shared by the sheet and "Always use". */
+    private TLRPC.TL_messages_composeMessageWithAI buildRequest(int tab) {
         final TLRPC.TL_messages_composeMessageWithAI req = new TLRPC.TL_messages_composeMessageWithAI();
-        req.text = fromText;
         if (tab == TAB_TRANSLATE) {
             req.translate_to_lang = normalizeLanguage(to_lang);
-            req.tone = TL_aicompose.InputAiComposeTone.fromDefault(translateTone);
+            req.tone = translateToneObj != null ? TL_aicompose.InputAiComposeTone.from(translateToneObj) : TL_aicompose.InputAiComposeTone.fromDefault(translateTone);
             req.emojify = emojify;
         } else if (tab == TAB_STYLE) {
             final TL_aicompose.AiComposeTone tone = styleTabs.getSelectedTone();
@@ -1293,6 +1542,29 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         } else if (tab == TAB_FIX) {
             req.proofread = true;
         }
+        return req;
+    }
+
+    private int requestId = -1;
+
+    private boolean loading;
+    private TLRPC.TL_messages_composeMessageWithAI[] lastRequest = new TLRPC.TL_messages_composeMessageWithAI[3];
+    private TLRPC.TL_messages_composeRichMessageWithAI[] lastRequestRich = new TLRPC.TL_messages_composeRichMessageWithAI[3];
+    private void request() {
+        updateAlways(); // [AI-ALWAYS] the subtitle follows the current mode / style / language
+        if (isRich()) {
+            requestRich();
+            return;
+        }
+        final TLRPC.TL_textWithEntities fromText = new TLRPC.TL_textWithEntities();
+        final CharSequence[] message = new CharSequence[] { text };
+        fromText.entities = MediaDataController.getInstance(currentAccount).getEntities(message, true);
+        fromText.text = message[0] == null ? "" : message[0].toString();
+
+        final int tab = tabs.getSelectedTab();
+
+        final TLRPC.TL_messages_composeMessageWithAI req = buildRequest(tab);
+        req.text = fromText;
 
         final TLRPC.TL_messages_composeMessageWithAI lastRequest = this.lastRequest[tab];
         if (lastRequest != null && (
@@ -1397,7 +1669,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         req.text = toInput(textRich);
         if (tab == TAB_TRANSLATE) {
             req.translate_to_lang = normalizeLanguage(to_lang);
-            req.tone = TL_aicompose.InputAiComposeTone.fromDefault(translateTone);
+            req.tone = translateToneObj != null ? TL_aicompose.InputAiComposeTone.from(translateToneObj) : TL_aicompose.InputAiComposeTone.fromDefault(translateTone);
             req.emojify = emojify;
         } else if (tab == TAB_STYLE) {
             final TL_aicompose.AiComposeTone tone = styleTabs.getSelectedTone();

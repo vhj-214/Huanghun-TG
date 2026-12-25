@@ -95,6 +95,7 @@ import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.TextureView;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
@@ -574,6 +575,8 @@ public class ChatActivity extends BaseFragment implements
     private ActionBarMenu.LazyItem attachItem;
     private ActionBarMenuItem.Item savedChatsItem, savedChatsGap;
     private ActionBarMenuItem headerItem;
+    private ActionBarMenuItem topicsPanelItem;
+    private TopicsSidePanel topicsPanel;
     private ActionBarMenuItem.Item specialAttentionItem;
     private ActionBarMenu.LazyItem editTextItem;
     protected ActionBarMenuItem searchItem;
@@ -772,7 +775,7 @@ public class ChatActivity extends BaseFragment implements
     private float intoTopViewTop;
     private ChatActionCell infoTopView;
     private int hideDateDelay = 500;
-    public InstantCameraView instantCameraView;
+    public InstantCameraViewBase instantCameraView;
     // 独立于 InstantCameraView：开启内置视频时不访问真实摄像头，也不申请摄像头权限。
     private HuanghunBuiltinVideoPreview huanghunBuiltinVideoPreview;
     private View overlayView;
@@ -1288,6 +1291,9 @@ public class ChatActivity extends BaseFragment implements
     }
     private boolean maybeStartTrackingSlidingView;
     private boolean startedTrackingSlidingView;
+    private boolean topicsPanelMaybeSwipe, topicsPanelSwiping;
+    private float topicsPanelSwipeX, topicsPanelSwipeY;
+    private VelocityTracker topicsPanelVelocityTracker;
 
     private boolean canShowPagedownButton;
     private TextSelectionHint textSelectionHint;
@@ -1813,6 +1819,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int chat_menu_options = -2;
     private final static int chat_menu_edit_text_options = -3;
     private final static int special_attention = 75;
+    private final static int chat_menu_topics_panel = 76; // 75 is special_attention in Huanghun (official uses 75)
     private final static int clear_history = 15;
     private final static int delete_chat = 16;
     private final static int share_contact = 17;
@@ -4203,6 +4210,10 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
+                // the chat's menu is also opened from the sidebar: what it does is in the chat
+                if (id != chat_menu_options && id != chat_menu_topics_panel && id != -1 && topicsPanel != null && topicsPanel.isOpen()) {
+                    topicsPanel.close();
+                }
                 if (id == -1) {
                     if (isInPollAddOptionMode()) {
                         pollAddOptionModeClose();
@@ -4231,6 +4242,8 @@ public class ChatActivity extends BaseFragment implements
                         getMessagesController().getTopicsController().toggleViewForumAsMessages(-dialog_id, false);
                         TopicsFragment.prepareToSwitchAnimation(ChatActivity.this);
                     }
+                } else if (id == chat_menu_topics_panel) {
+                    openTopicsPanel();
                 } else if (id == special_attention) {
                     if (!NekoConfig.huanghunSpecialAttentionEnabled.Bool() || specialAttentionItem == null) {
                         return;
@@ -4946,12 +4959,17 @@ public class ChatActivity extends BaseFragment implements
         );
         otherIcon.setIconTranslate(-dp(6), dp(6.66f));
 
+        if (chatMode == MODE_SAVED && isSavedMessagesSidebar()) {
+            createTopicsPanelItem(menu);
+        }
         if (((chatMode == 0 && (threadMessageId == 0 || isTopic)) || chatMode == MODE_SUGGESTIONS) && !UserObject.isReplyUser(currentUser) && !isReport()) {
             TLRPC.UserFull userFull = null;
             if (currentUser != null) {
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
+            createTopicsPanelItem(menu);
             headerItem = menu.addItem(chat_menu_options, otherIcon);
+            updateTopicsPanelItem();
             otherIcon.addView(headerItem.getIconView());
             headerItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
             if (!isTopic && dialog_id != 0L && (currentChat != null || currentUser != null && !currentUser.self)) {
@@ -5506,7 +5524,7 @@ public class ChatActivity extends BaseFragment implements
                     return result;
                 }
                 processTouchEvent(e);
-                return result;
+                return result || topicsPanelSwiping;
             }
 
             @Override
@@ -5701,9 +5719,82 @@ public class ChatActivity extends BaseFragment implements
                 chatActionBackgroundDarkenPaint.setColor(wasDarkenColor);
             }
 
+            // with the topics in a panel a swipe to the left from the right edge pulls the panel in, elsewhere it replies
+            // (official 13.4.6 ChatActivity.processTopicsPanelSwipe/endTopicsPanelSwipe)
+            private boolean processTopicsPanelSwipe(MotionEvent e) {
+                if (e == null) {
+                    if (topicsPanelSwiping) endTopicsPanelSwipe(false);
+                    topicsPanelMaybeSwipe = false;
+                    return false;
+                }
+                final int action = e.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    topicsPanelMaybeSwipe = !inPreviewMode && !hasTextSelection() && e.getX() >= getMeasuredWidth() * 0.55f;
+                    if (!topicsPanelMaybeSwipe) {
+                        topicsPanelSwiping = false;
+                        return false;
+                    }
+                    topicsPanelSwiping = false;
+                    topicsPanelSwipeX = e.getX();
+                    topicsPanelSwipeY = e.getY();
+                    if (topicsPanelVelocityTracker != null) topicsPanelVelocityTracker.recycle();
+                    topicsPanelVelocityTracker = VelocityTracker.obtain();
+                    topicsPanelVelocityTracker.addMovement(e);
+                } else if (!topicsPanelMaybeSwipe && !topicsPanelSwiping) {
+                    return false;
+                } else if (action == MotionEvent.ACTION_MOVE) {
+                    if (topicsPanelVelocityTracker != null) topicsPanelVelocityTracker.addMovement(e);
+                    final float dx = e.getX() - topicsPanelSwipeX;
+                    final float dy = Math.abs(e.getY() - topicsPanelSwipeY);
+                    if (topicsPanelMaybeSwipe && !topicsPanelSwiping && getScrollState() == SCROLL_STATE_IDLE && dx <= -AndroidUtilities.getPixelsInCM(0.4f, true) && Math.abs(dx) / 3 > dy && ensureTopicsPanel() != null) {
+                        final MotionEvent cancel = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
+                        super.onInterceptTouchEvent(cancel);
+                        cancel.recycle();
+                        chatLayoutManager.setCanScrollVertically(false);
+                        topicsPanelMaybeSwipe = false;
+                        topicsPanelSwiping = true;
+                        topicsPanelSwipeX = e.getX();
+                        topicsPanel.cancelAnimation();
+                        AndroidUtilities.hideKeyboard(contentView);
+                        if (getParent() != null) {
+                            getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                    } else if (topicsPanelSwiping) {
+                        topicsPanel.setProgress(-(e.getX() - topicsPanelSwipeX) / topicsPanel.getContentWidth());
+                    }
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    if (topicsPanelSwiping) {
+                        if (topicsPanelVelocityTracker != null) topicsPanelVelocityTracker.addMovement(e);
+                        endTopicsPanelSwipe(action == MotionEvent.ACTION_UP);
+                    }
+                    topicsPanelMaybeSwipe = false;
+                }
+                return true;
+            }
+
+            private void endTopicsPanelSwipe(boolean byVelocity) {
+                float velocityX = 0;
+                if (byVelocity && topicsPanelVelocityTracker != null) {
+                    topicsPanelVelocityTracker.computeCurrentVelocity(1000);
+                    velocityX = topicsPanelVelocityTracker.getXVelocity();
+                }
+                if (topicsPanelVelocityTracker != null) {
+                    topicsPanelVelocityTracker.recycle();
+                    topicsPanelVelocityTracker = null;
+                }
+                topicsPanelSwiping = false;
+                chatLayoutManager.setCanScrollVertically(true);
+                if (topicsPanel != null) {
+                    topicsPanel.settle(velocityX);
+                }
+            }
+
             private void processTouchEvent(MotionEvent e) {
                 if (e != null) {
                     wasManualScroll = true;
+                }
+                if (isTopicsSidebarEnabled() && slidingView == null && processTopicsPanelSwipe(e)) {
+                    return;
                 }
                 if (e != null && e.getAction() == MotionEvent.ACTION_DOWN && !startedTrackingSlidingView && !maybeStartTrackingSlidingView && slidingView == null && !inPreviewMode) {
                     View view = getPressedChildView();
@@ -5898,7 +5989,7 @@ public class ChatActivity extends BaseFragment implements
                     return result;
                 }
                 processTouchEvent(e);
-                return startedTrackingSlidingView || result;
+                return startedTrackingSlidingView || topicsPanelSwiping || result;
             }
 
             @Override
@@ -7871,6 +7962,8 @@ public class ChatActivity extends BaseFragment implements
         translateButton = null;
         addProfilePictureButton = null;
         topicsTabs = null;
+        topicsPanel = null;
+        topicsPanelItem = null;
         botAdView = null;
         bizBotButton = null;
 
@@ -9753,6 +9846,7 @@ public class ChatActivity extends BaseFragment implements
         if (useTabsView) {
             createTopicsTabs();
         }
+        updateTopicsPanelItem();
 
         if (context instanceof LaunchActivity) {
             windowInsetsStateHolder.setupAnimatedInsetsProvider(((LaunchActivity) context).getRootAnimatedInsetsListener(), fragmentView);
@@ -10772,6 +10866,160 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public static final int SIDE_MENU_WIDTH = 64 + 7;
+
+    /**
+     * [TopicsSidePanel] The topics in a panel from the right, alongside the top tabs (Huanghun keeps
+     * both): a forum/monoforum with the server sidebar flag, a bot forum with the sidebar flag, and
+     * always saved messages. Simplified port of official 13.4.6 ChatActivity:10190-10517 -- no header
+     * collapse / sidebar menu rebuild; onOpenMenu falls back to the chat's own header menu.
+     */
+    private boolean isTopicsSidebarEnabled() {
+        if (isSavedMessagesSidebar()) {
+            return getMessagesController().getSavedMessagesController().hasDialogs();
+        }
+        return topicsTabs != null && topicsTabs.hasTopics()
+            && (ChatObject.isSidebarEnabled(currentChat) || UserObject.isBotForumSidebar(currentUser));
+    }
+
+    private boolean isSavedMessagesSidebar() {
+        return (chatMode == 0 && threadMessageId == 0 || chatMode == MODE_SAVED) && dialog_id == getUserConfig().getClientUserId() && !isReport();
+    }
+
+    private void createTopicsPanelItem(ActionBarMenu menu) {
+        topicsPanelItem = menu.addItem(chat_menu_topics_panel, R.drawable.menu_sidebar_right);
+        topicsPanelItem.setContentDescription(LocaleController.getString(R.string.Topics));
+        topicsPanelItem.setVisibility(View.GONE);
+        updateTopicsPanelItem();
+    }
+
+    private void updateTopicsPanelItem() {
+        if (topicsPanelItem == null) return;
+        final boolean visible = isTopicsSidebarEnabled() && !searchItemVisible && (actionBar == null || !actionBar.isActionModeShowed());
+        topicsPanelItem.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    private TopicsSidePanel ensureTopicsPanel() {
+        if (topicsPanel == null && getContext() != null && contentView != null) {
+            topicsPanel = new TopicsSidePanel(getContext(), currentAccount, getDialogId(), themeDelegate, new TopicsSidePanel.Delegate() {
+                @Override
+                public void onTopicSelected(long topicId) {
+                    if (isSavedMessagesSidebar()) {
+                        openSavedDialogFromSidebar(topicId);
+                    } else if (topicsTabs != null) {
+                        topicsTabs.selectTopic(topicId, false);
+                    }
+                }
+
+                @Override
+                public void onProgressChanged(float progress) {
+                    contentView.invalidate();
+                }
+
+                @Override
+                public void onNewTopic() {
+                    presentFragment(TopicCreateFragment.create(-dialog_id, 0).setOpenInChatActivity(ChatActivity.this));
+                }
+
+                @Override
+                public void onOpenProfile() {
+                    topicsPanel.close();
+                    openSidebarProfile();
+                }
+
+                @Override
+                public void onOpenMenu(View button) {
+                    // simplified: the chat's own header menu instead of official's rebuilt sidebar menu
+                    topicsPanel.close();
+                    if (headerItem != null) {
+                        headerItem.toggleSubMenu();
+                    }
+                }
+
+                @Override
+                public boolean onTopicLongClick(TLRPC.TL_forumTopic topic, View row) {
+                    return topicsTabs != null && topicsTabs.showTopicOptions(topic, row, true);
+                }
+            });
+            contentView.addView(topicsPanel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
+        if (topicsPanel != null) {
+            topicsPanel.setCurrentTopic(isSavedMessagesSidebar() ? getSavedDialogId() : getTopicId());
+            topicsPanel.setMenuAvailable(headerItem != null);
+        }
+        return topicsPanel;
+    }
+
+    private void openTopicsPanel() {
+        if (!isTopicsSidebarEnabled() || ensureTopicsPanel() == null) return;
+        AndroidUtilities.hideKeyboard(contentView);
+        topicsPanel.requestLayout();
+        topicsPanel.open();
+    }
+
+    private void openSidebarProfile() {
+        if (isSavedMessagesSidebar()) {
+            final Bundle args = new Bundle();
+            args.putLong("dialog_id", getUserConfig().getClientUserId());
+            presentFragment(new MediaActivity(args, null));
+        } else if (ChatObject.isMonoForum(currentChat)) {
+            presentFragment(ProfileActivity.of(-currentChat.linked_monoforum_id));
+        } else if (currentChat != null) {
+            presentFragment(ProfileActivity.of(-currentChat.id));
+        } else if (currentUser != null) {
+            presentFragment(ProfileActivity.of(currentUser.id));
+        }
+    }
+
+    /**
+     * A saved chat from the sidebar, or all of them, in this same screen (official
+     * openSavedDialogFromSidebar, adapted to Huanghun members).
+     */
+    private void openSavedDialogFromSidebar(long savedDialogId) {
+        if (savedDialogId == getSavedDialogId() && chatMode == MODE_SAVED || savedDialogId == 0 && chatMode == 0) return;
+
+        getConnectionsManager().cancelRequestsForGuid(classGuid);
+        getMessagesStorage().cancelTasksForGuid(classGuid);
+        classGuid = ConnectionsManager.generateClassGuid();
+
+        saveDraft();
+        messagePreviewParams = null;
+        startLoadFromMessageId = 0;
+        clearOnLoadAndScrollMessageId = -1;
+        firstMessagesLoaded = false;
+        clearOnLoad = true;
+        waitingForLoad.clear();
+
+        chatMode = savedDialogId != 0 ? MODE_SAVED : MODE_DEFAULT;
+        setSavedDialog(savedDialogId);
+        if (chatMode == MODE_SAVED) {
+            getMessagesController().getSavedMessagesController().checkSavedDialogCount(getTopicId());
+        }
+
+        firstLoadMessages();
+
+        updateTitle(true);
+        if (avatarContainer != null) {
+            avatarContainer.updateSubtitle(true);
+            avatarContainer.checkAndUpdateAvatar();
+        }
+        if (topicsPanel != null) {
+            topicsPanel.setCurrentTopic(savedDialogId);
+            topicsPanel.setMenuAvailable(headerItem != null);
+        }
+        updateTopPanel(true);
+        updateBottomOverlay(true);
+        hideFloatingDateView(true);
+        hideFieldPanel(true);
+        if (chatActivityEnterView != null) {
+            chatActivityEnterView.hidePopup(false);
+            chatActivityEnterView.updateFieldHint(true);
+        }
+        applyDraftMaybe(true, true);
+        if (searchItemListener != null && actionBar.isSearchFieldVisible()) {
+            searchItemListener.onSearchPressed(null);
+        }
+        updateTopicsPanelItem();
+    }
 
     private long lastSwitchTopicTime;
 
@@ -12017,14 +12265,9 @@ public class ChatActivity extends BaseFragment implements
         if (instantCameraView != null || !CameraView.isCameraAllowed() || getContext() == null) {
             return;
         }
-        instantCameraView = new InstantCameraView(getContext(), this, themeDelegate, true) {
-            @Override
-            public void startAnimation(boolean open, boolean fromPaused) {
-                super.startAnimation(open, fromPaused);
-                animatorRoundMessageCameraVisibility.setValue(open, true);
-            }
-        };
-        instantCameraView.setRecordingUiFrameCallback(new InstantCameraView.RecordingUiFrameCallback() {
+        instantCameraView = InstantCameraViewBase.create(getContext(), this, themeDelegate, true);
+        instantCameraView.setAnimationCallback((open, fromPaused) -> animatorRoundMessageCameraVisibility.setValue(open, true));
+        instantCameraView.setRecordingUiFrameCallback(new InstantCameraViewBase.RecordingUiFrameCallback() {
             @Override
             public void onActiveChanged(boolean active) {
                 if (chatActivityEnterView != null) {
@@ -23139,7 +23382,7 @@ public class ChatActivity extends BaseFragment implements
                 continue;
             }
 
-            if (needAnimateToMessage != null && needAnimateToMessage.getId() == messageId && messageId < 0 && chatMode != MODE_SCHEDULED && (chatMode != MODE_QUICK_REPLIES || messages.size() + 1 < getMessagesController().quickReplyMessagesLimit)) {
+            if (needAnimateToMessage != null && needAnimateToMessage.getId() == messageId && messageId < 0 && chatMode != MODE_SCHEDULED && (chatMode != MODE_QUICK_REPLIES || messages.size() + 1 < getMessagesController().quickReplyMessagesLimit) && (chatMode != MODE_WELCOME_MESSAGES || messages.size() + 1 < getMessagesController().config.ephemeralWelcomeMessagesMax.get())) {
                 obj = needAnimateToMessage;
                 animatingMessageObjects.add(obj);
                 needAnimateToMessage = null;
@@ -26325,6 +26568,7 @@ public class ChatActivity extends BaseFragment implements
                 canApplyBoosts = (ChannelBoostsController.CanApplyBoost) args[1];
             }
         } else if (id == NotificationCenter.topicsDidLoaded) {
+            updateTopicsPanelItem();
             if (getMessagesController().isMonoForumWithManageRights(dialog_id)) {
                 if (avatarContainer != null) {
                     avatarContainer.updateSubtitle();
@@ -27925,7 +28169,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 addToPolls(obj, null);
-                if (a == 0 && obj.shouldAnimateSending() && chatMode != MODE_SCHEDULED && (chatMode != MODE_QUICK_REPLIES || messages.size() + 1 < getMessagesController().quickReplyMessagesLimit)) {
+                if (a == 0 && obj.shouldAnimateSending() && chatMode != MODE_SCHEDULED && (chatMode != MODE_QUICK_REPLIES || messages.size() + 1 < getMessagesController().quickReplyMessagesLimit) && (chatMode != MODE_WELCOME_MESSAGES || messages.size() + 1 < getMessagesController().config.ephemeralWelcomeMessagesMax.get())) {
                     animatingMessageObjects.add(obj);
                 }
 
@@ -29988,6 +30232,18 @@ public class ChatActivity extends BaseFragment implements
             bottomOverlayLinksText.setTextColor(getThemedColor(Theme.key_graySectionText));
             bottomOverlayLinksText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             bottomOverlayLinksText.setText(AndroidUtilities.replaceTags(LocaleController.formatPluralString("BusinessRepliesLimit", getMessagesController().quickReplyMessagesLimit)));
+            bottomOverlayLinksText.setClickable(false);
+            showBottomOverlayProgress(false, false);
+            if (chatActivityEnterView != null) {
+                chatActivityEnterView.hidePopup(false);
+            }
+        } else if (editingMessageObject == null && chatMode == MODE_WELCOME_MESSAGES && messages.size() >= getMessagesController().config.ephemeralWelcomeMessagesMax.get()) {
+            bottomOverlayLinks = true;
+            bottomOverlayChatText.setVisibility(View.GONE);
+            bottomOverlayLinksText.setVisibility(View.VISIBLE);
+            bottomOverlayLinksText.setTextColor(getThemedColor(Theme.key_graySectionText));
+            bottomOverlayLinksText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            bottomOverlayLinksText.setText(AndroidUtilities.replaceTags(LocaleController.formatPluralString("WelcomeMessagesLimit", getMessagesController().config.ephemeralWelcomeMessagesMax.get())));
             bottomOverlayLinksText.setClickable(false);
             showBottomOverlayProgress(false, false);
             if (chatActivityEnterView != null) {
@@ -38465,7 +38721,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
 
-        final InstantCameraView.InstantViewCameraContainer cameraContainer = instantCameraView.getCameraContainer();
+        final InstantCameraViewBase.InstantViewCameraContainer cameraContainer = instantCameraView.getCameraContainer();
         AnimatorSet allAnimators = new AnimatorSet();
         allAnimators.playTogether(
                 ObjectAnimator.ofFloat(cameraContainer, View.SCALE_X, 0.5f),
@@ -40605,8 +40861,8 @@ public class ChatActivity extends BaseFragment implements
                                     messageCell.getViewTreeObserver().removeOnPreDrawListener(this);
                                     ImageReceiver imageReceiver = messageCell.getPhotoImage();
                                     float w = imageReceiver.getImageWidth();
-                                    RectOld rect = instantCameraView.getCameraRect();
-                                    float scale = w / rect.width;
+                                    RectF rect = instantCameraView.getCameraRect();
+                                    float scale = w / rect.width();
                                     int[] position = new int[2];
                                     messageCell.getTransitionParams().ignoreAlpha = true;
                                     messageCell.setAlpha(0.0f);
@@ -40614,9 +40870,11 @@ public class ChatActivity extends BaseFragment implements
                                     messageCell.getLocationOnScreen(position);
                                     position[0] += imageReceiver.getImageX() - messageCell.getAnimationOffsetX();
                                     position[1] += imageReceiver.getImageY() + messageCell.getPaddingTop() - messageCell.getTranslationY();
-                                    final InstantCameraView.InstantViewCameraContainer cameraContainer = instantCameraView.getCameraContainer();
-                                    cameraContainer.setPivotX(0.0f);
-                                    cameraContainer.setPivotY(0.0f);
+                                    final InstantCameraViewBase.InstantViewCameraContainer cameraContainer = instantCameraView.getCameraContainer();
+                                    int[] cameraPosition = new int[2];
+                                    cameraContainer.getLocationOnScreen(cameraPosition);
+                                    cameraContainer.setPivotX(rect.left - cameraPosition[0]);
+                                    cameraContainer.setPivotY(rect.top - cameraPosition[1]);
                                     AnimatorSet animatorSet = new AnimatorSet();
 
                                     cameraContainer.setImageReceiver(imageReceiver);
@@ -40625,13 +40883,13 @@ public class ChatActivity extends BaseFragment implements
                                     animatorSet.playTogether(
                                             ObjectAnimator.ofFloat(cameraContainer, View.SCALE_X, scale),
                                             ObjectAnimator.ofFloat(cameraContainer, View.SCALE_Y, scale),
-                                            ObjectAnimator.ofFloat(cameraContainer, View.TRANSLATION_Y, position[1] - rect.y),
+                                            ObjectAnimator.ofFloat(cameraContainer, View.TRANSLATION_Y, position[1] - rect.top),
                                             ObjectAnimator.ofFloat(instantCameraView.getButtonsLayout(), View.ALPHA, 0.0f),
                                             ObjectAnimator.ofInt(instantCameraView.getPaint(), AnimationProperties.PAINT_ALPHA, 0),
                                             ObjectAnimator.ofFloat(instantCameraView.getMuteImageView(), View.ALPHA, 0.0f)
                                     );
                                     animatorSet.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-                                    ObjectAnimator o = ObjectAnimator.ofFloat(cameraContainer, View.TRANSLATION_X, position[0] - rect.x);
+                                    ObjectAnimator o = ObjectAnimator.ofFloat(cameraContainer, View.TRANSLATION_X, position[0] - rect.left);
                                     o.setInterpolator(CubicBezierInterpolator.DEFAULT);
 
                                     allAnimators.playTogether(o, animatorSet);
@@ -42764,6 +43022,20 @@ public class ChatActivity extends BaseFragment implements
                 if (user.id == UserObject.VERIFY) return;
                 if (user.photo == null || user.photo instanceof TLRPC.TL_userProfilePhotoEmpty) {
                     expandPhoto = false;
+                }
+                // A bot with a profile page: from its own chat it grows out of the header.
+                if (currentUser != null && currentUser.id == user.id && chatMode == 0 && avatarContainer != null) {
+                    BotProfileWidgetActivity page = BotProfileWidgetActivity.of(currentAccount, user.id);
+                    if (page != null) {
+                        avatarContainer.openProfile(false);
+                        return;
+                    }
+                } else if (user.bot) {
+                    BotProfileWidgetActivity page = BotProfileWidgetActivity.of(currentAccount, user.id);
+                    if (page != null) {
+                        presentFragment(page);
+                        return;
+                    }
                 }
                 Bundle args = new Bundle();
                 args.putLong("user_id", user.id);
@@ -45176,6 +45448,11 @@ public class ChatActivity extends BaseFragment implements
         } else if (uid != getUserConfig().getClientUserId()) {
             if (uid == getDialogId()) {
                 avatarContainer.openProfile(true);
+                return;
+            }
+            BotProfileWidgetActivity page = BotProfileWidgetActivity.of(currentAccount, uid);
+            if (page != null) {
+                presentFragment(page);
                 return;
             }
             Bundle args = new Bundle();

@@ -154,6 +154,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
     private TextCell autoTranslationCell;
     private TextCell historyCell;
     private TextCell reactionsCell;
+    private TextCell welcomeMessagesCell;
     private TextInfoPrivacyCell settingsSectionCell;
 
 //    private TextCell signCell;
@@ -464,6 +465,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             nameTextView.getEditText().requestFocus();
         }
         updateColorCell();
+        checkWelcomeMessagesValue();
         AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
         updateFields(true, true);
         imageUpdater.onResume();
@@ -1251,6 +1253,20 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
                 }
             });
 
+            if (ChatObject.canUserDoAdminAction(currentChat, ChatObject.ACTION_MANAGE_WELCOME)) {
+                welcomeMessagesCell = new TextCell(context);
+                welcomeMessagesCell.setBackground(Theme.getSelectorDrawable(false));
+                welcomeMessagesCell.setOnClickListener(v -> {
+                    Bundle args = new Bundle();
+                    args.putInt("chatMode", ChatActivity.MODE_WELCOME_MESSAGES);
+                    args.putLong("chat_id", chatId);
+                    args.putLong("welcome_messages_chat_id", chatId);
+                    ChatActivity chatActivity = new ChatActivity(args);
+                    presentFragment(chatActivity);
+                });
+                checkWelcomeMessagesValue();
+            }
+
             adminCell = new TextCell(context);
             adminCell.setBackground(Theme.getSelectorDrawable(false));
             if (ChatObject.isChannelAndNotMegaGroup(currentChat) && (!ChatObject.hasAdminRights(currentChat))) {
@@ -1316,6 +1332,9 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             }
 
             infoContainer.addView(reactionsCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            if (welcomeMessagesCell != null) {
+                infoContainer.addView(welcomeMessagesCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            }
 
             if (!isChannel && !currentChat.gigagroup) {
                 infoContainer.addView(blockCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -2814,6 +2833,22 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         }
 
         return themeDescriptions;
+    }
+
+    private void checkWelcomeMessagesValue() {
+        if (welcomeMessagesCell == null) {
+            return;
+        }
+
+        final String message = getMessagesController().getFirstWelcomeMessageText(-chatId);
+        final CharSequence value;
+        if (info != null && !info.has_welcome_messages && message == null) {
+            value = getString(R.string.WelcomeMessageOff);
+        } else {
+            value = message;
+        }
+
+        welcomeMessagesCell.setTextAndValueAndIcon(getString(R.string.WelcomeMessage), value, R.drawable.menu_welcome_messages, true);
     }
 
     @Override
