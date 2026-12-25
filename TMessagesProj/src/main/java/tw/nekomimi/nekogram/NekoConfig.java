@@ -244,7 +244,11 @@ public class NekoConfig {
     public static ConfigItem useOSMDroidMap = addConfig("useOSMDroidMap", configTypeBool, false);
     public static ConfigItem mapDriftingFixForGoogleMaps = addConfig("mapDriftingFixForGoogleMaps", configTypeBool, true);
 
-    public static ConfigItem localPremium = addConfig("localPremium", configTypeBool, false);
+    // Huanghun local Premium is on by default (News and other Premium-gated local
+    // features must work out of the box). Only an explicit user toggle is persisted,
+    // so existing installs that never touched it pick up the new default, while a
+    // stored explicit off stays off.
+    public static ConfigItem localPremium = addConfig("localPremium", configTypeBool, true);
 
     public static ConfigItem usePersianCalendar = addConfig("UsePersianCalendar", configTypeBool, false);
     public static ConfigItem displayPersianCalendarByLatin = addConfig("DisplayPersianCalendarByLatin", configTypeBool, false);

@@ -252,6 +252,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             } else if (key.equals(NekoConfig.localPremium.getKey())) {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+                // MainTabsActivity inserts/removes the News tab on this (per-account) event.
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.currentUserPremiumStatusChanged);
                 if (Boolean.TRUE.equals(newValue)) {
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.done, getString(R.string.LocalPremiumEnabledLocalOnly)).show();
                 }

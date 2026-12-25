@@ -24368,13 +24368,19 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
-    /** The news_feed app config: the News feed offered to this user. */
+    /**
+     * The news_feed app config: the News feed offered to this user.
+     * Huanghun: local Premium (on by default) counts as Premium and wins over the
+     * server value, including "disabled"/unknown, so the News tab is usable out of
+     * the box; turning local Premium off restores the official logic below.
+     */
     public boolean newsFeedAllowed() {
+        if (NekoConfig.localPremium.Bool()) return true;
         final String v = config.newsFeed.get();
         if (v == null) return false;
         switch (v) {
             case "premium":
-                return getUserConfig().isPremium();
+                return getUserConfig().isPremiumOrLocal();
             case "enabled":
                 return true;
             default:

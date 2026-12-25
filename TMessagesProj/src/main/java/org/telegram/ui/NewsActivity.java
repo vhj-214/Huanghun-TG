@@ -225,6 +225,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         FlickerLoadingView loadingView;
         int caughtUpMessage = Utilities.random.nextInt(3);
         boolean loading, loaded, endReached, error, refreshPending, refreshing, retryRefresh;
+        String errorText;
         /** the next refresh comes from a pull */
         boolean pulled;
         boolean cacheLoading, cacheLoaded, openRefreshInFlight, wantsOpenRefresh, hasNewer;
@@ -664,7 +665,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             } else if ((page == SEARCH || !state.refreshing && state.cacheLoaded) && (state.loading || !state.loaded)) {
                 items.add(UItem.asFlicker(-10, FlickerLoadingView.FEED_ITEM));
             } else if (state.error) {
-                if (state.emptyView == null) state.emptyView = page == SEARCH ? createEmptySearchView(context) : createEmptyFeedView(context, state.caughtUpMessage);
+                if (state.emptyView == null) state.emptyView = createErrorFeedView(context, page, state.errorText);
                 items.add(UItem.asFullscreenCustom(state.emptyView, 0, true));
             } else if (page == 1 && feedShown && !state.loading && state.loaded && !hasPostRows(items)) {
                 // [NEWS-SOURCES] every post is left out by the sources choice: Added's empty state
@@ -970,6 +971,43 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         return super.onBackPressed(invoked);
     }
 
+    private View createErrorFeedView(Context context, int page, String errorText) {
+        FrameLayout empty = new FrameLayout(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER_HORIZONTAL);
+        content.setPadding(dp(24), dp(24), dp(24), dp(24));
+        empty.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+
+        TextView title = new TextView(context);
+        title.setText(getString(R.string.ErrorOccurred));
+        title.setTextSize(20);
+        title.setTypeface(AndroidUtilities.bold());
+        ThemeBind.textColor(title, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
+        title.setGravity(Gravity.CENTER);
+        content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 16, 0, 0));
+
+        if (!TextUtils.isEmpty(errorText)) {
+            TextView subtitle = new TextView(context);
+            subtitle.setText(errorText);
+            subtitle.setTextSize(14);
+            ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
+            subtitle.setGravity(Gravity.CENTER);
+            content.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
+        }
+
+        TextView retry = new TextView(context);
+        retry.setText(getString(R.string.Retry));
+        retry.setTextSize(16);
+        retry.setTypeface(AndroidUtilities.bold());
+        ThemeBind.textColor(retry, Theme.key_windowBackgroundWhiteBlueText, getResourceProvider());
+        retry.setGravity(Gravity.CENTER);
+        retry.setPadding(dp(24), dp(12), dp(24), dp(12));
+        retry.setOnClickListener(v -> loadFeed(page, feeds[page].retryRefresh));
+        content.addView(retry, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 16, 0, 0));
+        return empty;
+    }
+
     private View createEmptyFeedView(Context context, int message) {
         FrameLayout empty = new FrameLayout(context);
         LinearLayout content = new LinearLayout(context);
@@ -1082,6 +1120,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
         if (refresh && state.refreshLayout != null) state.refreshLayout.setRefreshing(true);
         state.loading = true;
+        if (state.error) {
+            // drop the error view so a later empty/caught-up state rebuilds its own
+            state.emptyView = null;
+            state.errorText = null;
+        }
         state.error = false;
         update(state);
         if (refresh) requestAds(page);
@@ -1170,7 +1213,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                     state.offset.id = last.id;
                 }
             } else if (!(response instanceof TL_feed.TL_feedMessagesNotModified)) {
+                // Server rejected the feed (e.g. not offered to this account): show an
+                // explicit error with retry instead of a blank/caught-up page.
                 state.error = true;
+                state.errorText = error != null ? error.text : null;
+                state.emptyView = null;
+                if (error != null) FileLog.e("News feed request failed: " + error.code + " " + error.text);
             }
             if (!state.error) {
                 // Recommendations are fresh batches, not fixed-size history pages.
