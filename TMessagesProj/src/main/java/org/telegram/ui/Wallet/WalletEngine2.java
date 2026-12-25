@@ -471,6 +471,9 @@ public class WalletEngine2 implements AutoCloseable {
     }
 
     public WalletEngine2(int currentAccount, String address, byte[] publicKey) {
+        if (publicKey == null || publicKey.length == 0) {
+            throw new IllegalArgumentException("Wallet public key is required");
+        }
         this.currentAccount = currentAccount;
         this.address = address;
         this.publicKey = publicKey.clone();

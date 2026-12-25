@@ -97,7 +97,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
 
                 fragment.setParentLayout(getParentLayout());
                 if (fragment.getFragmentView() == null) {
-                    fragment.createView(context);
+                    fragment.performCreateView(context);
                     fragment.setTitleOverlayText(titleOverlay, titleOverlayId, titleOverlayAction);
                 }
 
@@ -159,7 +159,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
         }
         fragment.setParentLayout(getParentLayout());
         if (fragment.getFragmentView() == null) {
-            fragment.createView(contentView.getContext());
+            fragment.performCreateView(contentView.getContext());
             fragment.setTitleOverlayText(titleOverlay, titleOverlayId, titleOverlayAction);
         }
     }

@@ -297,6 +297,35 @@ public abstract class BaseFragment {
         this.fragmentView = fragmentView;
     }
 
+    /**
+     * Official simple-glass host: create the screen, then mount its header over the
+     * list scrolling under it (BaseFragmentSimpleGlass.setViews) and run onViewCreated.
+     * Navigation hosts must call this instead of createView() directly; screens that
+     * mount their own header (News/BotProfileWidget via setViews) do not declare a
+     * list here, so nothing is mounted twice.
+     */
+    public View performCreateView(Context context) {
+        final View view = createView(context);
+        if (view != null && useSimpleActionBar()) {
+            final RecyclerListView listViewForGlass = getListViewForSimpleGlass();
+            if (listViewForGlass != null && view instanceof FrameLayout) {
+                final BaseFragmentSimpleGlass simpleGlass = getBaseSimpleGlass();
+                final View header = simpleActionBar != null ? simpleActionBar : actionBar;
+                simpleGlass.setViews((FrameLayout) view, listViewForGlass, header, resourceProvider);
+                if (useFadeDrawableForActionBar() && header != null) {
+                    header.setBackground(simpleGlass.createActionBarFadeDrawable(header));
+                }
+                BaseFragmentSimpleGlass.setListViewParams(listViewForGlass,
+                        simpleActionBar != null && simpleActionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0,
+                        bottomInset, ActionBar.getCurrentActionBarHeight(), 0);
+            }
+        }
+        if (view != null) {
+            onViewCreated(view);
+        }
+        return view;
+    }
+
     public View createView(Context context) {
         return null;
     }
@@ -394,6 +423,9 @@ public abstract class BaseFragment {
         if (actionBar != null) {
             actionBar.setOccupyStatusBar(!inPreviewMode);
         }
+        if (simpleActionBar != null) {
+            simpleActionBar.setOccupyStatusBar(!inPreviewMode);
+        }
     }
 
     public void setInMenuMode(boolean value) {
@@ -433,6 +465,10 @@ public abstract class BaseFragment {
             }
             actionBar = null;
         }
+        if (simpleActionBar != null) {
+            AndroidUtilities.removeFromParent(simpleActionBar);
+            simpleActionBar = null;
+        }
         clearSheets();
         parentLayout = null;
     }
@@ -445,7 +481,7 @@ public abstract class BaseFragment {
 
     public void setParentFragment(BaseFragment fragment) {
         setParentLayout(fragment.parentLayout);
-        fragmentView = createView(parentLayout.getView().getContext());
+        fragmentView = performCreateView(parentLayout.getView().getContext());
         if (NekoConfig.disableVibration.Bool()) {
             AndroidUtil.disableHapticFeedback(fragmentView);
         }
@@ -488,7 +524,16 @@ public abstract class BaseFragment {
                     actionBar = null;
                 }
             }
-            if (parentLayout != null && actionBar == null) {
+            if (simpleActionBar != null && parentLayout != null && parentLayout.getView().getContext() != simpleActionBar.getContext()) {
+                AndroidUtilities.removeFromParent(simpleActionBar);
+                simpleActionBar = null;
+            }
+            if (parentLayout != null && useSimpleActionBar()) {
+                if (simpleActionBar == null) {
+                    simpleActionBar = createSimpleActionBar(parentLayout.getView().getContext());
+                    simpleActionBar.setMenuOverlayProvider(this::getSimpleMenuOverlay);
+                }
+            } else if (parentLayout != null && actionBar == null) {
                 actionBar = createActionBar(parentLayout.getView().getContext());
                 if (actionBar != null) {
                     actionBar.parentFragment = this;
@@ -508,6 +553,19 @@ public abstract class BaseFragment {
             actionBar.setOccupyStatusBar(false);
         }
         return actionBar;
+    }
+
+    public SimpleActionBar createSimpleActionBar(Context context) {
+        final SimpleActionBar simpleActionBar = new SimpleActionBar(context, getResourceProvider());
+        if (inPreviewMode || inBubbleMode || parentLayout != null && parentLayout.isLayersLayout()) {
+            simpleActionBar.setOccupyStatusBar(false);
+        }
+        return simpleActionBar;
+    }
+
+    @Nullable
+    public SimpleActionBar getSimpleActionBar() {
+        return simpleActionBar;
     }
 
     public void movePreviewFragment(float dy) {

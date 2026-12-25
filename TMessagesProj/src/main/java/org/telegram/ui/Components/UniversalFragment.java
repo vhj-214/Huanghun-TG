@@ -34,17 +34,24 @@ public abstract class UniversalFragment extends BaseFragment {
 
     @Override
     public View createView(Context context) {
-        actionBar.setBackButtonDrawable(new BackDrawable(false));
-        actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(getTitle());
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+        final ActionBar.ActionBarMenuOnItemClick onItemClick = new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
                     finishFragment();
                 }
             }
-        });
+        };
+        if (simpleActionBar != null) {
+            simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
+            simpleActionBar.setTitle(getTitle());
+            simpleActionBar.setActionBarMenuOnItemClick(onItemClick);
+        } else {
+            actionBar.setBackButtonDrawable(new BackDrawable(false));
+            actionBar.setAllowOverlayTitle(true);
+            actionBar.setTitle(getTitle());
+            actionBar.setActionBarMenuOnItemClick(onItemClick);
+        }
 
         contentView = new SizeNotifierFrameLayout(context) {
             @Override
@@ -58,8 +65,10 @@ public abstract class UniversalFragment extends BaseFragment {
         android.graphics.drawable.Drawable wallpaper = Theme.getCachedWallpaper();
         contentView.setBackgroundImage(wallpaper, Theme.isWallpaperMotion());
         contentView.setBackgroundColor(wallpaper != null ? Color.TRANSPARENT : Theme.getColor(Theme.key_windowBackgroundGray));
-        actionBar.setBackgroundColor(Color.TRANSPARENT);
-        actionBar.setCastShadows(false);
+        if (actionBar != null) {
+            actionBar.setBackgroundColor(Color.TRANSPARENT);
+            actionBar.setCastShadows(false);
+        }
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick) {
             @Override

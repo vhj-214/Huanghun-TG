@@ -1615,6 +1615,12 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
 
     @Override
     public boolean onFragmentCreate() {
+        // Same gate as WalletActivity: no send flow while the server keeps the wallet
+        // closed or the native engine is unavailable (stray/deep-link entries included).
+        if (!MessagesController.getInstance(currentAccount).config.walletAvailable.get()
+                || !WalletEngine2.isNativeAvailable()) {
+            return false;
+        }
         getNotificationCenter().addWeakObserver(this, NotificationCenter.walletUpdate);
         return super.onFragmentCreate();
     }

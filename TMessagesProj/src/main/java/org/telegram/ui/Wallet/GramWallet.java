@@ -1128,8 +1128,10 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
             log("creating wallet-engine for " + address);
             try {
                 engine = new WalletEngine2(currentAccount, engineAddress = address, public_key);
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                // LinkageError (missing native) must degrade to "no engine", not crash the wallet page.
                 err("failed to create engine!", e);
+                engine = null;
                 engineAddress = null;
             }
         }

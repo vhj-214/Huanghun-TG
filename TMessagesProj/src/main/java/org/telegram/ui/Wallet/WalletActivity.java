@@ -2217,6 +2217,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     public static void openWalletQRAlert(Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
+        if (!MessagesController.getInstance(currentAccount).config.walletAvailable.get()
+                || !WalletEngine2.isNativeAvailable()) {
+            return;
+        }
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         if (!wallet.isReady()) {
             return;
@@ -2230,6 +2234,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     public static void openWalletQRAlert(Context context, int currentAccount, String address, boolean own, Runnable onSendMoney, Theme.ResourcesProvider resourcesProvider) {
+        if (!MessagesController.getInstance(currentAccount).config.walletAvailable.get()
+                || !WalletEngine2.isNativeAvailable()) {
+            return;
+        }
         final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, resourcesProvider, WALLET_BLUE_LIGHT);
 
         final FrameLayout content = new FrameLayout(context);
