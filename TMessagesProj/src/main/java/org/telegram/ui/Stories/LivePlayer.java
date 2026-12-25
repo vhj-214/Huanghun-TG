@@ -12,6 +12,7 @@ import android.os.Build;
 
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
@@ -43,6 +44,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 
+/**
+ * Host live-story player. Official 13.4.6 split this into an abstract LivePlayer with
+ * RtcLivePlayer/RtmpLivePlayer subclasses (both transplanted unchanged); the host class is
+ * still the concrete RTC implementation and is instantiated directly (StoryViewer,
+ * StoryRecorder), so it cannot become abstract yet. Instead it carries the official abstract
+ * hooks as overridable defaults: the direct instance runs the host engine below, subclasses
+ * constructed through the protected constructor + create() run their own and override the hooks.
+ */
 public class LivePlayer implements NotificationCenter.NotificationCenterDelegate, AudioManager.OnAudioFocusChangeListener {
 
     public static LivePlayer recording;
@@ -57,6 +66,42 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
     public final boolean isRtmpStream;
     public boolean outgoing;
 
+    public static LivePlayer create(
+        Context context,
+        int currentAccount,
+        TL_stories.StoryItem storyItem,
+        long dialogId,
+        int storyId,
+        boolean isRtmpStream,
+        TLRPC.InputGroupCall inputCall
+    ) {
+        return create(context, currentAccount, storyItem, dialogId, storyId, isRtmpStream, inputCall, false, false);
+    }
+
+    /** A viewer of an RTMP stream needs no engine; everything else (our broadcast, RTC stories) does. */
+    public static LivePlayer create(
+        Context context,
+        int currentAccount,
+        TL_stories.StoryItem storyItem,
+        long dialogId,
+        int storyId,
+        boolean isRtmpStream,
+        TLRPC.InputGroupCall inputCall,
+
+        boolean outgoing,
+        boolean isFront
+    ) {
+        final LivePlayer player;
+        if (isRtmpStream && !outgoing) {
+            player = new RtmpLivePlayer(context, currentAccount, storyItem, dialogId, storyId, inputCall);
+        } else {
+            player = new RtcLivePlayer(context, currentAccount, storyItem, dialogId, storyId, isRtmpStream, inputCall, outgoing, isFront);
+        }
+        // the subclass is fully constructed before the first join
+        player.init();
+        return player;
+    }
+
     private boolean isMuted = false;
     public boolean isMuted() {
         return outgoing && isMuted;
@@ -70,7 +115,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
         }
     }
 
-    private boolean emptyStream = false;
+    protected boolean emptyStream = false;
     public void setEmptyStream(boolean isEmpty) {
         if (destroyed) return;
         if (emptyStream == isEmpty) return;
@@ -95,7 +140,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
     }
 
     public void continueStreaming() {
-        if (outgoing) return;
+        if (outgoing || instanceSink == null) return;
 
         PermissionRequest.ensureAllPermissions(R.raw.permission_request_camera, R.string.PermissionNoCameraMicVideo, new String[] { Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO }, granted -> {
             if (!granted) return;
@@ -121,7 +166,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
         });
     }
 
-    private TLRPC.GroupCall call;
+    protected TLRPC.GroupCall call;
 
     public boolean destroyed = false;
     private boolean joined;
@@ -130,13 +175,16 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
     private NativeInstance instance;
     private final HashMap<String, Integer> currentStreamRequestTimestamp = new HashMap<>();
 
-    private TLRPC.GroupCallParticipant participant;
+    protected TLRPC.GroupCallParticipant participant;
 
     private VoIPService.ProxyVideoSink instanceSink;
     private boolean isFront = false;
     private long recordingVideoCapturer;
 
-    private int mySource;
+    protected int mySource;
+
+    // the server learns mySource only from the join's answer: checks sent before it say it is missing
+    protected volatile boolean joinInFlight;
 
     public LivePlayer(
         Context context,
@@ -193,6 +241,173 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
         init();
     }
 
+    /**
+     * Official subclass constructor: identity and observation only. Unlike the public host
+     * constructors it does not configure audio or init(); create() calls init() once the
+     * subclass is fully constructed, and the subclass owns its engine/sink fields.
+     */
+    protected LivePlayer(
+        Context context,
+        int currentAccount,
+        TL_stories.StoryItem storyItem,
+        long dialogId,
+        int storyId,
+        boolean isRtmpStream,
+        TLRPC.InputGroupCall inputCall,
+        boolean outgoing
+    ) {
+        this.context = context;
+        this.currentAccount = currentAccount;
+        this.inputCall = inputCall;
+        this.storyItem = storyItem;
+        this.dialogId = dialogId;
+        this.storyId = storyId;
+        this.isRtmpStream = isRtmpStream;
+        this.outgoing = outgoing;
+
+        FileLog.d("[LivePlayer] setup to call " + inputCall.id);
+
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.storyGroupCallUpdated);
+    }
+
+    /* Official abstract hooks, as defaults for the direct host instance */
+
+    /** Takes the picture away from whatever display it goes to now. */
+    public void clearDisplay() {
+        setDisplaySink(null);
+    }
+
+    /** The player plays an RTMP stream whatever the join's answer says. */
+    protected boolean isEngineFree() {
+        return false;
+    }
+
+    /** False when the join came too late for the player (its engine is gone): we leave again. */
+    protected boolean canUseJoin() {
+        return instance != null;
+    }
+
+    /** The join's answer, on the network thread; the player's output starts from here. */
+    protected void onJoined(TLRPC.TL_dataJSON params, boolean isRtmpStream) {
+    }
+
+    /** After onJoined, on the UI thread, before the update is announced. */
+    protected void onJoinCompleted() {
+    }
+
+    /** The join failed with an error other than GROUPCALL_INVALID, on the network thread. */
+    protected void onJoinFailed(TLRPC.TL_error err) {
+    }
+
+    protected void joinCall(int ssrc, String json) {
+        mySource = ssrc;
+        joinInFlight = true;
+
+        final TL_phone.joinGroupCall req = new TL_phone.joinGroupCall();
+        req.muted = !outgoing;
+        req.video_stopped = !outgoing;
+        req.call = inputCall;
+        req.params = new TLRPC.TL_dataJSON();
+        req.params.data = json;
+        req.join_as = new TLRPC.TL_inputPeerUser();
+        req.join_as.user_id = AccountInstance.getInstance(currentAccount).getUserConfig().getClientUserId();
+        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
+            joinInFlight = false;
+            if (res instanceof TLRPC.Updates) {
+                final TLRPC.Updates updates = (TLRPC.Updates) res;
+                MessagesController.getInstance(currentAccount).putUsers(updates.users, false);
+                MessagesController.getInstance(currentAccount).putChats(updates.chats, false);
+                for (TL_update.TL_updateGroupCall upd : findUpdates(updates, TL_update.TL_updateGroupCall.class)) {
+                    this.call = upd.call;
+                }
+                final ArrayList<TL_update.TL_updateGroupCallMessage> history = findUpdatesAndRemove(updates, TL_update.TL_updateGroupCallMessage.class);
+                AndroidUtilities.runOnUIThread(() -> {
+                    for (TL_update.TL_updateGroupCallMessage u : history) {
+                        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.liveStoryMessageUpdate, u.call.id, u, true);
+                    }
+                });
+                MessagesController.getInstance(currentAccount).processUpdates(updates, false);
+                // an engine-free player is an RTMP stream's whatever the answer says
+                final boolean isRtmpStream = isEngineFree() || call != null && call.rtmp_stream;
+                for (TL_update.TL_updateGroupCallParticipants upd : findUpdates(updates, TL_update.TL_updateGroupCallParticipants.class)) {
+                    if (upd.call.id == getCallId() && !isRtmpStream) {
+                        for (int i = 0; i < upd.participants.size(); ++i) {
+                            if (DialogObject.getPeerDialogId(upd.participants.get(i).peer) == dialogId) {
+                                participant = upd.participants.get(i);
+                                break;
+                            }
+                        }
+                        if (participant != null)
+                            break;
+                    }
+                }
+                TLRPC.TL_dataJSON params = null;
+                for (TL_update.TL_updateGroupCallConnection upd : findUpdates(updates, TL_update.TL_updateGroupCallConnection.class)) {
+                    params = upd.params;
+                }
+
+                FileLog.d("[LivePlayer] joined call " + inputCall.id);
+
+                joined = true;
+
+                if (destroyed || !canUseJoin()) {
+                    final TL_phone.leaveGroupCall leaveReq = new TL_phone.leaveGroupCall();
+                    leaveReq.call = inputCall;
+                    leaveReq.source = ssrc;
+                    ConnectionsManager.getInstance(currentAccount).sendRequest(leaveReq, (res2, err2) -> {
+                        if (res2 instanceof TLRPC.Updates) {
+                            MessagesController.getInstance(currentAccount).processUpdates((TLRPC.Updates) res2, false);
+                        }
+                    });
+                    return;
+                }
+
+                onJoined(params, isRtmpStream);
+
+                AndroidUtilities.runOnUIThread(() -> {
+                    onJoinCompleted();
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.liveStoryUpdated, getCallId());
+                    setPolling(true);
+                });
+            } else if (err != null) {
+                if ("GROUPCALL_INVALID".equalsIgnoreCase(err.text)) {
+                    AndroidUtilities.runOnUIThread(this::storyDeleted);
+                } else {
+                    onJoinFailed(err);
+                }
+            }
+        });
+    }
+
+    private volatile boolean connected;
+
+    /** Any thread; the change is announced on the UI thread. */
+    protected void setConnected(boolean connected) {
+        if (this.connected == connected) return;
+        this.connected = connected;
+        AndroidUtilities.runOnUIThread(() -> {
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.liveStoryUpdated, getCallId());
+        });
+    }
+
+    /** The network may have changed: the players keep an estimate per network class. */
+    protected void onNetworkClass(boolean wifi) {
+    }
+
+    /** A check found our source missing from the call. UI thread. */
+    protected void onJoinMissing() {
+        if (instance != null) {
+            Utilities.globalQueue.postRunnable(instance::stopGroup);
+            srcs.clear();
+            instance = null;
+        }
+        init();
+    }
+
+    /** A check confirmed our source in the call. UI thread. */
+    protected void onJoinConfirmed() {
+    }
+
     private boolean listeningToAudioFocus;
     private boolean hasAudioFocus;
 
@@ -223,7 +438,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
         hasAudioFocus = focusChange == AudioManager.AUDIOFOCUS_GAIN;
     }
 
-    private void init() {
+    protected void init() {
         if (destroyed) return;
 
         instance = NativeInstance.makeGroup(
@@ -587,7 +802,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
     }
 
     public boolean isConnected() {
-        return (
+        return connected || (
             connectionState == Instance.STATE_ESTABLISHED ||
             connectionState == Instance.STATE_WAIT_INIT ||
             connectionState == Instance.STATE_WAIT_INIT_ACK
@@ -595,7 +810,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
     }
 
     private final HashSet<Integer> srcs = new HashSet<>();
-    private float volume = 1.0f;
+    protected float volume = 1.0f;
     public void setVolume(float volume) {
         volume = Utilities.clamp01(volume);
         if (LiveStoryPipOverlay.isVisible(this))
@@ -603,10 +818,11 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
         FileLog.d("setVolume(" + volume + ")");
         if (Math.abs(volume - this.volume) < 0.01f) return;
         this.volume = volume;
-        updateVolumes();
+        applyVolume();
     }
 
-    private void updateVolumes() {
+    /** Applies volume to whatever plays the stream. */
+    protected void applyVolume() {
         if (destroyed || instance == null) return;
         for (int src : srcs)
             instance.setVolume(src, volume);
@@ -618,7 +834,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
                 srcs.add(ssrc[i].ssrcs[j]);
             }
         }
-        updateVolumes();
+        applyVolume();
         return ssrc;
     }
 
@@ -628,7 +844,10 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
     }
     public void setDisplaySink(VideoSink sink) {
         if (displaySink == sink) return;
-        instanceSink.setTarget(displaySink = sink);
+        displaySink = sink;
+        if (instanceSink != null) {
+            instanceSink.setTarget(sink);
+        }
     }
 
     @Override
@@ -672,6 +891,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
         if (joined) {
             final TL_phone.leaveGroupCall req = new TL_phone.leaveGroupCall();
             req.call = inputCall;
+            req.source = mySource;
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
                 if (res instanceof TLRPC.Updates) {
                     MessagesController.getInstance(currentAccount).processUpdates((TLRPC.Updates) res, false);
@@ -679,8 +899,20 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
             });
         }
 
+        onDestroy();
+
+        if (recording == this) {
+            recording = null;
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.liveStoryUpdated, getCallId());
+        }
+    }
+
+    /** Releases the player's own parts; called once, after the leave request is sent. */
+    protected void onDestroy() {
         if (outgoing) {
-            instanceSink.setTarget(null);
+            if (instanceSink != null) {
+                instanceSink.setTarget(null);
+            }
             NativeInstance.destroyVideoCapturer(recordingVideoCapturer);
         }
         if (instance != null) {
@@ -699,11 +931,6 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
             final VoipAudioManager vam = VoipAudioManager.get();
             vam.setSpeakerphoneOn(false);
         }
-
-        if (recording == this) {
-            recording = null;
-            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.liveStoryUpdated, getCallId());
-        }
     }
 
     public int getWatchersCount() {
@@ -720,7 +947,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
         return call.send_paid_messages_stars;
     }
 
-    private int getCallStreamDatacenterId() {
+    protected int getCallStreamDatacenterId() {
         if (call == null)
             return Integer.MAX_VALUE;
         if ((call.flags & 16) != 0)
@@ -750,7 +977,7 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
     private Runnable poll2Runnable;
     private int pollingRequestId = -1;
     private int polling2RequestId = -1;
-    private void setPolling(boolean poll) {
+    protected void setPolling(boolean poll) {
         if (destroyed) poll = false;
         if (this.polling == poll) return;
 
@@ -820,21 +1047,23 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
         pollRunnable = null;
         if (destroyed) return;
 
+        onNetworkClass(ApplicationLoader.isConnectedToWiFi());
+
         final TL_phone.checkGroupCall req = new TL_phone.checkGroupCall();
         req.call = inputCall;
-        req.sources.add(mySource);
+        final int source = mySource;
+        req.sources.add(source);
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
             if (destroyed) return;
 
-            if (res instanceof Vector) {
+            if (joinInFlight || source != mySource) {
+                // a rejoin is on its way: the check was about the old source or came before the join
+            } else if (res instanceof Vector) {
                 Vector vector = (Vector) res;
                 if (!vector.toIntArray().contains(mySource)) {
-                    if (instance != null) {
-                        Utilities.globalQueue.postRunnable(instance::stopGroup);
-                        srcs.clear();
-                        instance = null;
-                    }
-                    init();
+                    onJoinMissing();
+                } else {
+                    onJoinConfirmed();
                 }
             } else if (res instanceof TL_phone.groupCall) {
                 final TL_phone.groupCall r = (TL_phone.groupCall) res;
@@ -848,12 +1077,9 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
                 if ("GROUPCALL_JOIN_MISSING".equals(err.text)) {
                     FileLog.d("[LivePlayer] received GROUPCALL_JOIN_MISSING on checkGroupCall => rejoining");
                     AndroidUtilities.runOnUIThread(() -> {
-                        if (instance != null) {
-                            Utilities.globalQueue.postRunnable(instance::stopGroup);
-                            srcs.clear();
-                            instance = null;
+                        if (!destroyed) {
+                            onJoinMissing();
                         }
-                        init();
                     });
                 } else if ("GROUPCALL_INVALID".equalsIgnoreCase(err.text)) {
                     AndroidUtilities.runOnUIThread(this::storyDeleted);

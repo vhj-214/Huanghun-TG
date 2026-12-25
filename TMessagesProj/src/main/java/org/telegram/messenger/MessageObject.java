@@ -1077,6 +1077,77 @@ public class MessageObject {
             return h;
         }
 
+        // compact mode: a rounded card as rich messages' preformatted blocks, the language and a copy button in its header
+        public boolean compactCode;
+        public static final int COMPACT_CODE_HPAD = 14;
+        public static final int COMPACT_CODE_HEADER = 30;
+        public static final int COMPACT_CODE_TOP = 2;
+        public static final int COMPACT_CODE_BOTTOM = 12;
+        public static final int COMPACT_CODE_RADIUS = 12;
+        public static final int COMPACT_CODE_COPY_SIZE = 18;
+        public static final int COMPACT_CODE_COPY_RIGHT = 10;
+        public static final int COMPACT_CODE_COPY_TOP = 8;
+        private Paint compactCodePaint;
+
+        public void layoutCompactCode(String lng, boolean noforwards) {
+            compactCode = true;
+            hasCodeCopyButton = !noforwards;
+            if (hasCodeCopyButton) {
+                copyIcon = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.msg_copy).mutate();
+                copyIcon.setColorFilter(new PorterDuffColorFilter(copyIconColor, PorterDuff.Mode.SRC_IN));
+                copySelector = Theme.createRadSelectorDrawable(copySelectorColor, 0, 0, Math.min(5, SharedConfig.bubbleRadius), 0);
+            }
+            language = TextUtils.isEmpty(lng) ? null : lng;
+            languageLayout = language == null ? null : new Text(language, Math.max(8, SharedConfig.fontSize - 4));
+            languageHeight = 0;
+        }
+
+        // from the card's top to the code, without a language there is no header
+        public int compactCodeTop() {
+            return languageLayout != null ? dp(COMPACT_CODE_HEADER + COMPACT_CODE_TOP) : dp(COMPACT_CODE_BOTTOM);
+        }
+
+        public int codeInset() {
+            return compactCode ? dp(COMPACT_CODE_HPAD * 2) : dp(15);
+        }
+
+        // in the code's coordinates, the card is from -compactCodeTop()
+        public int compactCopyTop() {
+            if (languageLayout != null || textLayout == null || textLayout.getLineCount() == 0) {
+                return -compactCodeTop() + dp(COMPACT_CODE_COPY_TOP);
+            }
+            return Math.round((textLayout.getLineTop(0) + textLayout.getLineBottom(0)) / 2f - dp(COMPACT_CODE_COPY_SIZE) / 2f);
+        }
+
+        public boolean isCompactCopyHit(float x, float y, float width) {
+            return hasCodeCopyButton && x >= width - dp(COMPACT_CODE_COPY_SIZE + COMPACT_CODE_COPY_RIGHT * 2) && x <= width && y >= -compactCodeTop() && y <= compactCopyTop() + dp(COMPACT_CODE_COPY_SIZE + COMPACT_CODE_COPY_TOP);
+        }
+
+        public void drawCompactCode(Canvas canvas, float width, int backgroundColor, int secondaryColor, boolean copyPressed, float alpha) {
+            if (compactCodePaint == null) {
+                compactCodePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            }
+            compactCodePaint.setColor(Theme.multAlpha(backgroundColor, alpha));
+            AndroidUtilities.rectTmp.set(0, -compactCodeTop(), width, height + dp(COMPACT_CODE_BOTTOM));
+            canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(COMPACT_CODE_RADIUS), dp(COMPACT_CODE_RADIUS), compactCodePaint);
+            final int copyWidth = hasCodeCopyButton ? dp(COMPACT_CODE_COPY_SIZE + COMPACT_CODE_COPY_RIGHT) : 0;
+            if (languageLayout != null) {
+                languageLayout
+                    .ellipsize((int) width - dp(COMPACT_CODE_HPAD + 12) - copyWidth)
+                    .draw(canvas, dp(COMPACT_CODE_HPAD), -compactCodeTop() + dp(COMPACT_CODE_COPY_TOP + COMPACT_CODE_COPY_SIZE / 2f), secondaryColor, alpha);
+            }
+            if (hasCodeCopyButton) {
+                if (copyIconColor != secondaryColor) {
+                    copyIcon.setColorFilter(new PorterDuffColorFilter(copyIconColor = secondaryColor, PorterDuff.Mode.SRC_IN));
+                }
+                copyIcon.setAlpha((int) (0xFF * alpha * (copyPressed ? .5f : 1f)));
+                final int right = (int) width - dp(COMPACT_CODE_COPY_RIGHT);
+                final int top = compactCopyTop();
+                copyIcon.setBounds(right - dp(COMPACT_CODE_COPY_SIZE), top, right, top + dp(COMPACT_CODE_COPY_SIZE));
+                copyIcon.draw(canvas);
+            }
+        }
+
         public void layoutCode(String lng, int codeLength, boolean noforwards) {
             hasCodeCopyButton = codeLength >= 75 && !noforwards;
             if (hasCodeCopyButton) {
@@ -8556,6 +8627,7 @@ public class MessageObject {
     }
 
     public boolean sideMenuEnabled;
+    public static final int COMPACT_IN_HORIZONTAL_PADDING = 16;
     private int huanghunBubble005MaxArtworkWidth;
 
     public int getHuanghunBubble005MaxArtworkWidth() {
@@ -9668,6 +9740,13 @@ public class MessageObject {
 
     public boolean isOut() {
         return messageOwner.out;
+    }
+
+    public boolean isCompactMode() {
+        // Official also enables compact mode per dialog for agent-bot dialogs
+        // (SharedConfig.isCompactMode(account, dialogId) over AppGlobalConfig.agentBotIds);
+        // the Huanghun host has neither yet, so only the global toggle applies for now.
+        return SharedConfig.compactMode;
     }
 
     private static final String CHAT_SWAP_PREFIX = "chat_swap_";

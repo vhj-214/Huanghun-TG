@@ -28634,6 +28634,52 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return AndroidUtilities.displaySize.x;
     }
 
+    /** Compact mode of the message's dialog, of the chat's provider before a message is set. */
+    public boolean isCompactMode() {
+        return currentMessageObject != null ? currentMessageObject.isCompactMode() : Theme.isCompactMode(resourcesProvider);
+    }
+
+    /**
+     * Officially isCompactIn(): compact mode on an incoming message, laid out full-width
+     * without a bubble. The Huanghun host cell has not ported that layout yet (bubble,
+     * name/time placement, compact header rows; cf. RichMessageLayout.isCompactIn), so
+     * the extracted helpers (ChatMessageAudio/BotButtons/Poll) must stay on the normal
+     * bubble geometry even when compact mode is on. Flip this to the official
+     * isCompactMode() && currentMessageObject != null && !currentMessageObject.isOutOwner()
+     * once the host layout lands; the geometry below already follows the official formulas.
+     */
+    boolean isCompactLayout() {
+        return false;
+    }
+
+    int getCompactContentWidth() {
+        return (AndroidUtilities.isTablet() ? AndroidUtilities.getMinTabletSide() : getParentWidth()) - dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING * 2) - getCompactSideMenuWidth();
+    }
+
+    // the topics side menu takes the chat's left side, compact content starts 16dp after it
+    private int getCompactSideMenuWidth() {
+        return isSideMenuEnabled ? dp(ChatActivity.SIDE_MENU_WIDTH) : 0;
+    }
+
+    int getCompactLeft() {
+        return dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING);
+    }
+
+    // compact content ends 16dp from the chat edge
+    int getCompactRight() {
+        return getMeasuredWidth() - dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING) - getCompactSideMenuWidth();
+    }
+
+    /**
+     * Officially: compact mode puts the time on the name's line, so it takes no line of
+     * its own at the bottom (albums keep it at the bottom). Gated by isCompactLayout()
+     * above; when that flips, this also needs the official name-shown condition
+     * (isCompactNameShown) before the time reservation can be dropped.
+     */
+    boolean isCompactTimeInName() {
+        return isCompactLayout() && currentMessageObject != null && currentMessagesGroup == null && !hasPsaHint && isNeedAuthorName();
+    }
+
     public class TransitionParams {
 
         public float lastDrawingImageX, lastDrawingImageY, lastDrawingImageW, lastDrawingImageH;

@@ -45,10 +45,13 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tgnet.tl.TL_keyboard;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.FloatingToolbar;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextSelectionHelper;
 import org.telegram.ui.Components.ChatAttachAlert;
+import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
@@ -83,6 +86,13 @@ public class RichEditorListView extends UniversalRecyclerView {
         void onListScrolled(int dy);
         void onListLayoutUpdated();
         void makeEditTextFocusable(RichEditText et, boolean showKeyboard);
+        // Official 13.4.6 button editing: default no-ops so the current host surfaces
+        // (RichEditor, ChatAttachAlertRichLayout) compile unchanged until they wire
+        // RichInlineButtonEditor; the edit objects below are fully functional.
+        default void onInlineButtonEditRequested(InlineButtonEdit edit, View anchor) {
+        }
+        default void onBlockButtonEditRequested(BlockButtonEdit edit, View anchor) {
+        }
         void onReorderStart();
         boolean onReorderMove(float screenX, float screenY);
         void onReorderEnd();
@@ -91,6 +101,8 @@ public class RichEditorListView extends UniversalRecyclerView {
     private int currentAccount;
     private Theme.ResourcesProvider resourcesProvider;
     private Delegate delegate;
+    private MessageObject fileRefParentObject;
+    private boolean adaptiveLinkDialogs = true;
 
     TL_iv.RichMessage loadedRichMessage;
 
@@ -121,6 +133,14 @@ public class RichEditorListView extends UniversalRecyclerView {
 
     public RichEditorListView(Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider, Delegate delegate) {
         this(context, currentAccount, resourcesProvider, delegate, new RichEditorListView[1]);
+    }
+
+    public void setFileRefParentObject(MessageObject messageObject) {
+        fileRefParentObject = messageObject;
+    }
+
+    public void setAdaptiveLinkDialogs(boolean adaptive) {
+        adaptiveLinkDialogs = adaptive;
     }
 
     private RichEditorListView(Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider, Delegate delegate, RichEditorListView[] self) {
@@ -1100,6 +1120,209 @@ public class RichEditorListView extends UniversalRecyclerView {
                 et.setSelection(Math.min(caret, et.length()));
             });
         }, resourcesProvider);
+    }
+
+    /**
+     * Official EditTextCaption.InputDialogCallback equivalent. The host EditTextCaption does not
+     * have that type (or showInputDialog) yet, so InlineButtonEdit carries its own callback type
+     * with the same single-method shape; lambda callers (RichInlineButtonEditor) are unaffected.
+     * When EditTextCaption gains the official API, switch these signatures to it.
+     */
+    public interface InputDialogCallback {
+        void run(String value);
+    }
+
+    private void hideTextSelectionUi(boolean clearSelection) {
+        if (textSelectionHelper != null && clearSelection) {
+            textSelectionHelper.clear();
+        }
+        // The host TextSelectionHelper has no hideActionsMenu(); hiding the edit-text
+        // action modes is the closest equivalent for the non-clearing case.
+        if (clearSelection) finishEditTextActionModes();
+        else hideEditTextActionModes();
+    }
+
+    /** An in-flight edit of an inline button over a text selection (official 13.4.6). */
+    public class InlineButtonEdit {
+        private final RichEditText editText;
+        private final int from;
+        private final int to;
+        private final RichInlineButtonSpan existingSpan;
+        private final TL_iv.RichText label;
+
+        private InlineButtonEdit(RichEditText editText, int from, int to, RichInlineButtonSpan existingSpan) {
+            this.editText = editText;
+            this.from = from;
+            this.to = to;
+            this.existingSpan = existingSpan;
+            if (existingSpan != null && existingSpan.getButton() != null) {
+                label = existingSpan.getButton().text;
+            } else {
+                label = RichTextStyle.fromSpannable(new SpannableStringBuilder(editText.getText().subSequence(from, to)));
+            }
+        }
+
+        public TL_keyboard.InlineButtonType getType() {
+            return existingSpan == null || existingSpan.getButton() == null ? null : existingSpan.getButton().type;
+        }
+
+        public String getLabel() {
+            return RichTextStyle.plainOf(label);
+        }
+
+        public void showInputDialog(String title, String hint, String initial, boolean showPaste,
+                                    InputDialogCallback callback) {
+            showInputDialog(title, hint, initial, showPaste, adaptiveLinkDialogs, callback);
+        }
+
+        public void showInputDialog(String title, String hint, String initial, boolean showPaste,
+                                    boolean adaptive, InputDialogCallback callback) {
+            // Simplified official EditTextCaption.showInputDialog: the host has no shared
+            // single-line input dialog yet, so the paste affordance and the adaptive
+            // (keyboard-keeping) presentation are not reproduced here.
+            final EditTextBoldCursor field = new EditTextBoldCursor(getContext());
+            field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            field.setText(initial == null ? "" : initial);
+            field.setHintText(hint);
+            field.setSingleLine(true);
+            field.setFocusable(true);
+            field.setTransformHintToHeader(true);
+            field.setBackgroundDrawable(null);
+            field.setPadding(0, 0, 0, 0);
+            field.requestFocus();
+            field.setSelection(0, field.getText().length());
+            final LinearLayout container = new LinearLayout(getContext());
+            container.setOrientation(LinearLayout.VERTICAL);
+            container.setPadding(dp(24), 0, dp(24), 0);
+            container.addView(field, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 64));
+            new AlertDialog.Builder(getContext(), resourcesProvider)
+                .setTitle(title)
+                .setView(container)
+                .setPositiveButton(getString(R.string.OK), (dialog, which) -> {
+                    if (callback != null) callback.run(field.getText().toString().trim());
+                })
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .show()
+                .setOnShowListener(dialog -> {
+                    field.requestFocus();
+                    AndroidUtilities.showKeyboard(field);
+                });
+        }
+
+        public void dismissSelectionUi() {
+            hideTextSelectionUi(true);
+        }
+
+        public void hideSelectionUi() {
+            hideTextSelectionUi(false);
+        }
+
+        public void apply(TL_keyboard.InlineButtonType type) {
+            if (!RichInlineButtonSpan.isSupported(type)) return;
+            final Editable editable = editText.getText();
+            if (editable == null || from < 0 || to > editable.length() || from >= to) return;
+            if (history != null) history.flush();
+            if (textSelectionHelper != null) textSelectionHelper.clear();
+            editText.setLocked(false);
+            for (RichInlineButtonSpan span : editable.getSpans(from, to, RichInlineButtonSpan.class)) {
+                editable.removeSpan(span);
+            }
+            RichTextStyle.removeLink(editable, from, to);
+            RichTextStyle.removeDate(editable, from, to);
+            final TL_iv.textButton button = existingSpan != null && existingSpan.getButton() != null
+                ? existingSpan.getButton() : new TL_iv.textButton();
+            button.text = label;
+            button.type = type;
+            if (button.style == null) {
+                button.style = new TL_keyboard.RichButtonStyle();
+            }
+            final RichInlineButtonSpan span = new RichInlineButtonSpan(button);
+            span.bind(editText, currentAccount, resourcesProvider);
+            editable.setSpan(span, from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            span.removeNestedReplacementSpans(editable);
+            editText.setSelection(Math.min(to, editText.length()));
+            suppressSpansChanged = true;
+            try {
+                // Official editText.notifyInlineContentChanged() does not exist on the host
+                // RichEditText yet; invalidate is the visible part of it.
+                editText.invalidate();
+            } finally {
+                suppressSpansChanged = false;
+            }
+            if (history != null) history.record();
+            delegate.onContentChanged();
+        }
+    }
+
+    /** An in-flight edit of one button of a pageBlockButtonRow (official 13.4.6). */
+    public class BlockButtonEdit {
+        private final BlockRow row;
+        private final int index;
+
+        private BlockButtonEdit(BlockRow row, int index) {
+            this.row = row;
+            this.index = index;
+        }
+
+        private TL_iv.pageBlockButtonRow getRowBlock() {
+            return row != null && row.block instanceof TL_iv.pageBlockButtonRow
+                ? (TL_iv.pageBlockButtonRow) row.block : null;
+        }
+
+        public boolean exists() {
+            final TL_iv.pageBlockButtonRow block = getRowBlock();
+            return block != null && index >= 0 && index < block.buttons.size();
+        }
+
+        public TL_keyboard.InlineButtonType getType() {
+            final TL_keyboard.PageButton button = getButton();
+            return button == null ? null : button.type;
+        }
+
+        public String getLabel() {
+            final TL_keyboard.PageButton button = getButton();
+            return button == null ? "" : RichTextStyle.plainOf(button.text);
+        }
+
+        public long getUserId() {
+            final TL_keyboard.InlineButtonType type = getType();
+            return type instanceof TL_keyboard.TL_inlineButtonTypeUserProfile
+                ? ((TL_keyboard.TL_inlineButtonTypeUserProfile) type).user_id : 0;
+        }
+
+        private TL_keyboard.PageButton getButton() {
+            final TL_iv.pageBlockButtonRow block = getRowBlock();
+            return block != null && index >= 0 && index < block.buttons.size()
+                ? block.buttons.get(index) : null;
+        }
+
+        public void apply(String label, TL_keyboard.InlineButtonType type) {
+            if (TextUtils.isEmpty(label) || !RichInlineButtonSpan.isSupported(type)) return;
+            final TL_iv.pageBlockButtonRow block = getRowBlock();
+            if (block == null) return;
+            final boolean replacing = index >= 0 && index < block.buttons.size();
+            if (!replacing && block.buttons.size() >= RichButtonRowCell.MAX_BUTTONS) return;
+            if (history != null) history.flush();
+            final TL_keyboard.PageButton button = replacing
+                ? block.buttons.get(index) : new TL_keyboard.PageButton();
+            button.text = RichTextStyle.fromSpannable(label);
+            button.type = type;
+            if (button.style == null) button.style = new TL_keyboard.RichButtonStyle();
+            if (!replacing) block.buttons.add(button);
+            adapter.update(false);
+            if (history != null) history.record();
+            delegate.onContentChanged();
+        }
+
+        public void delete() {
+            final TL_iv.pageBlockButtonRow block = getRowBlock();
+            if (block == null || index < 0 || index >= block.buttons.size()) return;
+            if (history != null) history.flush();
+            block.buttons.remove(index);
+            adapter.update(false);
+            if (history != null) history.record();
+            delegate.onContentChanged();
+        }
     }
 
     public interface SelectionEdit {

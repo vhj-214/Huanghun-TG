@@ -9,6 +9,7 @@ import androidx.collection.LongSparseArray;
 
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.messenger.support.LongSparseIntArray;
+import org.telegram.messenger.support.LongSparseLongArray;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.RequestDelegate;
@@ -48,6 +49,9 @@ public class TopicsController extends BaseController {
     LongSparseIntArray topicsIsLoading = new LongSparseIntArray();
     LongSparseIntArray endIsReached = new LongSparseIntArray();
     LongSparseArray<TLRPC.TL_forumTopic> topicsByTopMsgId = new LongSparseArray<>();
+    LongSparseArray<ArrayList<Long>> topIconsByChatId = new LongSparseArray<>();
+    LongSparseLongArray topIconsTime = new LongSparseLongArray();
+    LongSparseIntArray topIconsLoading = new LongSparseIntArray();
 
     LongSparseIntArray currentOpenTopicsCounter = new LongSparseIntArray();
     LongSparseIntArray openedTopicsByChatId = new LongSparseIntArray();
@@ -1389,4 +1393,87 @@ public class TopicsController extends BaseController {
 
         return hash;
     }
+    /** Where the next page of a search goes on from: past its last topic, by creation date or by the last message's. */
+    public static class TopicsSearchOffset {
+        public int date, id, topic;
+    }
+
+    /** The forum's topics matching the query, icon and closed state on the server, also the ones not loaded yet; they are kept like the loaded ones. */
+    public int searchTopics(long chatId, String query, long iconEmojiId, Boolean closed, TopicsSearchOffset offset, int limit, Utilities.Callback3<ArrayList<TLRPC.TL_forumTopic>, TopicsSearchOffset, Integer> onResult) {
+        final TL_forum.TL_messages_getForumTopics req = new TL_forum.TL_messages_getForumTopics();
+        req.peer = getMessagesController().getInputPeer(-chatId);
+        req.q = TextUtils.isEmpty(query) ? null : query;
+        req.icon_emoji_id = iconEmojiId != 0 ? iconEmojiId : null;
+        req.closed = closed;
+        if (offset != null) {
+            req.offset_date = offset.date;
+            req.offset_id = offset.id;
+            req.offset_topic = offset.topic;
+        }
+        req.limit = limit;
+        return getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            final ArrayList<TLRPC.TL_forumTopic> result = new ArrayList<>();
+            TopicsSearchOffset next = null;
+            int count = 0;
+            if (response instanceof TLRPC.TL_messages_forumTopics) {
+                final TLRPC.TL_messages_forumTopics topics = (TLRPC.TL_messages_forumTopics) response;
+                final LongSparseArray<TLRPC.Message> messagesMap = new LongSparseArray<>();
+                for (int i = 0; i < topics.messages.size(); i++) {
+                    messagesMap.put(topics.messages.get(i).id, topics.messages.get(i));
+                }
+                getMessagesController().putUsers(topics.users, false);
+                getMessagesController().putChats(topics.chats, false);
+
+                processTopics(chatId, topics.topics, messagesMap, false, LOAD_TYPE_LOAD_UNKNOWN, -1);
+                getMessagesStorage().saveTopics(-chatId, topicsByChatId.get(chatId), true, true, getConnectionsManager().getCurrentTime());
+                getMessagesStorage().putMessages(topics.messages, false, true, false, 0, false, 0, 0);
+                for (TLRPC.TL_forumTopic topic : topics.topics) {
+                    final TLRPC.TL_forumTopic kept = findTopic(chatId, topic.id);
+                    result.add(kept != null ? kept : topic);
+                }
+                count = topics.count;
+                if (!topics.topics.isEmpty()) {
+                    final TLRPC.TL_forumTopic last = topics.topics.get(topics.topics.size() - 1);
+                    final TLRPC.Message lastMessage = messagesMap.get(last.top_message);
+                    next = new TopicsSearchOffset();
+                    next.date = topics.order_by_create_date ? last.date : lastMessage != null ? lastMessage.date : 0;
+                    next.id = last.top_message;
+                    next.topic = last.id;
+                }
+            }
+            onResult.run(result, next, count);
+        }));
+    }
+
+    private void putTopIcons(long chatId, ArrayList<Long> icons) {
+        if (icons == null) return;
+        topIconsByChatId.put(chatId, icons);
+        topIconsTime.put(chatId, System.currentTimeMillis());
+    }
+
+    /** The forum's most used topic icons as last known, or null. */
+    public ArrayList<Long> getTopIcons(long chatId) {
+        return topIconsByChatId.get(chatId);
+    }
+
+    /** Asks for the forum's most used topic icons when they weren't asked for in the last 300 seconds; topicsDidLoaded tells they came. */
+    public void loadTopIcons(long chatId) {
+        if (getMessagesController().isMonoForum(-chatId) || topIconsLoading.get(chatId, 0) != 0) return;
+        if (System.currentTimeMillis() - topIconsTime.get(chatId, 0) < 300_000) return;
+        topIconsLoading.put(chatId, 1);
+        final TL_forum.TL_messages_getForumTopics req = new TL_forum.TL_messages_getForumTopics();
+        req.peer = getMessagesController().getInputPeer(-chatId);
+        req.limit = 1;
+        getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            topIconsLoading.delete(chatId);
+            if (response instanceof TLRPC.TL_messages_forumTopics) {
+                // no icons from the server is an empty list too: none is shown, and it isn't asked for again soon
+                final ArrayList<Long> icons = ((TLRPC.TL_messages_forumTopics) response).top_icons;
+                putTopIcons(chatId, icons != null ? icons : new ArrayList<>());
+                getNotificationCenter().postNotificationName(NotificationCenter.topicsDidLoaded, chatId, false);
+            }
+        }));
+    }
+
+
 }
