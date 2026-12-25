@@ -1065,17 +1065,22 @@ public class FileLoadOperation {
 
     // Snapshot the policy for this operation. A stream listener does not make
     // an otherwise ordinary file ineligible for the shared native byte budget.
+    //
+    // The official byte budget (2 MiB in flight per DC, 16 MiB for Premium, enforced by
+    // native DownloadRequestBudget) is the default here. Huanghun's enhanced file loader is
+    // the opt-in speedup switch (off by default): while it is on, the budget does not apply,
+    // so its 512 KiB chunks, 8-request initial window and adaptive widening (up to 24) keep
+    // their full in-flight window instead of being capped at 2 MiB for non-Premium accounts.
+    // The server kill switch (android_download_improvement_killswitch) disables the budget
+    // for everyone, as official.
     private void updateDownloadByteBudget() {
         useDownloadByteBudget = !MessagesController.getInstance(currentAccount).downloadImprovementKillswitch &&
+                !NekoConfig.enhancedFileLoader.Bool() &&
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
             int byteBudget = (UserConfig.getInstance(currentAccount).isPremium() ? 16 : 2) * 1024 * 1024;
             int budgetRequests = Math.max(1, byteBudget / currentDownloadChunkSize);
-            // Preserve Huanghun's adaptive initial window and four-socket pool.
-            // Native admission is the shared per-DC authority even when tuning
-            // subsequently changes this operation's queued request window.
-            currentMaxDownloadRequests = NekoConfig.enhancedFileLoader.Bool()
-                    ? Math.min(currentMaxDownloadRequests, budgetRequests) : budgetRequests;
+            currentMaxDownloadRequests = budgetRequests;
         }
     }
 

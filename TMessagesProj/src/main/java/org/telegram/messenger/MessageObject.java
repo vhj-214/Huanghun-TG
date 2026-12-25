@@ -2027,6 +2027,8 @@ public class MessageObject {
         updateMessageText(users, chats, sUsers, sChats);
         setType();
         if (generateLayout) {
+            // [NEWS-TRANSLATE] a post opened from News translated shows News's translation at once
+            MessagesController.getInstance(currentAccount).getTranslateController().applyNewsTranslation(messageOwner);
             updateTranslation(false);
         }
         measureInlineBotButtons();
@@ -9743,10 +9745,7 @@ public class MessageObject {
     }
 
     public boolean isCompactMode() {
-        // Official also enables compact mode per dialog for agent-bot dialogs
-        // (SharedConfig.isCompactMode(account, dialogId) over AppGlobalConfig.agentBotIds);
-        // the Huanghun host has neither yet, so only the global toggle applies for now.
-        return SharedConfig.compactMode;
+        return SharedConfig.isCompactMode(currentAccount, getDialogId());
     }
 
     private static final String CHAT_SWAP_PREFIX = "chat_swap_";
@@ -13781,12 +13780,36 @@ public class MessageObject {
         return isEphemeral(messageOwner);
     }
 
+    public boolean isWelcomeMessage() {
+        return isWelcomeMessage(messageOwner);
+    }
+
+    public boolean isWelcomeAnchored() {
+        return isWelcomeAnchored(messageOwner);
+    }
+
+    public boolean isEphemeralAndNotWelcome() {
+        return isEphemeralAndNotWelcome(messageOwner);
+    }
+
     public int getEphemeralId() {
         return isEphemeral() ? ephemeralMessageIdUnpack(getId()) : 0;
     }
 
     public long getEphemeralReceiverBotId() {
         return messageOwner != null ? messageOwner.ephemeralReceiverBotId : 0;
+    }
+
+    public static boolean isWelcomeMessage(TLRPC.Message message) {
+        return isEphemeral(message) && (message.ephemeralReceiverBotId == -1 || message.ephemeralAnchorMsgId != 0);
+    }
+
+    public static boolean isWelcomeAnchored(TLRPC.Message message) {
+        return isEphemeral(message) && message.ephemeralAnchorMsgId != 0;
+    }
+
+    public static boolean isEphemeralAndNotWelcome(TLRPC.Message message) {
+        return isEphemeral(message) && !isWelcomeMessage(message);
     }
 
     public static boolean isEphemeral(TLRPC.Message message) {

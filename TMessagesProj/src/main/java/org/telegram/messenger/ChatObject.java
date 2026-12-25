@@ -84,6 +84,7 @@ public class ChatObject {
 
     public static final int ACTION_SEND_REACTIONS = 26;
     public static final int ACTION_MANAGE_LINKED_CHATS = 27;
+    public static final int ACTION_MANAGE_WELCOME = 28;
 
     public final static int VIDEO_FRAME_NO_FRAME = 0;
     public final static int VIDEO_FRAME_REQUESTING = 1;
@@ -1827,6 +1828,9 @@ public class ChatObject {
         if (chat.admin_rights != null) {
             boolean value;
             switch (action) {
+                case ACTION_MANAGE_WELCOME:
+                    value = chat.admin_rights.manage_welcome_messages;
+                    break;
                 case ACTION_MANAGE_DIRECT:
                     value = chat.admin_rights.manage_direct_messages;
                     break;
@@ -2629,6 +2633,11 @@ public class ChatObject {
         } else {
             return null;
         }
+    }
+
+    /** [TopicsSidePanel] The topics live in the right side panel instead of the tabs. */
+    public static boolean isSidebarEnabled(TLRPC.Chat chat) {
+        return chat != null && (chat.forum && chat.forum_sidebar || chat.monoforum);
     }
 
     public static boolean areTabsEnabled(TLRPC.Chat chat) {

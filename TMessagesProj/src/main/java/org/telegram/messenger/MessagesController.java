@@ -66,6 +66,7 @@ import org.telegram.messenger.voip.VoIPDebugToSend;
 import org.telegram.messenger.voip.VoIPPreNotificationService;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.utils.twidget.WidgetMedia;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.SerializedData;
@@ -187,6 +188,9 @@ public class MessagesController extends BaseController implements NotificationCe
     public ArrayList<TLRPC.Dialog> dialogsGroupsOnly = new ArrayList<>();
     public DialogFilter[] selectedDialogFilter = new DialogFilter[2];
     private int dialogsLoadedTillDate = Integer.MAX_VALUE;
+    private boolean filterCachePreloaded;
+    private final LongSparseArray<ArrayList<MessageObject>> welcomeMessages = new LongSparseArray<>();
+    private final SparseArray<Long> lastFilterCacheSavedHash = new SparseArray<>();
     public int unreadUnmutedDialogs;
     public ConcurrentHashMap<Long, Integer> dialogs_read_inbox_max = new ConcurrentHashMap<>(100, 1.0f, 2);
     public ConcurrentHashMap<Long, Integer> dialogs_read_outbox_max = new ConcurrentHashMap<>(100, 1.0f, 2);
@@ -330,6 +334,7 @@ public class MessagesController extends BaseController implements NotificationCe
     private HashSet<Long> loadingFullUsers = new HashSet<>();
     private LongSparseLongArray loadedFullUsers = new LongSparseLongArray();
     private final ConcurrentHashMap<Long, Integer> loadedBotInfoVersions = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, Long> fullUserRefreshAttempts = new ConcurrentHashMap<>();
     private HashSet<Long> loadingFullChats = new HashSet<>();
     private HashSet<Long> loadingGroupCalls = new HashSet<>();
     private HashSet<Long> loadingFullParticipants = new HashSet<>();
@@ -1959,6 +1964,11 @@ public class MessagesController extends BaseController implements NotificationCe
                     .toArray())
                 .toArray(int[][]::new);
         config.load(mainPreferences);
+        config.widgetsDisabled.addListener(() -> {
+            if (config.widgetsDisabled.get()) {
+                WidgetMedia.onKillSwitch();
+            }
+        });
 
         final boolean paidReactionsActual = (System.currentTimeMillis() - paidReactionsPrivacyTime) < 1000 * 60 * 60 * 2;
         paidReactionsPrivacy = null;
@@ -6798,6 +6808,8 @@ public class MessagesController extends BaseController implements NotificationCe
         dialogsForward.clear();
         allDialogs.clear();
         dialogsLoadedTillDate = Integer.MAX_VALUE;
+        filterCachePreloaded = false;
+        lastFilterCacheSavedHash.clear();
         dialogsCanAddUsers.clear();
         dialogsMyChannels.clear();
         dialogsMyGroups.clear();
@@ -7663,24 +7675,33 @@ public class MessagesController extends BaseController implements NotificationCe
         loadedFullUsers.clear();
         loadedFullChats.clear();
         loadedBotInfoVersions.clear();
+        fullUserRefreshAttempts.clear();
     }
 
-    /** 进入/返回会话时调用：bot 资料版本过期或 full 超过 5 分钟则强制刷新（内部去重）。 */
+    /** 进入/返回会话时调用：bot 资料版本过期或 full 超过 5 分钟则强制刷新（内部去重 + 尝试节流，失败不重试风暴）。 */
     public void reloadFullUserIfOutdated(TLRPC.User user, int classGuid) {
         if (user == null) {
             return;
         }
+        final long now = System.currentTimeMillis();
         long loadedAt = loadedFullUsers.get(user.id, 0);
-        boolean outdated = loadedAt <= 0 || System.currentTimeMillis() - loadedAt > 5 * 60 * 1000L;
+        boolean outdated = loadedAt <= 0 || now - loadedAt > 5 * 60 * 1000L;
         if (user.bot) {
             Integer loadedVersion = loadedBotInfoVersions.get(user.id);
             if (loadedVersion == null || user.bot_info_version > loadedVersion) {
                 outdated = true;
             }
         }
-        if (outdated && !loadingFullUsers.contains(user.id)) {
-            loadFullUser(user, classGuid, true);
+        if (!outdated || loadingFullUsers.contains(user.id)) {
+            return;
         }
+        // 防抖：同一用户 30 秒内只尝试一次（请求失败时 loadedAt 不更新，避免每次 onResume 重发）
+        Long lastAttempt = fullUserRefreshAttempts.get(user.id);
+        if (lastAttempt != null && now - lastAttempt < 30 * 1000L) {
+            return;
+        }
+        fullUserRefreshAttempts.put(user.id, now);
+        loadFullUser(user, classGuid, true);
     }
 
     private final LongSparseArray<Long> peerDialogsRequested = new LongSparseArray<Long>();
@@ -8095,6 +8116,11 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
         loadingFullUsers.add(user.id);
+        // 刷新前快照：昵称/头像/状态变化时发 updateInterfaces（旧逻辑仅 has_video 发头像、昵称与已被替换的对象比）
+        final String oldNames = user.first_name + user.last_name + UserObject.getPublicUsername(user);
+        final long oldPhotoId = user.photo != null ? user.photo.photo_id : 0;
+        final Class<?> oldStatusClass = user.status != null ? user.status.getClass() : null;
+        final int oldStatusExpires = user.status != null ? user.status.expires : 0;
         TLRPC.TL_users_getFullUser req = new TLRPC.TL_users_getFullUser();
         req.id = getInputUser(user);
         long dialogId = user.id;
@@ -8144,16 +8170,25 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (userFull.user != null && userFull.user.bot) {
                         loadedBotInfoVersions.put(user.id, userFull.user.bot_info_version);
                     }
-                    String names = user.first_name + user.last_name + UserObject.getPublicUsername(user);
                     ArrayList<TLRPC.User> users = new ArrayList<>();
                     users.add(userFull.user);
                     putUsers(users, false);
                     getMessagesStorage().putUsersAndChats(users, null, false, true);
-                    if (!names.equals(userFull.user.first_name + userFull.user.last_name + UserObject.getPublicUsername(userFull.user))) {
-                        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_NAME);
+                    int updateMask = 0;
+                    if (!oldNames.equals(userFull.user.first_name + userFull.user.last_name + UserObject.getPublicUsername(userFull.user))) {
+                        updateMask |= UPDATE_MASK_NAME;
                     }
-                    if (userFull.user.photo != null && userFull.user.photo.has_video) {
-                        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_AVATAR);
+                    final long newPhotoId = userFull.user.photo != null ? userFull.user.photo.photo_id : 0;
+                    if (newPhotoId != oldPhotoId || userFull.user.photo != null && userFull.user.photo.has_video) {
+                        updateMask |= UPDATE_MASK_AVATAR;
+                    }
+                    final Class<?> newStatusClass = userFull.user.status != null ? userFull.user.status.getClass() : null;
+                    final int newStatusExpires = userFull.user.status != null ? userFull.user.status.expires : 0;
+                    if (newStatusClass != oldStatusClass || newStatusExpires != oldStatusExpires) {
+                        updateMask |= UPDATE_MASK_STATUS;
+                    }
+                    if (updateMask != 0) {
+                        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, updateMask);
                     }
                     if (userFull.bot_info instanceof TL_bots.TL_botInfo) {
                         userFull.bot_info.user_id = userFull.id;
@@ -13743,9 +13778,20 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    public String getFirstWelcomeMessageText(long dialogId) {
+        ArrayList<MessageObject> messageObjects = welcomeMessages.get(dialogId);
+        if (messageObjects != null && !messageObjects.isEmpty()) {
+            MessageObject messageObject = messageObjects.get(messageObjects.size() - 1);
+            return !TextUtils.isEmpty(messageObject.caption) ? messageObject.caption.toString() :
+                (!TextUtils.isEmpty(messageObject.messageText) ? messageObject.messageText.toString() : "");
+        }
+        return null;
+    }
+
     private int DIALOGS_LOAD_TYPE_CACHE = 1;
     private int DIALOGS_LOAD_TYPE_CHANNEL = 2;
     private int DIALOGS_LOAD_TYPE_UNKNOWN = 3;
+    public static final int DIALOGS_LOAD_TYPE_FILTER_CACHE = 4;
 
     public void processLoadedDialogs(final TLRPC.messages_Dialogs dialogsRes, ArrayList<TLRPC.EncryptedChat> encChats, ArrayList<TLRPC.UserFull> fullUsers, int folderId, int offset, int count, int loadType, boolean resetEnd, boolean migrate, boolean fromCache) {
         Utilities.stageQueue.postRunnable(() -> {
@@ -13756,6 +13802,11 @@ public class MessagesController extends BaseController implements NotificationCe
 
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("loaded folderId " + folderId + " loadType " + loadType + " count " + dialogsRes.dialogs.size());
+            }
+            final boolean isCacheLoad = loadType == DIALOGS_LOAD_TYPE_CACHE || loadType == DIALOGS_LOAD_TYPE_FILTER_CACHE;
+            if (loadType == DIALOGS_LOAD_TYPE_FILTER_CACHE && dialogsRes.dialogs.isEmpty()) {
+                AndroidUtilities.runOnUIThread(() -> filterCachePreloaded = true);
+                return;
             }
             long[] dialogsLoadOffset = getUserConfig().getDialogLoadOffsets(folderId);
             if (loadType == DIALOGS_LOAD_TYPE_CACHE && dialogsRes.dialogs.size() == 0) {
@@ -13972,7 +14023,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 dialogs_read_outbox_max.put(d.id, Math.max(value, d.read_outbox_max_id));
             }
 
-            if (loadType != DIALOGS_LOAD_TYPE_CACHE) {
+            if (!isCacheLoad) {
                 ImageLoader.saveMessagesThumbs(dialogsRes.messages);
 
                 for (int a = 0; a < dialogsRes.messages.size(); a++) {
@@ -14008,17 +14059,19 @@ public class MessagesController extends BaseController implements NotificationCe
 
             TLRPC.Message lastMessageFinal = lastMessage;
             AndroidUtilities.runOnUIThread(() -> {
-                if (lastMessageFinal != null) {
+                if (loadType == DIALOGS_LOAD_TYPE_FILTER_CACHE) {
+                    filterCachePreloaded = true;
+                } else if (lastMessageFinal != null) {
                     dialogsLoadedTillDate = Math.min(dialogsLoadedTillDate, lastMessageFinal.date);
                 } else {
                     dialogsLoadedTillDate = Integer.MIN_VALUE;
                 }
-                if (loadType != DIALOGS_LOAD_TYPE_CACHE) {
+                if (!isCacheLoad) {
                     applyDialogsNotificationsSettings(dialogsRes.dialogs);
                     getMediaDataController().loadDraftsIfNeed();
                 }
-                putUsers(dialogsRes.users, loadType == DIALOGS_LOAD_TYPE_CACHE);
-                putChats(dialogsRes.chats, loadType == DIALOGS_LOAD_TYPE_CACHE);
+                putUsers(dialogsRes.users, isCacheLoad);
+                putChats(dialogsRes.chats, isCacheLoad);
                 if (fullUsers != null) {
                     for (int i = 0; i < fullUsers.size(); i++) {
                         long did = fullUsers.get(i).id;
@@ -14036,7 +14089,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         putEncryptedChat(encryptedChat, true);
                     }
                 }
-                if (!migrate && loadType != DIALOGS_LOAD_TYPE_UNKNOWN && loadType != DIALOGS_LOAD_TYPE_CHANNEL) {
+                if (!migrate && loadType != DIALOGS_LOAD_TYPE_UNKNOWN && loadType != DIALOGS_LOAD_TYPE_CHANNEL && loadType != DIALOGS_LOAD_TYPE_FILTER_CACHE) {
                     loadingDialogs.put(folderId, false);
                 }
                 boolean added = false;
@@ -14192,7 +14245,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
                 putAllNeededDraftDialogs();
 
-                if (loadType != DIALOGS_LOAD_TYPE_CHANNEL && loadType != DIALOGS_LOAD_TYPE_UNKNOWN) {
+                if (loadType != DIALOGS_LOAD_TYPE_CHANNEL && loadType != DIALOGS_LOAD_TYPE_UNKNOWN && loadType != DIALOGS_LOAD_TYPE_FILTER_CACHE) {
                     if (!migrate) {
                         dialogsEndReached.put(folderId, (dialogsRes.dialogs.size() == 0 || dialogsRes.dialogs.size() != count) && loadType == 0);
                         if (archivedDialogsCount > 0 && archivedDialogsCount < 20 && folderId == 0) {
@@ -16589,8 +16642,11 @@ public class MessagesController extends BaseController implements NotificationCe
         if (type == 1) {
             unregistedPush();
             TLRPC.TL_auth_logOut req = new TLRPC.TL_auth_logOut();
-            getConnectionsManager().sendRequest(req, (response, error) -> {
-                getConnectionsManager().cleanup(false);
+            final ConnectionsManager connectionsManager = getConnectionsManager();
+            // the SIM binding diagnostics get one bounded upload while the session is still valid
+            // (official 13.4.6 MessagesController.performLogout)
+            SimBindController.getInstance(currentAccount).beforeLogout(() -> connectionsManager.sendRequest(req, (response, error) -> {
+                connectionsManager.cleanup(false);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (response instanceof TLRPC.TL_auth_loggedOut) {
                         if (((TLRPC.TL_auth_loggedOut) response).future_auth_token != null) {
@@ -16598,7 +16654,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                     }
                 });
-            });
+            }));
         } else {
             getConnectionsManager().cleanup(type == 2);
         }
@@ -22729,9 +22785,31 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
         }
+        maybeSaveFilterCache(filter, dialogs);
         try {
             Collections.sort(allDialogs, dialogComparator);
         } catch (Exception e) {}
+    }
+
+    private void maybeSaveFilterCache(DialogFilter filter, ArrayList<TLRPC.Dialog> dialogs) {
+        if (!filterCachePreloaded || filter == null || filter.isDefault() || dialogs == null || dialogs.isEmpty()) {
+            return;
+        }
+        int limit = Math.min(50, dialogs.size());
+        long hash = 1;
+        for (int a = 0; a < limit; a++) {
+            hash = hash * 31 + dialogs.get(a).id;
+        }
+        Long prevHash = lastFilterCacheSavedHash.get(filter.id);
+        if (prevHash == null || prevHash != hash) {
+            lastFilterCacheSavedHash.put(filter.id, hash);
+            ArrayList<Pair<Long, Integer>> dialogDates = new ArrayList<>(limit);
+            for (int a = 0; a < limit; a++) {
+                TLRPC.Dialog d = dialogs.get(a);
+                dialogDates.add(new Pair<>(d.id, d.last_message_date));
+            }
+            getMessagesStorage().saveDialogFilterCache(filter.id, dialogDates);
+        }
     }
 
     public boolean canAddToForward(TLRPC.Dialog d) {

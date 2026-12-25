@@ -105,10 +105,11 @@ public class AppGlobalConfig {
 
     // Official 13.4.6 additions. wallet_available defaults to false here
     // (official defaults to DEBUG_VERSION): the wallet engine/native layer
-    // is not yet complete in Huanghun, so the wallet must stay closed
-    // until the server explicitly enables it and the engine is verified.
-    public final ConfigBoolean walletAvailable = ofBoolean("wallet_available", false);
-    public final ConfigBoolean starsResaleTonTopupEnabled = ofBoolean("stars_resale_ton_topup_enabled", false);
+    // (libtgrust) is linked and the shared entry points are wired, but this
+    // is a funds feature, so it must stay closed until the server
+    // explicitly enables it. Every wallet entry point gates on this flag.
+    public final ConfigBoolean walletAvailable = ofBooleanReset("wallet_available", false);
+    public final ConfigBoolean starsResaleTonTopupEnabled = ofBooleanReset("stars_resale_ton_topup_enabled", false);
     public final ConfigStringSet walletCardBgGifts = ofStringSet("wallet_card_bg_gifts");
     public final ConfigString speechToText = ofString("speech_to_text", "enabled");
 
@@ -118,7 +119,7 @@ public class AppGlobalConfig {
     // check stays enabled).
     public final ConfigLong walletTransferMinNanos = ofLong("wallet_transfer_min_nanos", 100_000_000L);
     public final ConfigBoolean walletPaidMessageRecipientMessageAmountCheck = ofBoolean("wallet_paid_message_recipient_message_amount_check", true);
-    public final ConfigBoolean walletStaking = ofBoolean("wallet_staking", false);
+    public final ConfigBoolean walletStaking = ofBooleanReset("wallet_staking", false);
     public final ConfigInt captionLengthLimitDefault = ofInt("caption_length_limit_default", 1024);
     public final ConfigInt captionLengthLimitPremium = ofInt("caption_length_limit_premium", 4096);
     public final ConfigBoolean giftAttachMenuIcon = ofBoolean("premium_gift_attach_menu_icon", false);
@@ -126,18 +127,44 @@ public class AppGlobalConfig {
     public final ConfigString tonBlockchainExplorerUrl = ofString("ton_blockchain_explorer_url", "https://tonviewer.com/");
     public final ConfigDouble starsUsdWithdrawRate1000 = ofDouble("stars_usd_withdraw_rate_x1000", 1200);
     public final ConfigInt stargiftsMessageLengthMax = ofInt("stargifts_message_length_max", 255);
-    public final ConfigBoolean simBindDiagnostics = ofBoolean("sim_bind_diagnostics", false);
+    public final ConfigBoolean simBindDiagnostics = ofBooleanReset("sim_bind_diagnostics", false);
     public final ConfigString callAudioDevice = ofString("android_call_audio_device", "java");
     public final ConfigString groupCallEngine = ofString("android_group_call_engine", "reference");
-    public final ConfigBoolean callDredKillswitch = ofBoolean("android_killswitch_disable_call_dred", false);
+    public final ConfigBoolean callDredKillswitch = ofBooleanReset("android_killswitch_disable_call_dred", false);
     public final ConfigInt groupCallDredLoss = ofInt("group_call_dred_loss", 25);
-    public final ConfigBoolean groupCallDredReceiveKillswitch = ofBoolean("android_killswitch_disable_group_call_dred_receive", false);
+    public final ConfigBoolean groupCallDredReceiveKillswitch = ofBooleanReset("android_killswitch_disable_group_call_dred_receive", false);
     public final ConfigString newsFeed = ofString("news_feed", "premium");
+    // Official key (default false, kept when absent); MessagesController's legacy
+    // sponsoredLinksInappAllow field still parses the same key for the older call sites.
+    public final ConfigBoolean sponsoredLinksInappAllow = ofBoolean("sponsored_links_inapp_allow", false);
+
+    // Remaining official 13.4.6 keys that were absent from this tree entirely (the other 168
+    // official keys not declared here are still parsed by MessagesController.applyAppConfig).
+    // Types/defaults/ranges/absent policy follow official AppGlobalConfig, with two deliberate
+    // exceptions: androidMtprotoEngine defaults to false (official defaults to DEBUG_VERSION,
+    // which is hard-coded true in Huanghun's BuildConfig, and the Rust engine is not linked
+    // here), and no key enables a feature by itself -- the consumers (resale filters, bot
+    // usernames, welcome messages, widget kill switch, agent bots) still need their hooks.
+    public final ConfigBoolean stargiftsFragmentResaleEnabled = ofBooleanReset("stargifts_fragment_resale_enabled", false);
+    public final ConfigBoolean stargiftsFixedSaleEnabled = ofBooleanReset("stargifts_fixed_sale_enabled", false);
+    public final ConfigString stargiftsStarsResale = ofStringReset("stargifts_stars_resale", "default");
+    public final ConfigString stargiftsTonResale = ofStringReset("stargifts_ton_resale", "default");
+    public final ConfigInt stargiftsMergedResaleCollectionsLimit = ofInt("stargifts_merged_resale_collections_limit", 5, 1, Integer.MAX_VALUE);
+    public final ConfigBoolean stargiftsCraftMintedFirstSource = ofBoolean("stargifts_craft_minted_first_source", false);
+    public final ConfigBoolean androidMtprotoEngine = ofBooleanReset("android_mtproto_engine", false);
+    public final ConfigInt botAdditionalUsernamesLimit = ofInt("bot_additional_usernames_limit", 2, 0, Integer.MAX_VALUE);
+    public final ConfigInt ephemeralWelcomeMessagesMax = ofInt("ephemeral_welcome_messages_max", 5, 1, Integer.MAX_VALUE);
+    public final ConfigStringSet botAllowedSuffixes = ofStringSet("bot_allowed_suffixes", Collections.singleton("bot"));
+    public final ConfigLong walletGaslessMinNanos = ofLong("wallet_gasless_min_nanos", 100_000_000L, 0, Long.MAX_VALUE);
+    public final ConfigLongSet agentBotIds = ofLongSet("agent_bot_ids");
+    public final ConfigBoolean widgetsDisabled = ofBoolean("widgets_disabled", false);
+    public final ConfigInt widgetsProcesses = ofInt("widgets_processes", 6, 1, 8);
 
     /* * */
 
     public boolean apply(SharedPreferences.Editor editor, TLRPC.TL_jsonObject object) {
         boolean changed = false;
+        final HashSet<String> present = new HashSet<>();
 
         for (int a = 0, N = object.value.size(); a < N; a++) {
             final TLRPC.TL_jsonObjectValue value = object.value.get(a);
@@ -146,7 +173,17 @@ public class AppGlobalConfig {
                 continue;
             }
 
+            present.add(value.key);
             changed |= configHandler.apply(editor, value.value);
+        }
+
+        // Official AbsentPolicy.RESET_TO_DEFAULT: a key the server stops sending goes back to
+        // its default instead of keeping the last sent value (e.g. wallet_available withdrawn
+        // must close the wallet again). Keys not marked reset keep their last value, as before.
+        for (java.util.Map.Entry<String, ConfigInternal> entry : map.entrySet()) {
+            if (!present.contains(entry.getKey())) {
+                changed |= entry.getValue().applyAbsent(editor);
+            }
         }
 
         return changed;
@@ -169,13 +206,20 @@ public class AppGlobalConfig {
     private interface ConfigInternal {
         boolean apply(SharedPreferences.Editor editor, TLRPC.JSONValue tlValue);
         void load(SharedPreferences preferences);
+        default boolean applyAbsent(SharedPreferences.Editor editor) {
+            return false;
+        }
     }
 
     public static class ConfigInt {
         private final Internal handler;
 
         private ConfigInt(String name, int defaultValue) {
-            this.handler = new Internal(name, defaultValue);
+            this.handler = new Internal(name, defaultValue, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        }
+
+        private ConfigInt(String name, int defaultValue, int min, int max) {
+            this.handler = new Internal(name, defaultValue, min, max);
         }
 
         public int get() {
@@ -185,19 +229,29 @@ public class AppGlobalConfig {
         private static class Internal implements ConfigInternal {
             private final String name;
             private final int defaultValue;
+            private final int min;
+            private final int max;
             private int value;
 
-            private Internal(String name, int defaultValue) {
+            private Internal(String name, int defaultValue, int min, int max) {
                 this.name = name;
                 this.defaultValue = defaultValue;
+                this.min = min;
+                this.max = max;
+                this.value = defaultValue;
+            }
+
+            private int clamp(int v) {
+                return Math.max(min, Math.min(max, v));
             }
 
             @Override
             public boolean apply(SharedPreferences.Editor editor, TLRPC.JSONValue tlValue) {
                 if (tlValue instanceof TLRPC.TL_jsonNumber) {
                     TLRPC.TL_jsonNumber num = (TLRPC.TL_jsonNumber) tlValue;
-                    if (num.value != value) {
-                        value = (int) num.value;
+                    final int newValue = clamp((int) num.value);
+                    if (newValue != value) {
+                        value = newValue;
                         editor.putInt(name, value);
                         return true;
                     }
@@ -207,7 +261,7 @@ public class AppGlobalConfig {
 
             @Override
             public void load(SharedPreferences preferences) {
-                value = preferences.getInt(name, defaultValue);
+                value = clamp(preferences.getInt(name, defaultValue));
             }
         }
     }
@@ -219,6 +273,10 @@ public class AppGlobalConfig {
             this.handler = new Internal(name, defaultValue);
         }
 
+        private ConfigLong(String name, long defaultValue, long min, long max) {
+            this.handler = new Internal(name, defaultValue, min, max);
+        }
+
         public long get() {
             return handler.value;
         }
@@ -226,19 +284,33 @@ public class AppGlobalConfig {
         private static class Internal implements ConfigInternal {
             private final String name;
             private final long defaultValue;
+            private final long min;
+            private final long max;
             private long value;
 
             private Internal(String name, long defaultValue) {
+                this(name, defaultValue, Long.MIN_VALUE, Long.MAX_VALUE);
+            }
+
+            private Internal(String name, long defaultValue, long min, long max) {
                 this.name = name;
                 this.defaultValue = defaultValue;
+                this.min = min;
+                this.max = max;
+                this.value = defaultValue;
+            }
+
+            private long clamp(long v) {
+                return Math.max(min, Math.min(max, v));
             }
 
             @Override
             public boolean apply(SharedPreferences.Editor editor, TLRPC.JSONValue tlValue) {
                 if (tlValue instanceof TLRPC.TL_jsonNumber) {
                     TLRPC.TL_jsonNumber num = (TLRPC.TL_jsonNumber) tlValue;
-                    if (num.value != value) {
-                        value = (long) num.value;
+                    final long newValue = clamp((long) num.value);
+                    if (newValue != value) {
+                        value = newValue;
                         editor.putLong(name, value);
                         return true;
                     }
@@ -248,7 +320,7 @@ public class AppGlobalConfig {
 
             @Override
             public void load(SharedPreferences preferences) {
-                value = preferences.getLong(name, defaultValue);
+                value = clamp(preferences.getLong(name, defaultValue));
             }
         }
     }
@@ -272,6 +344,7 @@ public class AppGlobalConfig {
             private Internal(String name, double defaultValue) {
                 this.name = name;
                 this.defaultValue = defaultValue;
+                this.value = defaultValue;
             }
 
             @Override
@@ -298,7 +371,11 @@ public class AppGlobalConfig {
         private final Internal handler;
 
         private ConfigString(String name, String defaultValue) {
-            this.handler = new Internal(name, defaultValue);
+            this.handler = new Internal(name, defaultValue, false);
+        }
+
+        private ConfigString(String name, String defaultValue, boolean resetToDefault) {
+            this.handler = new Internal(name, defaultValue, resetToDefault);
         }
 
         public String get() {
@@ -312,11 +389,14 @@ public class AppGlobalConfig {
         private static class Internal implements ConfigInternal {
             private final String name;
             private final String defaultValue;
+            private final boolean resetToDefault;
             private String value;
 
-            private Internal(String name, String defaultValue) {
+            private Internal(String name, String defaultValue, boolean resetToDefault) {
                 this.name = name;
                 this.defaultValue = defaultValue;
+                this.resetToDefault = resetToDefault;
+                this.value = defaultValue;
             }
 
             @Override
@@ -336,6 +416,16 @@ public class AppGlobalConfig {
             public void load(SharedPreferences preferences) {
                 value = preferences.getString(name, defaultValue);
             }
+
+            @Override
+            public boolean applyAbsent(SharedPreferences.Editor editor) {
+                if (!resetToDefault || TextUtils.equals(value, defaultValue)) {
+                    return false;
+                }
+                value = defaultValue;
+                editor.remove(name);
+                return true;
+            }
         }
     }
 
@@ -343,21 +433,40 @@ public class AppGlobalConfig {
         private final Internal handler;
 
         private ConfigBoolean(String name, boolean defaultValue) {
-            this.handler = new Internal(name, defaultValue);
+            this.handler = new Internal(name, defaultValue, false);
+        }
+
+        private ConfigBoolean(String name, boolean defaultValue, boolean resetToDefault) {
+            this.handler = new Internal(name, defaultValue, resetToDefault);
         }
 
         public boolean get() {
             return handler.value;
         }
 
+        /** Called (on the applying thread) whenever the value actually changes. */
+        public void addListener(Runnable listener) {
+            handler.listeners.add(listener);
+        }
+
         private static class Internal implements ConfigInternal {
             private final String name;
             private final boolean defaultValue;
+            private final boolean resetToDefault;
             private boolean value;
+            private final java.util.ArrayList<Runnable> listeners = new java.util.ArrayList<>();
 
-            private Internal(String name, boolean defaultValue) {
+            private void notifyListeners() {
+                for (Runnable listener : listeners) {
+                    listener.run();
+                }
+            }
+
+            private Internal(String name, boolean defaultValue, boolean resetToDefault) {
                 this.name = name;
                 this.defaultValue = defaultValue;
+                this.resetToDefault = resetToDefault;
+                this.value = defaultValue;
             }
 
             @Override
@@ -367,6 +476,7 @@ public class AppGlobalConfig {
                     if (num.value != value) {
                         value = num.value;
                         editor.putBoolean(name, value);
+                        notifyListeners();
                         return true;
                     }
                 }
@@ -377,6 +487,17 @@ public class AppGlobalConfig {
             public void load(SharedPreferences preferences) {
                 value = preferences.getBoolean(name, defaultValue);
             }
+
+            @Override
+            public boolean applyAbsent(SharedPreferences.Editor editor) {
+                if (!resetToDefault || value == defaultValue) {
+                    return false;
+                }
+                value = defaultValue;
+                editor.remove(name);
+                notifyListeners();
+                return true;
+            }
         }
     }
 
@@ -384,7 +505,11 @@ public class AppGlobalConfig {
         private final Internal handler;
 
         private ConfigStringSet(String name) {
-            this.handler = new Internal(name);
+            this.handler = new Internal(name, Collections.emptySet());
+        }
+
+        private ConfigStringSet(String name, Set<String> defaultValue) {
+            this.handler = new Internal(name, defaultValue);
         }
 
         public Set<String> get() {
@@ -393,10 +518,13 @@ public class AppGlobalConfig {
 
         private static class Internal implements ConfigInternal {
             private final String name;
-            private Set<String> value = Collections.emptySet();
+            private final Set<String> defaultValue;
+            private Set<String> value;
 
-            private Internal(String name) {
+            private Internal(String name, Set<String> defaultValue) {
                 this.name = name;
+                this.defaultValue = Collections.unmodifiableSet(new HashSet<>(defaultValue));
+                this.value = this.defaultValue;
             }
 
             @Override
@@ -420,7 +548,80 @@ public class AppGlobalConfig {
             @Override
             public void load(SharedPreferences preferences) {
                 final Set<String> stored = preferences.getStringSet(name, null);
-                value = stored != null ? new HashSet<>(stored) : Collections.emptySet();
+                value = stored != null ? new HashSet<>(stored) : defaultValue;
+            }
+        }
+    }
+
+    public static class ConfigLongSet {
+        private final Internal handler;
+
+        private ConfigLongSet(String name) {
+            this.handler = new Internal(name);
+        }
+
+        public Set<Long> get() {
+            return handler.value;
+        }
+
+        public boolean contains(long id) {
+            return handler.value.contains(id);
+        }
+
+        private static class Internal implements ConfigInternal {
+            private final String name;
+            private Set<Long> value = Collections.emptySet();
+
+            private Internal(String name) {
+                this.name = name;
+            }
+
+            @Override
+            public boolean apply(SharedPreferences.Editor editor, TLRPC.JSONValue tlValue) {
+                if (tlValue instanceof TLRPC.TL_jsonArray) {
+                    final HashSet<Long> newValue = new HashSet<>();
+                    for (TLRPC.JSONValue item : ((TLRPC.TL_jsonArray) tlValue).value) {
+                        if (item instanceof TLRPC.TL_jsonNumber) {
+                            final double number = ((TLRPC.TL_jsonNumber) item).value;
+                            if (number == Math.rint(number) && Math.abs(number) < 9.223372036854775807E18) {
+                                newValue.add((long) number);
+                            }
+                        } else if (item instanceof TLRPC.TL_jsonString) {
+                            // Ids past 2^53 come as strings: a JSON number would lose their low digits.
+                            try {
+                                newValue.add(Long.parseLong(((TLRPC.TL_jsonString) item).value));
+                            } catch (NumberFormatException | NullPointerException ignored) {
+                            }
+                        }
+                    }
+                    if (!newValue.equals(value)) {
+                        value = Collections.unmodifiableSet(newValue);
+                        final HashSet<String> stored = new HashSet<>();
+                        for (Long id : newValue) {
+                            stored.add(Long.toString(id));
+                        }
+                        editor.putStringSet(name, stored);
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            @Override
+            public void load(SharedPreferences preferences) {
+                final Set<String> stored = preferences.getStringSet(name, null);
+                if (stored == null) {
+                    value = Collections.emptySet();
+                    return;
+                }
+                final HashSet<Long> newValue = new HashSet<>();
+                for (String s : stored) {
+                    try {
+                        newValue.add(Long.parseLong(s));
+                    } catch (NumberFormatException | NullPointerException ignored) {
+                    }
+                }
+                value = Collections.unmodifiableSet(newValue);
             }
         }
     }
@@ -446,11 +647,25 @@ public class AppGlobalConfig {
         return configInt;
     }
 
+    private ConfigInt ofInt(String name, int defaultValue, int min, int max) {
+        ConfigInt configInt = new ConfigInt(name, defaultValue, min, max);
+        map.put(name, configInt.handler);
+
+        return configInt;
+    }
+
     private ConfigLong ofLong(String name, long defaultValue) {
         ConfigLong configInt = new ConfigLong(name, defaultValue);
         map.put(name, configInt.handler);
 
         return configInt;
+    }
+
+    private ConfigLong ofLong(String name, long defaultValue, long min, long max) {
+        ConfigLong configLong = new ConfigLong(name, defaultValue, min, max);
+        map.put(name, configLong.handler);
+
+        return configLong;
     }
 
     private ConfigDouble ofDouble(String name, double defaultValue) {
@@ -467,6 +682,21 @@ public class AppGlobalConfig {
         return configBoolean;
     }
 
+    /** Official AbsentPolicy.RESET_TO_DEFAULT: absent from a server config means back to the default. */
+    private ConfigBoolean ofBooleanReset(String name, boolean defaultValue) {
+        ConfigBoolean configBoolean = new ConfigBoolean(name, defaultValue, true);
+        map.put(name, configBoolean.handler);
+
+        return configBoolean;
+    }
+
+    private ConfigString ofStringReset(String name, String defaultValue) {
+        ConfigString config = new ConfigString(name, defaultValue, true);
+        map.put(name, config.handler);
+
+        return config;
+    }
+
     private ConfigString ofString(String name, String defaultValue) {
         ConfigString config = new ConfigString(name, defaultValue);
         map.put(name, config.handler);
@@ -476,6 +706,20 @@ public class AppGlobalConfig {
 
     private ConfigStringSet ofStringSet(String name) {
         ConfigStringSet config = new ConfigStringSet(name);
+        map.put(name, config.handler);
+
+        return config;
+    }
+
+    private ConfigStringSet ofStringSet(String name, Set<String> defaultValue) {
+        ConfigStringSet config = new ConfigStringSet(name, defaultValue);
+        map.put(name, config.handler);
+
+        return config;
+    }
+
+    private ConfigLongSet ofLongSet(String name) {
+        ConfigLongSet config = new ConfigLongSet(name);
         map.put(name, config.handler);
 
         return config;

@@ -1994,6 +1994,79 @@ Java_org_telegram_messenger_Utilities_applyAlphaInvert(
 
 
 
+// ---------------------------------------------------------------------------
+// Kotlin: external fun applyMultiply(input: Bitmap, output: Bitmap, factor: Float): Boolean
+//         [org.telegram.messenger.Utilities]
+//
+// output.rgb = round(input.rgb * factor), output.a = 255. Both RGBA_8888, same size.
+// The dark wallpaper's gradient multiplied by the pattern strength.
+// ---------------------------------------------------------------------------
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_telegram_messenger_Utilities_applyMultiply(
+        JNIEnv *env,
+        jclass  /*clazz*/,
+        jobject inputBitmap,
+        jobject outputBitmap,
+        jfloat  factor)
+{
+    if (__builtin_expect(env->IsSameObject(inputBitmap, outputBitmap), 0)) {
+        return JNI_FALSE;
+    }
+    AndroidBitmapInfo inInfo{};
+    AndroidBitmapInfo outInfo{};
+    if (AndroidBitmap_getInfo(env, inputBitmap,  &inInfo)  != ANDROID_BITMAP_RESULT_SUCCESS ||
+        AndroidBitmap_getInfo(env, outputBitmap, &outInfo) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        return JNI_FALSE;
+    }
+    if (inInfo.width   != outInfo.width                   ||
+        inInfo.height  != outInfo.height                  ||
+        inInfo.format  != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
+        outInfo.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
+        inInfo.width   == 0                               ||
+        inInfo.height  == 0                               ||
+        inInfo.stride  < inInfo.width  * 4u               ||
+        outInfo.stride < outInfo.width * 4u) {
+        return JNI_FALSE;
+    }
+    void *inPixels  = nullptr;
+    void *outPixels = nullptr;
+    if (AndroidBitmap_lockPixels(env, inputBitmap, &inPixels) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        return JNI_FALSE;
+    }
+    if (AndroidBitmap_lockPixels(env, outputBitmap, &outPixels) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        AndroidBitmap_unlockPixels(env, inputBitmap);
+        return JNI_FALSE;
+    }
+
+    const float f = std::max(0.0f, std::min(1.0f, factor));
+    uint8_t lut[256];
+    for (int i = 0; i < 256; ++i) {
+        lut[i] = static_cast<uint8_t>(std::min(255.0f, i * f + 0.5f));
+    }
+
+    const auto *src = static_cast<const uint8_t *>(inPixels);
+    auto       *dst = static_cast<uint8_t *>(outPixels);
+    for (uint32_t y = 0; y < inInfo.height; ++y) {
+        const uint8_t * __restrict__ s = src + y * inInfo.stride;
+        uint8_t       * __restrict__ d = dst + y * outInfo.stride;
+        for (uint32_t x = 0; x < inInfo.width; ++x) {
+            d[0] = lut[s[0]];
+            d[1] = lut[s[1]];
+            d[2] = lut[s[2]];
+            d[3] = 0xFF;
+            s += 4;
+            d += 4;
+        }
+    }
+
+    AndroidBitmap_unlockPixels(env, outputBitmap);
+    AndroidBitmap_unlockPixels(env, inputBitmap);
+    return JNI_TRUE;
+}
+
+
+
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_org_telegram_messenger_Utilities_nLibyuvARGBSaleBitmap(

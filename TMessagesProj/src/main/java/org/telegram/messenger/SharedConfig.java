@@ -1173,6 +1173,11 @@ public class SharedConfig {
         MessagesController.getGlobalMainSettings().edit().putBoolean("widgetStaticLayers", widgetStaticLayers).apply();
     }
 
+    /** Compact mode of a dialog: the app's setting, and agent bot chats are always compact. */
+    public static boolean isCompactMode(int currentAccount, long dialogId) {
+        return compactMode || dialogId > 0 && AppGlobalConfig.getInstance(currentAccount).agentBotIds.contains(dialogId);
+    }
+
     public static void toggleCompactMode() {
         compactMode = !compactMode;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();

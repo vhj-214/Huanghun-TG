@@ -316,6 +316,7 @@ public final class WidgetMedia {
     public static void onMessageSent(int account, long dialogId, int oldId, int newId) {
         if (oldId == newId) return;
         flushStorage();
+        MessagesStorage.getInstance(account).moveWidgetState(dialogId, oldId, newId);
         String from = storageKey(account, dialogId, oldId), to = storageKey(account, dialogId, newId);
         Heights known = heights.remove(from);
         if (known != null) heights.putIfAbsent(to, known);
@@ -328,6 +329,7 @@ public final class WidgetMedia {
             int height = clamp(css(entry.message.heightPx()));
             boolean anchorBottom = entry.message.anchorBottom();
             if (width > 0 && entry.message.heightPx() > 0 && heightsOf(to).put(width, height, anchorBottom)) {
+                MessagesStorage.getInstance(account).putWidgetHeight(dialogId, newId, width, height, anchorBottom ? 1 : 0, KEEP_WIDTHS);
             }
         }
     }
@@ -470,7 +472,7 @@ public final class WidgetMedia {
     private static void loadState(Entry entry) {
         MessagesStorage storage = MessagesStorage.getInstance(entry.account);
         storage.getStorageQueue().postRunnable(() -> {
-            Object[] state = new Object[] { "", new ArrayList<int[]>() };
+            Object[] state = storage.getWidgetState(entry.dialogId, entry.messageId);
             ArrayList<int[]> rows = (ArrayList<int[]>) state[1];
             if (!rows.isEmpty()) heightsOf(entry.storageKey()).load(rows);
             AndroidUtilities.runOnUIThread(() -> onStateLoaded(entry, (String) state[0]));
@@ -631,6 +633,7 @@ public final class WidgetMedia {
             JSONObject storage = storages.get(entry.storageKey());
             JSONObject local = storage != null ? storage.optJSONObject("local") : null;
             String value = local == null || local.length() == 0 ? "" : local.toString();
+            MessagesStorage.getInstance(entry.account).putWidgetStorage(entry.dialogId, entry.messageId, value);
         }
         pendingWrites.clear();
     }
@@ -1376,6 +1379,7 @@ public final class WidgetMedia {
             int height = clamp(css(message.heightPx()));
             boolean anchorBottom = message.anchorBottom();
             if (width > 0 && entry.height == 0 && !entry.preview && !entry.profile && heightsOf(entry.storageKey()).put(width, height, anchorBottom)) {
+                MessagesStorage.getInstance(entry.account).putWidgetHeight(entry.dialogId, entry.messageId, width, height, anchorBottom ? 1 : 0, KEEP_WIDTHS);
             }
             if (entry.block != null) entry.block.onResizedAway("frame off screen");
         }

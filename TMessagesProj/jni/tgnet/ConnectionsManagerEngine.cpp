@@ -1140,7 +1140,12 @@ void ConnectionsManager::processRequestQueueEngine() {
 
     DownloadRequestBudget downloadBudget(currentUserPremium);
     for (const auto &request : runningRequests) {
-        if (!request->cancelled && (request->connectionType & 0xffff) == ConnectionTypeDownload) {
+        // Only budget-flagged requests count against the budget. Official counts every download,
+        // which is equivalent there because every regular download is flagged; in Huanghun the
+        // enhanced-file-loader speedup is deliberately unflagged, and counting it would starve
+        // ordinary budget downloads on the same datacenter for the whole speedup transfer.
+        if (!request->cancelled && (request->connectionType & 0xffff) == ConnectionTypeDownload &&
+                (request->requestFlags & RequestFlagDownloadByteBudget) != 0) {
             uint32_t datacenterId = request->datacenterId == DEFAULT_DATACENTER_ID ? currentDatacenterId : request->datacenterId;
             downloadBudget.account(datacenterId, (request->requestFlags & RequestFlagSmallDownload) != 0, engineDownloadSize(request.get()));
         }

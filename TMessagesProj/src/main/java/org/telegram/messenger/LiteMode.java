@@ -177,6 +177,16 @@ public class LiteMode {
         return isEnabled(FLAG_LIQUID_GLASS);
     }
 
+    /**
+     * Single write path for the liquid-glass switch. GlassSettings/GlassEngine are a
+     * derived snapshot of this flag, never a second source of truth: every toggle
+     * (LiteMode settings, error fallback) goes through here or toggleFlag(FLAG_LIQUID_GLASS).
+     */
+    public static void setLiquidGlassEnabled(boolean enabled) {
+        migrateLegacyGlassPreference();
+        toggleFlag(FLAG_LIQUID_GLASS, enabled);
+    }
+
     private static void migrateLegacyGlassPreference() {
         // Fast path: isLiquidGlassEnabled() is queried from Theme.getColor and from
         // the blur providers on every draw pass. After the first run the migration
