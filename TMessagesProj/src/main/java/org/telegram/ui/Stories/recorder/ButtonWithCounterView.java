@@ -161,11 +161,20 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
         removeView(rippleView);
     }
 
+    private int textColorKey = -1;
+
+    /** text color from a theme key (instead of the default one), re-applied on theme changes */
+    public void setTextColorKey(int key) {
+        textColorKey = key;
+        updateColors();
+    }
+
     public void setColor(int color) {
         if (filled) {
             customBackgroundColor = true;
             setBackground(Theme.createRoundRectDrawable(dp(radiusDp), backgroundColor = color));
         } else {
+            textColorKey = -1;
             text.setTextColor(color);
             rippleView.setBackground(Theme.createRadSelectorDrawable(Theme.multAlpha(color, .10f), radiusDp, radiusDp));
         }
@@ -180,7 +189,7 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
         if (!customBackgroundColor) {
             backgroundColor = Theme.getColor(neutral ? Theme.key_buttonNeutral : Theme.key_featuredStickers_addButton, resourcesProvider);
         }
-        text.setTextColor(Theme.getColor(filled ? (neutral ? Theme.key_buttonNeutralText : Theme.key_featuredStickers_buttonText) : Theme.key_featuredStickers_addButton, resourcesProvider));
+        text.setTextColor(Theme.getColor(textColorKey >= 0 ? textColorKey : filled ? (neutral ? Theme.key_buttonNeutralText : Theme.key_featuredStickers_buttonText) : Theme.key_featuredStickers_addButton, resourcesProvider));
         if (filled) {
             rippleView.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), radiusDp, radiusDp));
         } else {
@@ -197,6 +206,7 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable {
     }
 
     public void setTextColor(int color) {
+        textColorKey = -1;
         text.setTextColor(color);
         if (!filled) {
             rippleView.setBackground(Theme.createRadSelectorDrawable(Theme.multAlpha(text.getTextColor(), .10f), radiusDp, radiusDp));

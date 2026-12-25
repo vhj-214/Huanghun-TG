@@ -2195,6 +2195,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
      * 壁纸重复绘制、标题栏错位和滚动闪烁。设置类页面没有自己的玻璃层，
      * 仍然由 BaseFragment 统一处理。</p>
      */
+    /**
+     * The visible glass pill of the title (the chat's avatar and name) as last drawn, in this bar's coordinates: what a
+     * screen opened from the title grows out of (BotProfileWidgetActivity). False when the bar draws none.
+     */
+    public boolean getCenterGlassRect(Rect out) {
+        if (glassDrawable == null || glassOnlyBack || !drawGlassTitle) {
+            return false;
+        }
+        glassDrawable.getBoundsWithPaddingInset(out);
+        return out.width() > 0 && out.height() > 0;
+    }
+
     public boolean hasOwnGlassSurface() {
         return blurredBackground || glassDrawable != null;
     }

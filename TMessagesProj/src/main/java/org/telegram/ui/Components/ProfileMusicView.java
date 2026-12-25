@@ -53,6 +53,13 @@ public class ProfileMusicView extends View {
     private final Drawable icon;
 
     private final RectF rect = new RectF();
+
+    public void getButtonBoundsOnScreen(RectF bounds) {
+        int[] location = new int[2];
+        getLocationOnScreen(location);
+        bounds.set(rect);
+        bounds.offset(location[0], location[1]);
+    }
     private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clipPath = new Path();

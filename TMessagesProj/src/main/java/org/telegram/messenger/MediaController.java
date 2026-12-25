@@ -112,6 +112,7 @@ import org.telegram.ui.Components.EmbedBottomSheet;
 import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.Components.PhotoFilterView;
 import org.telegram.ui.Components.PipRoundVideoView;
+import org.telegram.ui.Components.RoundVideoPip;
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.VideoPlayer;
 import org.telegram.ui.LaunchActivity;
@@ -3437,6 +3438,20 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
     public boolean isPiPShown() {
         return pipRoundVideoView != null;
+    }
+
+    /** Hides the round video window for a while (the round recorder is open). */
+    public void setRoundPipHidden(boolean hidden) {
+        if (pipRoundVideoView != null) {
+            pipRoundVideoView.showTemporary(!hidden);
+        }
+    }
+
+    /** The utils.pip round window was dismissed; by the user it stops playback. */
+    public void onRoundPipDismissed(RoundVideoPip pip, boolean byUser) {
+        if (byUser) {
+            cleanupPlayer(true, true);
+        }
     }
 
     public void setCurrentVideoVisible(boolean visible) {

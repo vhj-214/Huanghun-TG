@@ -45,7 +45,10 @@ import org.telegram.ui.Stories.PeerStoriesView.VideoPlayerSharedScope;
 import org.webrtc.EglBase;
 import org.webrtc.RendererCommon;
 import org.webrtc.SurfaceViewRenderer;
-import org.webrtc.TextureViewRenderer;
+import org.telegram.messenger.voip.render.TextureViewRenderer;
+import org.telegram.ui.Stories.LivePlayer;
+import org.telegram.ui.Stories.RtcLivePlayer;
+import org.telegram.ui.Stories.RtmpLivePlayer;
 import org.webrtc.VideoSink;
 
 import java.io.File;
@@ -61,6 +64,10 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
     public final BackupImageView thumb;
 
     private final TextureView blurRenderer;
+
+    /* Plain texture an RTMP stream renders into (attachPlayer), made when first needed */
+    private LiveStreamTextureView streamView;
+    private boolean streamMode;
 
     public LivePlayerView(Context context, int account, boolean isSurfaceView) {
         super(context);
@@ -96,6 +103,67 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
         emptyView.setAlpha(0);
         emptyView.setVisibility(View.GONE);
         addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
+    }
+
+    /** The player's picture goes to this view from now on. */
+    public void attachPlayer(LivePlayer player) {
+        if (player instanceof RtmpLivePlayer) {
+            setStreamMode(true);
+            ((RtmpLivePlayer) player).setVideoOutput(streamView);
+        } else if (player instanceof RtcLivePlayer) {
+            setStreamMode(false);
+            ((RtcLivePlayer) player).setDisplaySink(getSink());
+        }
+    }
+
+    /** The player's picture goes to this view now. */
+    public boolean isAttachedTo(LivePlayer player) {
+        if (player instanceof RtmpLivePlayer) {
+            return streamView != null && ((RtmpLivePlayer) player).getVideoOutput() == streamView;
+        } else if (player instanceof RtcLivePlayer) {
+            final VideoSink sink = textureView != null ? textureView : surfaceView;
+            return sink != null && ((RtcLivePlayer) player).getDisplaySink() == sink;
+        }
+        return false;
+    }
+
+    private void setStreamMode(boolean stream) {
+        if (stream) {
+            ensureStreamView();
+        }
+        if (streamView != null) {
+            streamView.setVisibility(stream ? View.VISIBLE : View.GONE);
+        }
+        final View renderer = textureView != null ? textureView : surfaceView;
+        if (renderer != null) {
+            renderer.setVisibility(stream ? View.GONE : View.VISIBLE);
+            blurRenderer.setVisibility(stream ? View.GONE : View.VISIBLE);
+        }
+        if (streamMode != stream) {
+            streamMode = stream;
+            firstFrameRendered = false;
+            setTextureVisible(false, false);
+            requestLayout();
+        }
+    }
+
+    private void ensureStreamView() {
+        if (streamView != null) return;
+        streamView = new LiveStreamTextureView(getContext(), new LiveStreamTextureView.Listener() {
+            @Override
+            public void onFrame() {
+                if (!firstFrameRendered) {
+                    onFirstFrameRendered();
+                }
+            }
+
+            @Override
+            public void onVideoSizeChanged() {
+            }
+        });
+        addView(streamView, indexOfChild(emptyView), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
+        // shown with its first picture
+        streamView.setAlpha(0);
     }
 
     private View placeholderView;
@@ -183,10 +251,11 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
     private long dialogId;
     private VideoPlayerSharedScope scope;
     public void setScope(long dialogId, VideoPlayerSharedScope scope) {
-        if (scope == null && this.dialogId != 0 && firstFrameRendered && textureView != null) {
+        final TextureView videoTextureView = streamMode ? streamView : textureView;
+        if (scope == null && this.dialogId != 0 && firstFrameRendered && videoTextureView != null) {
             final long thisDialogId = this.dialogId;
             final File thumbFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "live" + thisDialogId + ".jpg");
-            final Bitmap bitmap = textureView.getBitmap();
+            final Bitmap bitmap = videoTextureView.getBitmap();
             if (bitmap != null) {
                 final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                 final int w, h;
@@ -253,6 +322,9 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
     }
 
     public View getTextureView() {
+        if (streamMode) {
+            return streamView;
+        }
         if (textureView != null) {
             return textureView;
         }
@@ -263,6 +335,9 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
     }
 
     public boolean isAvailable() {
+        if (streamMode) {
+            return streamView != null && streamView.isAvailable();
+        }
         if (textureView != null) {
             return textureView.isAvailable();
         }
@@ -273,6 +348,9 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
     }
 
     public Bitmap getBitmap() {
+        if (streamMode) {
+            return streamView != null ? streamView.getBitmap() : null;
+        }
         if (textureView != null) {
             return textureView.getBitmap();
         }
@@ -298,6 +376,9 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
         }
         if (textureView != null) {
             textureView.clearImage();
+        }
+        if (streamView != null) {
+            streamView.resetVideoSize();
         }
         firstFrameRendered = false;
         setTextureVisible(false, false);
@@ -325,6 +406,10 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (streamMode) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            return;
+        }
         ignoreLayout = true;
         final Display display = ((WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay();
         if (textureView != null) {
@@ -361,6 +446,9 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
         blurRenderer.layout(0, 0, blurRenderer.getMeasuredWidth(), blurRenderer.getMeasuredHeight());
         final View view = textureView != null ? textureView : surfaceView;
         view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+        if (streamView != null) {
+            streamView.layout(0, 0, streamView.getMeasuredWidth(), streamView.getMeasuredHeight());
+        }
 
         updateTranslations();
     }
@@ -370,6 +458,12 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
         final int H = getMeasuredHeight();
 
         if (!isAttachedToWindow() || W <= 0 || H <= 0) return;
+        if (streamMode) {
+            if (streamView != null) {
+                center(streamView, W, H);
+            }
+            return;
+        }
         final View view = textureView != null ? textureView : surfaceView;
 
         int w, h;
@@ -384,9 +478,14 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
         blurRenderer.setTranslationX((W - w * scale) / 2f);
         blurRenderer.setTranslationY((H - h * scale) / 2f - keyboardOffset / 2f);
 
-        w = view.getMeasuredWidth();
-        h = view.getMeasuredHeight();
-        scale = Math.max((float) w / W, (float) h / H);
+        center(view, W, H);
+    }
+
+    private void center(View view, int W, int H) {
+        final int w = view.getMeasuredWidth();
+        final int h = view.getMeasuredHeight();
+        if (w <= 0 || h <= 0) return;
+        final float scale = Math.max((float) w / W, (float) h / H);
         view.setScaleX(scale);
         view.setScaleY(scale);
         view.setTranslationX((W - w * scale) / 2f);
@@ -402,23 +501,14 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
         if (AndroidUtilities.makingGlobalBlurBitmap) {
-            if (child == textureView) {
-                final Bitmap bitmap = textureView.getBitmap();
+            // a TextureView draws nothing into a software canvas: its picture is drawn instead
+            if (child instanceof TextureView && child.getVisibility() == View.VISIBLE) {
+                final TextureView view = (TextureView) child;
+                final Bitmap bitmap = view.getBitmap();
                 if (bitmap != null) {
                     canvas.save();
-                    canvas.translate(textureView.getX(), textureView.getY());
-                    canvas.scale(textureView.getWidth() * textureView.getScaleX() / bitmap.getWidth(), textureView.getHeight() * textureView.getScaleY() / bitmap.getHeight());
-                    canvas.drawBitmap(bitmap, 0, 0, null);
-                    canvas.restore();
-                }
-                return true;
-            }
-            if (child == blurRenderer) {
-                final Bitmap bitmap = blurRenderer.getBitmap();
-                if (bitmap != null) {
-                    canvas.save();
-                    canvas.translate(blurRenderer.getX(), blurRenderer.getY());
-                    canvas.scale(blurRenderer.getWidth() * blurRenderer.getScaleX() / bitmap.getWidth(), blurRenderer.getHeight() * blurRenderer.getScaleY() / bitmap.getHeight());
+                    canvas.translate(view.getX(), view.getY());
+                    canvas.scale(view.getWidth() * view.getScaleX() / bitmap.getWidth(), view.getHeight() * view.getScaleY() / bitmap.getHeight());
                     canvas.drawBitmap(bitmap, 0, 0, null);
                     canvas.restore();
                 }
@@ -476,15 +566,17 @@ public class LivePlayerView extends FrameLayout implements RendererCommon.Render
     private boolean textureVisible;
     public void setTextureVisible(boolean visible, boolean animated) {
         if (textureVisible == visible && animated) return;
+        final View view = getTextureView();
+        if (view == null) return;
         if (animated) {
-            getTextureView().animate()
+            view.animate()
                 .alpha(visible ? 1 : 0)
                 .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
                 .setDuration(320)
                 .start();
         } else {
-            getTextureView().animate().cancel();
-            getTextureView().setAlpha(visible ? 1 : 0);
+            view.animate().cancel();
+            view.setAlpha(visible ? 1 : 0);
         }
     }
 

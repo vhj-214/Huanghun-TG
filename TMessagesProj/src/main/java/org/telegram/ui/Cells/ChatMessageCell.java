@@ -1199,7 +1199,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     int documentAttachType;
     TLRPC.Document documentAttach;
     public boolean drawPhotoImage;
-    private boolean hasFactCheck;
+    boolean hasFactCheck;
     private Text factCheckTitle, factCheckWhat;
     private ButtonBounce factCheckWhatBounce;
     private ButtonBounce factCheckBounce;
@@ -1216,7 +1216,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private int factCheckTextLayoutHeight;
     private int factCheckText2LayoutLeft;
     int pollAddButtonHeight;
-    private int factCheckHeight;
+    int factCheckHeight;
     private int factCheckWidth;
     boolean hasLinkPreview;
     private boolean hasOldCaptionPreview;
@@ -13657,7 +13657,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private void createInstantViewButton() {
+    void createInstantViewButton() {
         if (drawInstantView) {
             createSelectorDrawable(0);
         }
@@ -13836,7 +13836,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private InstantViewButton createInstantViewButton(int type, String str, int availableWidth, float parentWidth) {
+    InstantViewButton createInstantViewButton(int type, String str, int availableWidth, float parentWidth) {
         InstantViewButton instantViewButton = new InstantViewButton();
         instantViewButton.type = type;
         instantViewButton.layout = new StaticLayout(TextUtils.ellipsize(str, Theme.chat_instantViewPaint, availableWidth, TextUtils.TruncateAt.END), Theme.chat_instantViewPaint, availableWidth + dp(2), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
@@ -21882,7 +21882,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private void drawAnimatedEmojiMessageText(float textX, float textY, Canvas canvas, ArrayList<MessageObject.TextLayoutBlock> textLayoutBlocks, AnimatedEmojiSpan.EmojiGroupedSpans stack, boolean origin, float alpha, float rtlOffset, boolean drawAllBlocks) {
+    void drawAnimatedEmojiMessageText(float textX, float textY, Canvas canvas, ArrayList<MessageObject.TextLayoutBlock> textLayoutBlocks, AnimatedEmojiSpan.EmojiGroupedSpans stack, boolean origin, float alpha, float rtlOffset, boolean drawAllBlocks) {
         if (currentMessageObject == null || textLayoutBlocks == null || textLayoutBlocks.isEmpty() || alpha == 0) {
             return;
         }
@@ -27191,11 +27191,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return new MessageAccessibilityNodeProvider();
     }
 
-    private void sendAccessibilityEventForVirtualView(int viewId, int eventType) {
+    void sendAccessibilityEventForVirtualView(int viewId, int eventType) {
         sendAccessibilityEventForVirtualView(viewId, eventType, null);
     }
 
-    private void sendAccessibilityEventForVirtualView(int viewId, int eventType, String text) {
+    void sendAccessibilityEventForVirtualView(int viewId, int eventType, String text) {
         AccessibilityManager am = (AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
         if (am.isTouchExplorationEnabled()) {
             AccessibilityEvent event = AccessibilityEvent.obtain(eventType);

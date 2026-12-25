@@ -96,6 +96,82 @@ public abstract class BottomSheetWithRecyclerListView extends BottomSheet {
         this(context, fragment, needFocus, hasFixedSize, useNested, false, actionBarType, resourcesProvider);
     }
 
+    public BottomSheetWithRecyclerListView(Context context, BaseFragment fragment, Params params) {
+        this(context, fragment, params.needFocus, params.edgeToEdge != null && params.edgeToEdge != EdgeToEdge.NONE,
+                params.hasFixedSize, params.useNested, params.stackFromEnd, params.actionBarType, params.resourcesProvider);
+    }
+
+    public static final class Params {
+
+        public final boolean needFocus;
+        public final EdgeToEdge edgeToEdge;
+        public final boolean hasFixedSize;
+        public final boolean useNested;
+        public final boolean stackFromEnd;
+        public final ActionBarType actionBarType;
+        public final Theme.ResourcesProvider resourcesProvider;
+
+        private Params(Builder builder) {
+            needFocus = builder.needFocus;
+            edgeToEdge = builder.edgeToEdge;
+            hasFixedSize = builder.hasFixedSize;
+            useNested = builder.useNested;
+            stackFromEnd = builder.stackFromEnd;
+            actionBarType = builder.actionBarType;
+            resourcesProvider = builder.resourcesProvider;
+        }
+
+        public static final class Builder {
+
+            private boolean needFocus;
+            private EdgeToEdge edgeToEdge = EdgeToEdge.NONE;
+            private boolean hasFixedSize;
+            private boolean useNested;
+            private boolean stackFromEnd;
+            private ActionBarType actionBarType = ActionBarType.FADING;
+            private Theme.ResourcesProvider resourcesProvider;
+
+            public Builder needFocus(boolean needFocus) {
+                this.needFocus = needFocus;
+                return this;
+            }
+
+            public Builder edgeToEdge(EdgeToEdge edgeToEdge) {
+                this.edgeToEdge = edgeToEdge;
+                return this;
+            }
+
+            public Builder hasFixedSize(boolean hasFixedSize) {
+                this.hasFixedSize = hasFixedSize;
+                return this;
+            }
+
+            public Builder useNested(boolean useNested) {
+                this.useNested = useNested;
+                return this;
+            }
+
+            public Builder stackFromEnd(boolean stackFromEnd) {
+                this.stackFromEnd = stackFromEnd;
+                return this;
+            }
+
+            public Builder actionBarType(ActionBarType actionBarType) {
+                this.actionBarType = actionBarType;
+                return this;
+            }
+
+            public Builder resourcesProvider(Theme.ResourcesProvider resourcesProvider) {
+                this.resourcesProvider = resourcesProvider;
+                return this;
+            }
+
+            public Params build() {
+                return new Params(this);
+            }
+        }
+    }
+
     EditTextEmoji editTextEmoji;
     public void setEditTextEmoji(EditTextEmoji editTextEmoji) {
         this.editTextEmoji = editTextEmoji;

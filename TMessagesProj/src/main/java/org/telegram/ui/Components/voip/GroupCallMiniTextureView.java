@@ -68,7 +68,7 @@ import org.telegram.ui.Components.MotionBackgroundDrawable;
 import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.GroupCallActivity;
-import org.webrtc.GlGenericDrawer;
+import org.telegram.messenger.voip.render.VoIPGlGenericDrawer;
 import org.webrtc.RendererCommon;
 
 import java.util.ArrayList;
@@ -656,7 +656,7 @@ public class GroupCallMiniTextureView extends FrameLayout implements GroupCallSt
         }
     }
 
-    public void getRenderBufferBitmap(GlGenericDrawer.TextureCallback callback) {
+    public void getRenderBufferBitmap(VoIPGlGenericDrawer.TextureCallback callback) {
         textureView.renderer.getRenderBufferBitmap(callback);
     }
 

@@ -458,6 +458,23 @@ public class SvgHelper {
         }
     }
 
+    /** Rasterizes an SVG as an ALPHA_8 mask; the result also carries the gift slots declared in the file. */
+    public static SvgResult getMask(InputStream stream, int width, int height, ScaleMode scaleMode) {
+        try {
+            SAXParserFactory spf = SAXParserFactory.newInstance();
+            SAXParser sp = spf.newSAXParser();
+            XMLReader xr = sp.getXMLReader();
+            SVGHandler handler = new SVGHandler(width, height, null, false, 1f, scaleMode);
+            handler.alphaOnly = true;
+            xr.setContentHandler(handler);
+            xr.parse(new InputSource(stream));
+            return handler;
+        } catch (Exception e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
     public static Bitmap getBitmap(InputStream stream, int width, int height, boolean white) {
         try {
             SAXParserFactory spf = SAXParserFactory.newInstance();

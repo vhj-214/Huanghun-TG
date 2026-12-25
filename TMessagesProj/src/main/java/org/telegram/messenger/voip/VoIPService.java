@@ -1460,6 +1460,19 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		}
 	}
 
+	/**
+	 * The RTMP stream screen asks for the picture straight into its own Surface.
+	 * Huanghun's group-call RTMP still plays through the native broadcast parts
+	 * (there is no RtmpStreamPlayer in this service yet), so there is no output
+	 * to hand over: onDetached runs at once and the screen stays without a
+	 * direct picture until that player is ported.
+	 */
+	public void setRtmpStreamVideoOutput(org.telegram.messenger.broadcast.RtmpStreamPlayer.VideoOutput output, Runnable onDetached) {
+		if (onDetached != null) {
+			onDetached.run();
+		}
+	}
+
 	public void setLocalSink(VideoSink local, boolean screencast) {
 		if (screencast) {
 			//localSink[CAPTURE_DEVICE_SCREEN].setTarget(local);

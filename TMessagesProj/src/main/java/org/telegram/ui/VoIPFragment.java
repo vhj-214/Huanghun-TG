@@ -147,7 +147,7 @@ import org.telegram.ui.Stories.recorder.HintView2;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.settings.HuanghunCallSettingsActivity;
 import org.webrtc.EglBase;
-import org.webrtc.GlRectDrawer;
+import org.telegram.messenger.voip.render.VoIPGlRectDrawer;
 import org.webrtc.RendererCommon;
 import org.webrtc.TextureViewRenderer;
 
@@ -1527,7 +1527,7 @@ public class VoIPFragment implements
 
             }
 
-        }, EglBase.CONFIG_PLAIN, new GlRectDrawer());
+        }, EglBase.CONFIG_PLAIN, new VoIPGlRectDrawer());
 
         callingUserMiniTextureRenderer.init(VideoCapturerDevice.getEglBase().getEglBaseContext(), null);
     }

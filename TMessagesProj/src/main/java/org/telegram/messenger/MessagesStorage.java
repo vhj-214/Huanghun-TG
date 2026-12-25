@@ -5703,6 +5703,87 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    /** [DICTATION] Drops every voice message transcription made on this device; {@code done} (main thread) gets how many. */
+    public void deleteLocalVoiceTranscriptions(Utilities.Callback<Integer> done) {
+        storageQueue.postRunnable(() -> {
+            int count = 0;
+            SQLiteCursor cursor = null;
+            SQLitePreparedStatement state = null;
+            try {
+                database.beginTransaction();
+                for (String table : new String[] {"messages_v2", "messages_topics"}) {
+                    final ArrayList<long[]> ids = new ArrayList<>();
+                    final ArrayList<TLRPC.Message> messages = new ArrayList<>();
+                    cursor = database.queryFinalized("SELECT mid, uid, custom_params FROM " + table + " WHERE custom_params IS NOT NULL");
+                    while (cursor.next()) {
+                        final NativeByteBuffer data = cursor.byteBufferValue(2);
+                        if (data == null) continue;
+                        final TLRPC.Message message = new TLRPC.TL_message();
+                        MessageCustomParamsHelper.readLocalParams(message, data);
+                        data.reuse();
+                        if (!message.voiceTranscriptionLocal) continue;
+                        message.voiceTranscription = null;
+                        message.voiceTranscriptionWords = null;
+                        message.voiceTranscriptionLocal = false;
+                        message.voiceTranscriptionOpen = false;
+                        message.voiceTranscriptionFinal = false;
+                        message.voiceTranscriptionId = 0;
+                        ids.add(new long[] {cursor.intValue(0), cursor.longValue(1)});
+                        messages.add(message);
+                    }
+                    cursor.dispose();
+                    cursor = null;
+                    state = database.executeFast("UPDATE " + table + " SET custom_params = ? WHERE mid = ? AND uid = ?");
+                    for (int i = 0; i < ids.size(); i++) {
+                        state.requery();
+                        final NativeByteBuffer buffer = MessageCustomParamsHelper.writeLocalParams(messages.get(i));
+                        if (buffer != null) {
+                            state.bindByteBuffer(1, buffer);
+                        } else {
+                            state.bindNull(1);
+                        }
+                        state.bindInteger(2, (int) ids.get(i)[0]);
+                        state.bindLong(3, ids.get(i)[1]);
+                        state.step();
+                        if (buffer != null) {
+                            buffer.reuse();
+                        }
+                    }
+                    state.dispose();
+                    state = null;
+                    if (table.equals("messages_v2")) count = ids.size();
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (database != null) {
+                    database.commitTransaction();
+                }
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+                if (state != null) {
+                    state.dispose();
+                }
+            }
+            final int deleted = count;
+            AndroidUtilities.runOnUIThread(() -> done.run(deleted));
+        });
+    }
+
+    /**
+     * On-chain gift offers stay closed in Huanghun (no onchain_offer_intents table):
+     * the intent is never remembered, each offer gets its fresh random_id.
+     * The result comes on the UI thread, as the official implementation delivers it.
+     */
+    public void getOnchainOfferIntent(String slug, long amount, int duration, long ttlMs, long newRandomId, Utilities.Callback<Long> done) {
+        AndroidUtilities.runOnUIThread(() -> done.run(newRandomId));
+    }
+
+    /** On-chain gift offers stay closed: nothing was remembered, nothing to forget. */
+    public void removeOnchainOfferIntents(String slug) {
+    }
+
     public void updateMessageCustomParams(long dialogId, TLRPC.Message saveFromMessage) {
         storageQueue.postRunnable(() -> {
             SQLitePreparedStatement state = null;

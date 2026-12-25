@@ -21,10 +21,8 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.broadcast.BroadcastController;
 import org.telegram.messenger.broadcast.RtmpStreamPlayer;
 import org.telegram.messenger.voip.CallAudioDevice;
-import org.telegram.messenger.voip.GroupCallEngine;
 import org.telegram.messenger.voip.Instance;
 import org.telegram.messenger.voip.NativeInstance;
-import org.telegram.messenger.voip.OpusDred;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.messenger.voip.VoipAudioManager;
 import org.telegram.messenger.voip.broadcast.BroadcastListenerSession;
@@ -315,10 +313,14 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
                         }
                     });
                 },
-                false,
-                CallAudioDevice.getMediaMode(),
-                GroupCallEngine.isReference(currentAccount),
-                OpusDred.GroupSettings.NONE
+                // Huanghun's native instance takes broadcast-part callbacks instead of the
+                // official conference/audio-mode/dred tail; the listener session above
+                // (BroadcastListenerSession) feeds it, so these stay no-ops (never null:
+                // NativeInstance calls them unguarded).
+                (timestamp, duration, videoChannel, quality) -> {},
+                (timestamp, duration, videoChannel, quality) -> {},
+                taskPtr -> {},
+                false
         );
         final NativeInstance createdInstance = instance;
         instance.setBroadcastStateCallback((playing, isUnified) -> AndroidUtilities.runOnUIThread(() -> {

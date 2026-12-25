@@ -20,6 +20,11 @@ public class WallpaperGiftPatternPosition {
         this.matrix = matrix;
     }
 
+    /** Copy of the messenger.wallpaper twin SvgHelper produces. */
+    public WallpaperGiftPatternPosition(org.telegram.messenger.wallpaper.WallpaperGiftPatternPosition other) {
+        this(new RectF(other.rect), new Matrix(other.matrix));
+    }
+
     @Nullable
     public static WallpaperGiftPatternPosition create(Attributes attributes, float scale) {
         try {

@@ -1287,6 +1287,16 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         this(context, needFocus, false, resourcesProvider);
     }
 
+    public enum EdgeToEdge {
+        NONE,
+        V1,
+        V2
+    }
+
+    public BottomSheet(Context context, boolean needFocus, EdgeToEdge edgeToEdge, Theme.ResourcesProvider resourcesProvider) {
+        this(context, needFocus, edgeToEdge != null && edgeToEdge != EdgeToEdge.NONE, resourcesProvider);
+    }
+
     public BottomSheet(Context context, boolean needFocus, boolean edgeToEdge, Theme.ResourcesProvider resourcesProvider) {
         super(context, R.style.TransparentDialog);
         this.resourcesProvider = resourcesProvider;

@@ -204,7 +204,14 @@ public final class WallpaperMaskStore {
             if (bitmap == null) {
                 return null;
             }
-            return new WallpaperBitmapHolder(bitmap, WallpaperBitmapHolder.MODE_PATTERN, result.getGiftPatternPositions());
+            final java.util.List<org.telegram.messenger.wallpaper.WallpaperGiftPatternPosition> svgPositions = result.getGiftPatternPositions();
+            final ArrayList<WallpaperGiftPatternPosition> positions = svgPositions == null ? null : new ArrayList<>(svgPositions.size());
+            if (svgPositions != null) {
+                for (org.telegram.messenger.wallpaper.WallpaperGiftPatternPosition p : svgPositions) {
+                    positions.add(new WallpaperGiftPatternPosition(p));
+                }
+            }
+            return new WallpaperBitmapHolder(bitmap, WallpaperBitmapHolder.MODE_PATTERN, positions);
         } catch (Throwable e) {
             FileLog.e(e);
         }

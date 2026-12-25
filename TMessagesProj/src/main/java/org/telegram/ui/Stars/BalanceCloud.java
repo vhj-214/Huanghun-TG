@@ -76,12 +76,37 @@ public class BalanceCloud extends LinearLayout implements NotificationCenter.Not
 
     private final ColoredImageSpan[] coloredImageSpansTon = new ColoredImageSpan[1];
 
+    private boolean walletBalance;
+
+    /**
+     * Shows the wallet Gram balance pill instead of the Stars/TON earnings cloud.
+     * Wallet stays closed in Huanghun: this only restyles the cloud and reads the
+     * existing local Gram balance source; it never touches GramWallet.
+     */
+    public void setWalletBalance() {
+        walletBalance = true;
+        currency = AmountUtils.Currency.TON;
+        setPadding(dp(14), dp(7), dp(12), dp(7));
+        setBackground(Theme.createRoundRectDrawable(dp(18), Theme.getColor(Theme.key_dialogBackground, resourcesProvider)));
+        setElevation(dp(2));
+        textView1.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+        textView1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        textView2.setVisibility(GONE);
+        updateBalance(false);
+    }
+
     private void updateBalance(boolean animated) {
         final StarsController c = StarsController.getInstance(currentAccount, currency);
         final AmountUtils.Amount balance = currency == AmountUtils.Currency.STARS
             ? AmountUtils.Amount.fromDecimal(LocalStarsHelper.getBalance(), AmountUtils.Currency.STARS)
             : AmountUtils.Amount.fromNano(Math.min(Long.MAX_VALUE / 1_000_000_000L, LocalGramHelper.getBalance()) * 1_000_000_000L, AmountUtils.Currency.TON);
 
+        if (walletBalance) {
+            final String amount = balance.round(2).asFormatString(',');
+            textView1.setText(AndroidUtilities.replaceArrows(StarsIntroActivity.replaceStarsWithPlain(true,
+                LocaleController.formatString(R.string.GiftOnchainOfferBalance, "\u2b50\ufe0f " + amount), .85f, coloredImageSpansTon), true, dp(2), dp(.5f)));
+            return;
+        }
         if (currency == AmountUtils.Currency.STARS) {
             textView1.setText(StarsIntroActivity.replaceStarsWithPlain(LocaleController.formatString(R.string.Gift2MessageStarsInfo, LocaleController.formatNumber(balance.asDecimal(), ',')), .60f));
 

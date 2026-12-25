@@ -126,7 +126,7 @@ public class StoryCaptions {
                 operation = null;
                 if (old != null) old.close();
                 final org.telegram.messenger.FileStreamLoadOperation op = new org.telegram.messenger.FileStreamLoadOperation();
-                op.open(new androidx.media3.datasource.DataSpec(uri, at, androidx.media3.common.C.LENGTH_UNSET));
+                op.open(new com.google.android.exoplayer2.upstream.DataSpec(uri, at, com.google.android.exoplayer2.C.LENGTH_UNSET));
                 operation = op;
                 position = at;
             }

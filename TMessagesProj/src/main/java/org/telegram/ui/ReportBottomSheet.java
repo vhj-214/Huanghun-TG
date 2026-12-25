@@ -834,6 +834,15 @@ public class ReportBottomSheet extends BottomSheet {
     }
 
     public static void openChat(
+        int currentAccount,
+        Context context,
+        BulletinFactory bulletinFactory,
+        long dialogId
+    ) {
+        open(currentAccount, context, dialogId, false, false, new ArrayList<>(), bulletinFactory, null, new byte[]{}, null, null);
+    }
+
+    public static void openChat(
         ChatActivity fragment
     ) {
         if (fragment == null) return;
