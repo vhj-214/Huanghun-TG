@@ -210,7 +210,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             // plus the wallet) open the wallet; without wallet_available the old Stars-only behaviour stays.
             final long gramsNano = withWallet() ?
                 Math.max(0, StarsController.getTonInstance(currentAccount).getBalanceAmount().asNano())
-                    + Math.max(0, org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).getBalance()) : 0;
+                    + Math.max(0, org.telegram.ui.Wallet.WalletLocalLedger.mergedBalance(currentAccount, org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).getBalance())) : 0;
             if (gramsNano > 0 && balanceView.lastBalance > 0) {
                 ItemOptions.makeOptions(this, balanceView)
                     .add(R.drawable.settings_stars, getString(R.string.Gift2BalanceStars) + " · " + LocaleController.formatNumber(balanceView.lastBalance, ' '), () -> presentFragment(new StarsIntroActivity()))

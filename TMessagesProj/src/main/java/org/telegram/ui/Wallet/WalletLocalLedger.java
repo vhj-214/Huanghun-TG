@@ -23,10 +23,12 @@ import java.util.ArrayList;
  * state: a local top-up credits this ledger, a local send debits it and writes
  * a history entry. Nothing here is signed, broadcast or sent to the recipient;
  * the entries exist only on this device, for this account. The wallet card
- * shows chain + local as one number (see WalletActivity.update), while every
- * official flow keeps reading the chain balance from GramWallet and every
- * local flow reads only this ledger, so the two can never be spent together
- * or confused by the code.
+ * shows chain + local as one number (see WalletActivity.update), and every
+ * purchase / gift / insufficient-funds check reads that same merged number:
+ * when the local part takes part in a payment the whole amount is debited
+ * from this ledger (the stored balance may go negative as an offset against
+ * the chain part), so the merged display always drops by exactly the price
+ * and nothing is ever signed or broadcast for a local payment.
  */
 public final class WalletLocalLedger {
 
@@ -42,9 +44,15 @@ public final class WalletLocalLedger {
 
     private WalletLocalLedger() {}
 
+    public static final String KIND_TOP_UP = "top_up";
+    public static final String KIND_SEND = "send";
+    public static final String KIND_PURCHASE = "purchase";
+    public static final String KIND_RECEIVE = "receive";
+
     public static final class Entry {
         public String id;
         public boolean topUp;
+        public String kind;
         public long amountNanos;
         public int date;
         public long userId;
@@ -69,18 +77,33 @@ public final class WalletLocalLedger {
         }
     }
 
+    /** The local part alone, never negative (what a local top-up added). */
     public static synchronized long getBalance(int account) {
+        return Math.max(0, getSignedBalance(account));
+    }
+
+    /**
+     * The stored overlay balance. A merged payment debits the full price here,
+     * so this can go negative by the part the chain balance notionally covered;
+     * chain + signed is always the one merged number every screen shows.
+     */
+    public static synchronized long getSignedBalance(int account) {
         SharedPreferences prefs = prefs();
         long uid = uid(account);
         if (prefs == null || uid == 0) return 0;
-        return Math.max(0, prefs.getLong(uid + "_balance", 0));
+        return prefs.getLong(uid + "_balance", 0);
     }
 
-    /** Chain + local for display only; saturates instead of overflowing. */
+    /** Chain + local: the balance every purchase / gift / funds check must read. */
     public static long mergedBalance(int account, long chainNanos) {
-        long local = getBalance(account);
-        long merged = chainNanos + local;
-        return merged < 0 ? Long.MAX_VALUE : merged;
+        long merged = chainNanos + getSignedBalance(account);
+        if (merged < 0) return chainNanos < 0 ? Long.MAX_VALUE : 0;
+        return merged;
+    }
+
+    /** True when a local top-up is (partly) unspent, so payments complete locally. */
+    public static boolean hasLocalFunds(int account) {
+        return getSignedBalance(account) > 0;
     }
 
     /**
@@ -104,23 +127,56 @@ public final class WalletLocalLedger {
     /** Credits the ledger and records the top-up; null when the balance cap would be exceeded. */
     public static synchronized Entry topUp(int account, long amountNanos) {
         if (amountNanos <= 0) return null;
-        long balance = getBalance(account);
+        long balance = getSignedBalance(account);
         if (amountNanos > MAX_BALANCE_NANOS - balance) return null;
         Entry entry = new Entry();
         entry.topUp = true;
+        entry.kind = KIND_TOP_UP;
         entry.amountNanos = amountNanos;
         entry.date = (int) (System.currentTimeMillis() / 1000);
         return commit(account, balance + amountNanos, entry) ? entry : null;
     }
 
-    /** Debits the ledger and records the send; null when the local balance does not cover it. */
-    public static synchronized Entry send(int account, long amountNanos, long userId, String name,
+    /**
+     * Debits the ledger and records the send; null when the merged balance
+     * (chain + local) does not cover it. The full amount leaves the overlay,
+     * so the merged number drops by exactly the amount sent.
+     */
+    public static synchronized Entry send(int account, long chainNanos, long amountNanos, long userId, String name,
                                           String address, String domain, String comment) {
+        return debit(account, chainNanos, amountNanos, KIND_SEND, userId, name, address, domain, comment);
+    }
+
+    /** Same debit for a local purchase (gift lot, offer, fee): recorded in wallet history. */
+    public static synchronized Entry purchase(int account, long chainNanos, long amountNanos, long userId,
+                                              String name, String comment) {
+        return debit(account, chainNanos, amountNanos, KIND_PURCHASE, userId, name, null, null, comment);
+    }
+
+    /** Local receive (e.g. an offer accepted with local funds): credits the ledger, history row incoming. */
+    public static synchronized Entry credit(int account, long amountNanos, long userId, String name, String comment) {
         if (amountNanos <= 0) return null;
-        long balance = getBalance(account);
-        if (amountNanos > balance) return null;
+        Entry entry = new Entry();
+        entry.topUp = true;
+        entry.kind = KIND_RECEIVE;
+        entry.amountNanos = amountNanos;
+        entry.date = (int) (System.currentTimeMillis() / 1000L);
+        entry.userId = userId;
+        entry.name = name;
+        entry.comment = comment;
+        long balance = getSignedBalance(account) + amountNanos;
+        if (!commit(account, balance, entry)) return null;
+        return entry;
+    }
+
+    private static Entry debit(int account, long chainNanos, long amountNanos, String kind, long userId,
+                               String name, String address, String domain, String comment) {
+        if (amountNanos <= 0) return null;
+        if (amountNanos > mergedBalance(account, chainNanos)) return null;
+        long balance = getSignedBalance(account);
         Entry entry = new Entry();
         entry.topUp = false;
+        entry.kind = kind;
         entry.amountNanos = amountNanos;
         entry.date = (int) (System.currentTimeMillis() / 1000);
         entry.userId = userId;
@@ -145,6 +201,7 @@ public final class WalletLocalLedger {
                 JSONObject object = new JSONObject();
                 object.put("id", e.id);
                 object.put("topUp", e.topUp);
+                object.put("kind", e.kind == null ? (e.topUp ? KIND_TOP_UP : KIND_SEND) : e.kind);
                 object.put("amount", e.amountNanos);
                 object.put("date", e.date);
                 object.put("userId", e.userId);
@@ -179,6 +236,7 @@ public final class WalletLocalLedger {
                 Entry entry = new Entry();
                 entry.id = object.optString("id");
                 entry.topUp = object.optBoolean("topUp");
+                entry.kind = emptyToNull(object.optString("kind"));
                 entry.amountNanos = object.optLong("amount");
                 entry.date = object.optInt("date");
                 entry.userId = object.optLong("userId");
@@ -217,9 +275,15 @@ public final class WalletLocalLedger {
         transaction.date = entry.date;
         transaction.comment = entry.comment;
         transaction.comment_encrypted = false;
-        if (entry.topUp) {
+        if (entry.topUp && !KIND_RECEIVE.equals(entry.kind)) {
             TL_wallet.walletTransactionPeerOnramp peer = new TL_wallet.walletTransactionPeerOnramp();
             peer.provider_name = LocaleController.getString(R.string.WalletLocalTopUp);
+            transaction.peer = peer;
+        } else if (KIND_PURCHASE.equals(entry.kind) && entry.userId == 0) {
+            // A local gift purchase: the official gift peer, so history and the
+            // detail sheet render it like an official gift payment.
+            TL_wallet.walletTransactionPeerTelegramGift peer = new TL_wallet.walletTransactionPeerTelegramGift();
+            peer.own_profile = true;
             transaction.peer = peer;
         } else if (entry.userId != 0) {
             TL_wallet.walletTransactionPeerUser peer = new TL_wallet.walletTransactionPeerUser();

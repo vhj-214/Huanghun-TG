@@ -22,6 +22,8 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
+import org.telegram.ui.Wallet.GramWallet;
+import org.telegram.ui.Wallet.WalletLocalLedger;
 
 import xyz.nextalone.nagram.helper.LocalStarsHelper;
 import xyz.nextalone.nagram.helper.LocalGramHelper;
@@ -79,9 +81,8 @@ public class BalanceCloud extends LinearLayout implements NotificationCenter.Not
     private boolean walletBalance;
 
     /**
-     * Shows the wallet Gram balance pill instead of the Stars/TON earnings cloud.
-     * Wallet stays closed in Huanghun: this only restyles the cloud and reads the
-     * existing local Gram balance source; it never touches GramWallet.
+     * Shows the wallet Gram balance pill instead of the Stars/TON earnings cloud:
+     * the merged chain+local wallet balance, same number as the wallet card.
      */
     public void setWalletBalance() {
         walletBalance = true;
@@ -102,7 +103,11 @@ public class BalanceCloud extends LinearLayout implements NotificationCenter.Not
             : AmountUtils.Amount.fromNano(Math.min(Long.MAX_VALUE / 1_000_000_000L, LocalGramHelper.getBalance()) * 1_000_000_000L, AmountUtils.Currency.TON);
 
         if (walletBalance) {
-            final String amount = balance.round(2).asFormatString(',');
+            // The wallet pill reads the same merged chain+local balance as
+            // the wallet card, so a local top-up shows here immediately.
+            final long merged = WalletLocalLedger.mergedBalance(currentAccount,
+                    GramWallet.getInstance(currentAccount).getBalance());
+            final String amount = AmountUtils.Amount.fromNano(merged, AmountUtils.Currency.TON).round(2).asFormatString(',');
             textView1.setText(AndroidUtilities.replaceArrows(StarsIntroActivity.replaceStarsWithPlain(true,
                 LocaleController.formatString(R.string.GiftOnchainOfferBalance, "\u2b50\ufe0f " + amount), .85f, coloredImageSpansTon), true, dp(2), dp(.5f)));
             return;

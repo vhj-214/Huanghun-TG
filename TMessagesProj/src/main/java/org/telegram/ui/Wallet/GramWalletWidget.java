@@ -242,7 +242,7 @@ public final class GramWalletWidget {
         confirm.setOnClickListener(v -> {
             if (window.guarded() || window.busy) return;
             if (state[0] == 2) {
-                WalletActivity.openWalletQRAlert(context, account, resourcesProvider);
+                WalletActivity.showTopUpChoiceSheet(context, account, resourcesProvider, () -> { if (wallet.getBalance() >= transaction.total) preview[0].run(); });
                 return;
             }
             if (state[0] != 1) return;

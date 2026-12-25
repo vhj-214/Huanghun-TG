@@ -1406,7 +1406,11 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     private boolean shouldShowLearnCells() {
+        // Local ledger rows are history too: with an empty chain history the
+        // learn cells used to replace the whole list, hiding every local
+        // top-up / send / purchase record.
         return !hasCollectibles && transactionsList != null
+                && WalletLocalLedger.entries(currentAccount).isEmpty()
                 && transactionsList.allTransactions.isEmpty()
                 && !transactionsList.isLoading()
                 && transactionsList.isEndReached();
@@ -2235,16 +2239,20 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
     /** Two-button choice sheet in the wallet's own sheet style. */
     private void showChoiceSheet(CharSequence firstText, Runnable first, CharSequence secondText, Runnable second) {
-        final Context context = getContext();
+        showChoiceSheet(getContext(), getResourceProvider(), firstText, first, secondText, second);
+    }
+
+    private static void showChoiceSheet(Context context, Theme.ResourcesProvider resourcesProvider,
+                                        CharSequence firstText, Runnable first, CharSequence secondText, Runnable second) {
         if (context == null) return;
-        final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, getResourceProvider());
+        final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, resourcesProvider);
         final LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(dp(16), dp(16), dp(16), dp(16) + AndroidUtilities.navigationBarHeight);
-        final ButtonWithCounterView firstButton = new ButtonWithCounterView(context, getResourceProvider()).setRound();
+        final ButtonWithCounterView firstButton = new ButtonWithCounterView(context, resourcesProvider).setRound();
         firstButton.setText(firstText);
         layout.addView(firstButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 0, 0, 12));
-        final ButtonWithCounterView secondButton = new ButtonWithCounterView(context, getResourceProvider()).setRound();
+        final ButtonWithCounterView secondButton = new ButtonWithCounterView(context, resourcesProvider).setRound();
         secondButton.setText(secondText);
         layout.addView(secondButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
         builder.setCustomView(layout);
@@ -2261,14 +2269,27 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     private void showTopUpChoiceSheet() {
-        showChoiceSheet(
+        showTopUpChoiceSheet(getContext(), currentAccount, getResourceProvider(), () -> {
+            update();
+            updateHistory(true);
+        });
+    }
+
+    /**
+     * Every top-up entry in the app (wallet card, gift TON-not-enough dialog,
+     * offer hint, send/stake/backup insufficient-funds links, chat attach,
+     * wallet widget) goes through here: official = the original QR receive
+     * sheet unchanged, local = type a TON amount into the on-device ledger.
+     * {@code onLocalDone} runs after a local top-up so the caller can refresh
+     * its balance / retry state.
+     */
+    public static void showTopUpChoiceSheet(Context context, int currentAccount,
+                                            Theme.ResourcesProvider resourcesProvider, Runnable onLocalDone) {
+        showChoiceSheet(context, resourcesProvider,
                 LocaleController.getString(R.string.WalletOfficialTopUp),
-                () -> openWalletQRAlert(getContext(), currentAccount, getResourceProvider()),
+                () -> openWalletQRAlert(context, currentAccount, resourcesProvider),
                 LocaleController.getString(R.string.WalletLocalTopUp),
-                () -> showLocalTopUpSheet(getContext(), currentAccount, getResourceProvider(), () -> {
-                    update();
-                    updateHistory(true);
-                }));
+                () -> showLocalTopUpSheet(context, currentAccount, resourcesProvider, onLocalDone));
     }
 
     private void showSendChoiceSheet() {
@@ -2286,7 +2307,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     public static void showLocalTopUpSheet(Context context, int currentAccount,
                                            Theme.ResourcesProvider resourcesProvider, Runnable onDone) {
         if (context == null) return;
-        final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, resourcesProvider);
+        // needFocus=true: with false the sheet window carries
+        // FLAG_ALT_FOCUSABLE_IM and the keyboard can never open for the
+        // amount field (the reported "tap does nothing").
+        final BottomSheet.Builder builder = new BottomSheet.Builder(context, true, resourcesProvider);
         final LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(dp(24), dp(20), dp(24), dp(16) + AndroidUtilities.navigationBarHeight);
@@ -2304,7 +2328,16 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         ThemeBind.hintTextColor(editText, Theme.key_dialogTextHint, resourcesProvider);
         editText.setHint(LocaleController.getString(R.string.WalletLocalTopUpHint));
         editText.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        editText.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        editText.setFocusable(true);
+        editText.setFocusableInTouchMode(true);
         editText.setSingleLine(true);
+        // A tap must reliably raise the keyboard even if focus was lost.
+        editText.setOnClickListener(v -> {
+            editText.requestFocus();
+            AndroidUtilities.showKeyboard(editText);
+        });
         ThemeBind.lineColors(editText, Theme.key_windowBackgroundWhiteInputField,
                 Theme.key_windowBackgroundWhiteInputFieldActivated, Theme.key_text_RedRegular, resourcesProvider);
         editText.setBackground(null);
@@ -2338,10 +2371,17 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                     .show();
             AndroidUtilities.runOnUIThread(sheet::dismiss, 900);
         });
-        sheet.setOnShowListener(dialog -> {
+        if (sheet.getWindow() != null) {
+            // Always-visible + resize: the sheet (and its Confirm button)
+            // rides above the keyboard instead of being covered by it.
+            sheet.getWindow().setSoftInputMode(
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                    | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        sheet.setOnShowListener(dialog -> AndroidUtilities.runOnUIThread(() -> {
             editText.requestFocus();
             AndroidUtilities.showKeyboard(editText);
-        });
+        }, 50));
         sheet.show();
     }
 
@@ -4192,7 +4232,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         final GramWalletStaking staking = GramWalletStaking.getInstance(currentAccount);
         final boolean show = shouldShowStakingCard();
         if (show && stakingCard != null) {
-            stakingCard.set(staking.getInfo(), GramWallet.getInstance(currentAccount).getBalance(), staking.isUpdating());
+            stakingCard.set(staking.getInfo(), WalletLocalLedger.mergedBalance(currentAccount, GramWallet.getInstance(currentAccount).getBalance()), staking.isUpdating());
         }
         updateWalletTopPanel();
         if (show != stakingCardShown && listView != null && listView.adapter != null) {
@@ -4213,7 +4253,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         stakingCardShown = stakingCard != null && shouldShowStakingCard();
         if (stakingCardShown) {
             final GramWalletStaking staking = GramWalletStaking.getInstance(currentAccount);
-            stakingCard.set(staking.getInfo(), wallet.getBalance(), staking.isUpdating());
+            stakingCard.set(staking.getInfo(), WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance()), staking.isUpdating());
             items.add(UItem.asCustomShadow(stakingCard));
         }
         showingLearnCells = shouldShowLearnCells();

@@ -421,7 +421,7 @@ public class WalletStakeFragment extends UniversalFragment implements Notificati
         sb.setSpan(new ClickableSpan() {
             @Override
             public void onClick(@NonNull View view) {
-                WalletActivity.openWalletQRAlert(getContext(), currentAccount, getResourceProvider());
+                WalletActivity.showTopUpChoiceSheet(getContext(), currentAccount, getResourceProvider(), WalletStakeFragment.this::update);
             }
 
             @Override

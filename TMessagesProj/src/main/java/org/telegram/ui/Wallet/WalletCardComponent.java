@@ -635,7 +635,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
             setCardNumber(formatAddress(currentWallet.getAddress().toUpperCase()));
         }
         if (currentWallet.isReady()) {
-            setWalletBalance(currentWallet, currentWallet.getBalance());
+            setWalletBalance(currentWallet, WalletLocalLedger.mergedBalance(currentWallet.currentAccount, currentWallet.getBalance()));
         }
     }
 

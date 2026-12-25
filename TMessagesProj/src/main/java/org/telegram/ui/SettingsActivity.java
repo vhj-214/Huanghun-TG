@@ -147,6 +147,7 @@ import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.DualCameraView;
 import org.telegram.ui.TON.TONIntroActivity;
 import org.telegram.ui.Wallet.GramWallet;
+import org.telegram.ui.Wallet.WalletLocalLedger;
 import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.ui.bots.BotBiometry;
 import org.telegram.ui.bots.BotDownloads;
@@ -984,7 +985,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;
         if (walletAbove && getMessagesController().config.walletAvailable.get()) {
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
-            items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpan(getString(R.string.WalletAttachMoney)), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
+            items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpan(getString(R.string.WalletAttachMoney)), null, WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance()) > 0 ? GramWallet.formatGrams(WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance())) : null));
             items.add(UItem.asShadow(null));
         }
 
@@ -1010,7 +1011,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
             items.add(UItem.asShadow(null));
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
-            items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpan(getString(R.string.WalletAttachMoney)), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
+            items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpan(getString(R.string.WalletAttachMoney)), null, WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance()) > 0 ? GramWallet.formatGrams(WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance())) : null));
             items.add(UItem.asShadow(null));
         }
 

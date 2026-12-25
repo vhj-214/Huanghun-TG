@@ -517,7 +517,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
 
                                     })
                                     .setPositiveButton(LocaleController.getString(R.string.WalletTopUp), (di3, w3) ->
-                                        WalletActivity.openWalletQRAlert(getContext(), currentAccount, getResourceProvider()))
+                                        WalletActivity.showTopUpChoiceSheet(getContext(), currentAccount, getResourceProvider(), null))
                                     .show();
                                 return;
                             }

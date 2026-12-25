@@ -69,6 +69,9 @@ import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.ui.Wallet.WalletEngine2;
 import org.telegram.ui.Wallet.WalletSendEnterAmount;
 import org.telegram.ui.Wallet.WalletRecipientView;
+import org.telegram.ui.Wallet.WalletLocalLedger;
+import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.UserObject;
 import org.telegram.ui.ChatActivity;
 
 import java.math.BigDecimal;
@@ -214,7 +217,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
             ItemOptions.makeOptions(ChatAttachAlertGramLayout.this, resourcesProvider, inlineMoreItem)
                 .dontFocus()
                 .add(R.drawable.msg_addbot, getString(R.string.WalletDepositFunds), () -> {
-                    WalletActivity.openWalletQRAlert(getContext(), currentAccount, resourcesProvider);
+                    WalletActivity.showTopUpChoiceSheet(getContext(), currentAccount, resourcesProvider, this::updateAmount);
                 })
                 .add(
                     R.drawable.menu_comments,
@@ -543,7 +546,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
                 sb.setSpan(new ClickableSpan() {
                     @Override
                     public void onClick(@NonNull View view) {
-                        WalletActivity.openWalletQRAlert(getContext(), currentAccount, resourcesProvider);
+                        WalletActivity.showTopUpChoiceSheet(getContext(), currentAccount, resourcesProvider, ChatAttachAlertGramLayout.this::updateAmount);
                     }
                     @Override
                     public void updateDrawState(@NonNull TextPaint ds) {
@@ -1099,7 +1102,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
     private void updateAmount() {
         updateCenterBottom();
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
-        final long balance = wallet.getBalance();
+        final long balance = WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance());
         final long amount = getGramNanoAmount();
         final long minAmount = MessagesController.getInstance(currentAccount).config.walletTransferMinNanos.get();
         if (amount > 0 && amount < minAmount) {
@@ -1133,7 +1136,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         if (!sendButton.isEnabled() || sendButton.isLoading()) return;
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         final long amount = getGramNanoAmount();
-        final long balance = wallet.getBalance();
+        final long balance = WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance());
         if (!WalletEngine2.isValidAddress(recipientAddress) || amount <= 0) {
             return;
         }
@@ -1165,6 +1168,30 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         cancelPendingCommentAlert();
         // Keep the focused editor and IME alive until the flight actually starts.
         queuedTransaction = null;
+        if (WalletLocalLedger.hasLocalFunds(currentAccount)) {
+            // Local funds take part: debit the on-device ledger, drop the
+            // official transfer message into this chat (local storage only)
+            // and let the same flight transition land on it. Nothing signed.
+            WalletLocalLedger.Entry entry = WalletLocalLedger.send(currentAccount, wallet.getBalance(), amount,
+                    recipientUser != null ? recipientUser.id : 0,
+                    recipientUser != null ? UserObject.getUserName(recipientUser) : null,
+                    recipientAddress, null, comment);
+            if (entry == null) {
+                sendButton.setLoading(false);
+                amountKeyboardSuppressed = false;
+                BotWebViewVibrationEffect.APP_ERROR.vibrate();
+                AndroidUtilities.shakeViewSpring(insufficientFundsView, shakeDp = -shakeDp);
+                return;
+            }
+            queuedTransaction = WalletLocalLedger.toTransaction(entry);
+            if (recipientUser != null) {
+                org.telegram.messenger.MessageObject localMessage = SendMessagesHelper.getInstance(currentAccount)
+                        .createLocalGramTransfer(recipientUser, recipientAddress, amount, comment);
+                if (localMessage != null) queuedTransaction.localMessageId = localMessage.getId();
+            }
+            parentAlert.dismiss();
+            return;
+        }
         wallet.send(
             recipientUser,
             recipientAddress,
@@ -1270,9 +1297,9 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
 
     private void updateBalance() {
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
-        balanceView.setText(LocaleController.formatSpannable(R.string.WalletBalanceAmount, GramWallet.formatGramsBalanceWithUnit(wallet.getBalance(), true)));
+        balanceView.setText(LocaleController.formatSpannable(R.string.WalletBalanceAmount, GramWallet.formatGramsBalanceWithUnit(WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance()), true)));
         final long minAmount = MessagesController.getInstance(currentAccount).config.walletTransferMinNanos.get();
-        feeEmulationAvailable = !wallet.isGaslessAvailable() && wallet.getBalance() >= minAmount;
+        feeEmulationAvailable = !WalletLocalLedger.hasLocalFunds(currentAccount) && !wallet.isGaslessAvailable() && wallet.getBalance() >= minAmount;
         hasEnteredAmount |= !TextUtils.isEmpty(amountEdit.getText());
         updateFeeVisibility(feeEmulationAvailable && hasEnteredAmount);
         if (fee >= 0) {
@@ -1406,7 +1433,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
     @Override
     public void onMenuItemClick(int id) {
         if (id == 2) {
-            WalletActivity.openWalletQRAlert(getContext(), currentAccount, resourcesProvider);
+            WalletActivity.showTopUpChoiceSheet(getContext(), currentAccount, resourcesProvider, this::updateAmount);
         } else if (id == 3) {
             openAddCommentAlert();
         }
