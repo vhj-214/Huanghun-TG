@@ -445,6 +445,31 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 ? Color.TRANSPARENT
                 : getThemedColor(Theme.key_windowBackgroundWhite));
         newsRoot.invalidate();
+        for (FeedState state : feeds) applyFeedGlass(state.list);
+    }
+
+    /**
+     * Liquid glass: the feed rows themselves must not paint the opaque
+     * windowBackgroundWhite plate UniversalAdapter applies by default
+     * (onCreateViewHolder/updateColors) — that plate covered the wallpaper
+     * root below the header, so only the header looked glass. Same pattern as
+     * UniversalFragment (News settings / hidden channels): no adapter fill,
+     * transparent list, wallpaper shows through, FeedList adds the section
+     * glass wash for readability. Glass off: official opaque rows restored.
+     */
+    private void applyFeedGlass(UniversalRecyclerView list) {
+        if (list == null) return;
+        boolean liquid = org.telegram.messenger.LiteMode.isLiquidGlassEnabled();
+        list.adapter.setApplyBackground(!liquid);
+        list.setBackgroundColor(Color.TRANSPARENT);
+        int rowBackground = liquid ? Color.TRANSPARENT : getThemedColor(Theme.key_windowBackgroundWhite);
+        for (int i = 0; i < list.getChildCount(); i++) {
+            list.getChildAt(i).setBackgroundColor(rowBackground);
+        }
+        // Pooled holders keep the background they were created with; drop them
+        // so a glass/theme toggle cannot resurrect the old plate on reuse.
+        list.getRecycledViewPool().clear();
+        list.invalidate();
     }
 
     @Override
@@ -836,6 +861,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // The glass (header, tab bar) is captured anew as the list scrolls, its rows come and go and results arrive:
         // search results that arrived after the last capture were missing from it.
         glassEngine.addScrolledView(list);
+        applyFeedGlass(list);
         return list;
     }
 
@@ -4123,6 +4149,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         /**
          * [NEWS-FEED] The search pill follows the first row as drawn: removals, folds and morphs move it with no onScrolled.
          */
+        private final Paint glassWashPaint = new Paint();
+
         @Override protected void dispatchDraw(Canvas canvas) {
             if (page != SEARCH && pager != null && page == pager.getCurrentPosition()) {
                 final float collapse = searchFieldCollapse(page);
@@ -4130,6 +4158,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                     drawnCollapse = collapse;
                     updateSearchField();
                 }
+            }
+            // Liquid glass: the same translucent wash UniversalFragment's
+            // section glass lays over the wallpaper (white 0x20 / black 0x26),
+            // full-bleed under the transparent rows so text stays readable
+            // while the wallpaper shows through the whole feed.
+            if (org.telegram.messenger.LiteMode.isLiquidGlassEnabled()) {
+                boolean dark = Theme.isCurrentThemeDark();
+                glassWashPaint.setColor(dark ? Color.BLACK : Color.WHITE);
+                glassWashPaint.setAlpha(dark ? 0x26 : 0x20);
+                canvas.drawRect(0, 0, getWidth(), getHeight(), glassWashPaint);
             }
             super.dispatchDraw(canvas);
         }
