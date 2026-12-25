@@ -268,7 +268,7 @@ configurations.configureEach {
 
 dependencies {
     // official
-    implementation 'androidx.core:core-ktx:1.19.0'
+    implementation 'androidx.core:core-ktx:1.16.0'
     implementation 'androidx.webkit:webkit:1.14.0'
     // Official 13.4.6 modules used by RTMP, PiP and new recorder sessions.
     def media3Version = '1.11.1'
