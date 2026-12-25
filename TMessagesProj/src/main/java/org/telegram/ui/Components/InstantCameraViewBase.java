@@ -8,6 +8,7 @@ import android.view.TextureView;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.VideoEditedInfo;
@@ -61,14 +62,44 @@ public abstract class InstantCameraViewBase extends FrameLayout {
         super(context);
     }
 
-    /** Creates the round-video camera view. */
+    /**
+     * Creates the round-video camera view: InstantCameraView2 by default.
+     * The legacy InstantCameraView stays as a fallback switch
+     * (mainconfig/legacyInstantCamera) in case the new recorder regresses
+     * on a device; hosts must go through create() so the switch applies.
+     */
     public static InstantCameraViewBase create(
             Context context,
             Delegate delegate,
             Theme.ResourcesProvider resourcesProvider,
             boolean isNewDesign
     ) {
+        if (isLegacyCameraEnabled()) {
+            return new InstantCameraView(context, delegate, resourcesProvider, isNewDesign);
+        }
         return new InstantCameraView2(context, delegate, resourcesProvider, isNewDesign);
+    }
+
+    /** Whether the legacy round-video camera fallback is switched on. */
+    public static boolean isLegacyCameraEnabled() {
+        return ApplicationLoader.applicationContext
+                .getSharedPreferences("mainconfig", Context.MODE_PRIVATE)
+                .getBoolean("legacyInstantCamera", false);
+    }
+
+    /** Switches the legacy round-video camera fallback on or off. */
+    public static void setLegacyCameraEnabled(boolean enabled) {
+        ApplicationLoader.applicationContext
+                .getSharedPreferences("mainconfig", Context.MODE_PRIVATE)
+                .edit().putBoolean("legacyInstantCamera", enabled).apply();
+    }
+
+    /**
+     * Applies the host's front/back camera preference. The legacy view honours
+     * it; InstantCameraView2 currently ignores it (it starts on its own default
+     * and the user can flip in the UI) -- a known regression point of the switch.
+     */
+    public void setUseFrontCamera(boolean useFront) {
     }
 
     /** Sets the host animation callback. */

@@ -125,7 +125,7 @@ public class RTMPStreamPipOverlay implements NotificationCenter.NotificationCent
     };
 
     public static boolean isVisible() {
-        return instance.isVisible;
+        return instance.isVisible || RtmpStreamPipContent.isFloating();
     }
 
     private int getSuggestedWidth() {
@@ -173,6 +173,7 @@ public class RTMPStreamPipOverlay implements NotificationCenter.NotificationCent
 
     public static void dismiss() {
         instance.dismissInternal();
+        RtmpStreamPipContent.closeFloating();
     }
 
     private void dismissInternal() {
@@ -224,8 +225,21 @@ public class RTMPStreamPipOverlay implements NotificationCenter.NotificationCent
         }
     }
 
+    /**
+     * Legacy Huanghun small window, retired in favour of the official utils.pip
+     * window ({@link RtmpStreamPipContent}): old callers (GroupCallActivity,
+     * GroupCallRenderersContainer) land on the same single floating window as
+     * RtmpStreamActivity, never a second one. The legacy window's pinch-scale /
+     * spring-drag controls are the only capability given up; utils.pip provides
+     * drag, resize handles, system PiP and expand/dismiss actions.
+     */
     public static void show(Activity activity) {
-        instance.showInternal(activity);
+        if (activity == null) {
+            return;
+        }
+        instance.dismissInternal();
+        org.telegram.ui.Components.PipVideoOverlay.dismiss();
+        RtmpStreamPipContent.openFloating(activity);
     }
 
     private void showInternal(Activity activity) {

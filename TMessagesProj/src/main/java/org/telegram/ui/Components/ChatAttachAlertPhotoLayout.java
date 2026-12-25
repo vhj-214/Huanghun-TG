@@ -433,9 +433,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             if (cell != null) {
                 final int[] coords = new int[2];
                 cell.getImageView().getLocationInWindow(coords);
-                if (Build.VERSION.SDK_INT < 26) {
-                    coords[0] -= parentAlert.getLeftInset();
-                }
                 final PhotoViewer.PlaceProviderObject object = new PhotoViewer.PlaceProviderObject();
                 object.viewX = coords[0];
                 object.viewY = coords[1];
@@ -3008,7 +3005,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         float startWidth = animateCameraValues[1];
         float startHeight = animateCameraValues[2];
         boolean isPortrait = AndroidUtilities.displaySize.x < AndroidUtilities.displaySize.y;
-        float endWidth = parentAlert.getContainer().getWidth() - parentAlert.getLeftInset() - parentAlert.getRightInset();
+        // the expanded camera starts at x = 0, so it takes the whole width (as it takes the whole height
+        // under the system bars); without the insets it left a strip of the chat at the right in landscape
+        float endWidth = parentAlert.getContainer().getWidth();
         float endHeight = parentAlert.getContainer().getHeight();
 
         float fromX = cameraViewLocation[0];
@@ -4944,7 +4943,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         Bulletin.Delegate bulletinDelegate = new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
-                return dp(126) + parentAlert.getBottomInset();
+                return dp(126);
             }
         };
 

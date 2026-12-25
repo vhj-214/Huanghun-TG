@@ -200,7 +200,7 @@ import me.vkryl.android.animator.ListAnimator;
 import me.vkryl.android.animator.ReplaceAnimator;
 import me.vkryl.core.BitwiseUtils;
 
-public class ChatAttachAlert extends BottomSheet implements NotificationCenter.NotificationCenterDelegate, BottomSheet.BottomSheetDelegateInterface, FactorAnimator.Target {
+public class ChatAttachAlert extends AttachSheetDialog implements NotificationCenter.NotificationCenterDelegate, BottomSheet.BottomSheetDelegateInterface, FactorAnimator.Target {
 
     public static final int LAYOUT_TYPE_PHOTO = 1;
     public static final int LAYOUT_TYPE_MUSIC = 3;
@@ -1557,8 +1557,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
     @SuppressLint("ClickableViewAccessibility")
     public ChatAttachAlert(Context context, final @Nullable BaseFragment parentFragment, boolean forceDarkTheme, boolean showingFromDialog, boolean needCamera, Theme.ResourcesProvider resourcesProvider) {
-        super(context, false, resourcesProvider);
-        occupyNavigationBarWithoutKeyboard = true;
+        super(context, resourcesProvider);
 
         if (parentFragment instanceof ChatActivity) {
             // setImageReceiverNumLevel(0, 4);
@@ -1637,7 +1636,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         inBubbleMode = parentFragment instanceof ChatActivity && parentFragment.isInBubbleMode();
         openInterpolator = new OvershootInterpolator(0.7f);
         baseFragment = parentFragment;
-        useSmoothKeyboard = true;
         setDelegate(this);
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.reloadInlineHints);
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.attachMenuBotsDidLoad);
@@ -1722,7 +1720,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                     // actionBarShadow.setTranslationY(currentPanTranslationY);
                     updateSelectedPosition(0);
 
-                    setCurrentPanTranslationY(currentPanTranslationY);
                     invalidate();
                     frameLayout2.invalidate();
 
@@ -3907,7 +3904,8 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             messageSendPreview.setSendButton(writeButton, false, v -> {
                 final long effectId = messageSendPreview != null ? messageSendPreview.getSelectedEffect() : 0;
                 writeButton.setEffect(ChatAttachAlert.this.effectId = effectId);
-                forceKeyboardOnDismiss();
+                // AttachSheetDialog has no forceKeyboardOnDismiss: the custom close path
+                // does not hide the keyboard, so it stays up for the chat behind.
                 if (currentLimit - codepointCount < 0) {
                     AndroidUtilities.shakeView(captionLimitView);
                     AndroidUtilities.shakeView(topCaptionLimitView);
@@ -4431,7 +4429,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
         if (forceDarkTheme) {
             checkColors();
-            navBarColorKey = -1;
         }
 
         if (photoLayout != null) {
@@ -4694,7 +4691,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                 .show();
     }
 
-    @Override
+    // Not an AttachSheetDialog hook (it was BottomSheet's): kept for layout queries.
     protected boolean shouldOverlayCameraViewOverNavBar() {
         return currentAttachLayout == photoLayout && photoLayout.cameraExpanded;
     }
@@ -4741,18 +4738,9 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
     public void show() {
         super.show();
         buttonPressed = false;
-        if (baseFragment instanceof ChatActivity) {
-            ChatActivity chatActivity = (ChatActivity) baseFragment;
-            calcMandatoryInsets = chatActivity.isKeyboardVisible();
-        }
         updateDoneItemEnabled();
         openTransitionFinished = false;
-        if (Build.VERSION.SDK_INT >= 30) {
-            navBarColorKey = -1;
-            navBarColor = ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundGray), 0);
-            AndroidUtilities.setNavigationBarColor(this, navBarColor, false);
-            AndroidUtilities.setLightNavigationBar(this, AndroidUtilities.computePerceivedBrightness(navBarColor) > 0.721);
-        }
+        applyNavigationBar();
     }
 
     public static final int EDITMEDIA_TYPE_ANY = -1;
@@ -5671,17 +5659,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         ATTACH_ALERT_PROGRESS.set(this, 0.0f);
         buttonsAnimation.start();
 
-        if (navigationBarAnimation != null) {
-            navigationBarAnimation.cancel();
-        }
-        navigationBarAnimation = ValueAnimator.ofFloat(navigationBarAlpha, 1f);
-        navigationBarAnimation.addUpdateListener(a -> {
-            navigationBarAlpha = (float) a.getAnimatedValue();
-            if (container != null) {
-                container.invalidate();
-            }
-        });
-
         if (appearSpringAnimation != null) {
             appearSpringAnimation.cancel();
         }
@@ -5695,9 +5672,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         }
         appearSpringAnimation.start();
 
-        if (useHardwareLayer) {
-            container.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        }
         currentSheetAnimationType = 1;
         currentSheetAnimation = new AnimatorSet();
         currentSheetAnimation.playTogether(
@@ -5707,7 +5681,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         currentSheetAnimation.setStartDelay(20);
         currentSheetAnimation.setInterpolator(openInterpolator);
         AnimationNotificationsLocker locker = new AnimationNotificationsLocker();
-        BottomSheetDelegateInterface delegate = super.delegate;
+        BottomSheet.BottomSheetDelegateInterface delegate = super.delegate;
         final Runnable onAnimationEnd = () -> {
             currentSheetAnimation = null;
             appearSpringAnimation = null;
@@ -5715,15 +5689,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             currentSheetAnimationType = 0;
             if (delegate != null) {
                 delegate.onOpenAnimationEnd();
-            }
-            if (useHardwareLayer) {
-                container.setLayerType(View.LAYER_TYPE_NONE, null);
-            }
-
-            if (isFullscreen) {
-                WindowManager.LayoutParams params = getWindow().getAttributes();
-                params.flags &= ~WindowManager.LayoutParams.FLAG_FULLSCREEN;
-                getWindow().setAttributes(params);
             }
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
         };
@@ -5774,10 +5739,18 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
     }
 
     private void setNavBarAlpha(float alpha) {
-        navBarColor = ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundGray), Math.min(255, Math.max(0, (int) (255 * alpha))));
-        AndroidUtilities.setNavigationBarColor(this, navBarColor, false);
-        AndroidUtilities.setLightNavigationBar(this, AndroidUtilities.computePerceivedBrightness(navBarColor) > 0.721);
+        applyNavigationBar();
         getContainer().invalidate();
+    }
+
+    /**
+     * Edge to edge (official AttachSheetDialog path): the window's navigation bar
+     * stays transparent, the sheet under it protects its buttons itself; only the
+     * buttons follow the sheet's color.
+     */
+    private void applyNavigationBar() {
+        AndroidUtilities.setNavigationBarColor(this, 0, false);
+        AndroidUtilities.setLightNavigationBar(this, AndroidUtilities.computePerceivedBrightness(getShadowDrawableColor()) > 0.721);
     }
 
     @Override
@@ -5881,14 +5854,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             }
         }
 
-        if (Build.VERSION.SDK_INT >= 30) {
-            navBarColorKey = -1;
-            navBarColor = getThemedColor(Theme.key_dialogBackgroundGray);
-            AndroidUtilities.setNavigationBarColor(this, getThemedColor(Theme.key_dialogBackground), false);
-            AndroidUtilities.setLightNavigationBar(this, AndroidUtilities.computePerceivedBrightness(navBarColor) > 0.721);
-        } else {
-            fixNavigationBar(getThemedColor(Theme.key_dialogBackground));
-        }
+        applyNavigationBar();
     }
 
     @Override
@@ -6208,7 +6174,8 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         }
     }
 
-    @Override
+    // Not an AttachSheetDialog hook (it was BottomSheet's): drag-down dismissal is
+    // governed by allowNestedScroll / the sheet's own drag handling now.
     protected boolean canDismissWithSwipe() {
         return false;
     }
@@ -7186,53 +7153,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         getContainer().invalidate();
     }
 
-    /* Window/inset helpers the official AttachSheetDialog provides to layouts (Gram).
-       The host sheet extends BottomSheet, so these read the container/display and the
-       BottomSheet keyboard/inset state instead of official SheetInsets. */
-
-    public int getWindowWidth() {
-        final int w = getContainer() != null ? getContainer().getMeasuredWidth() : 0;
-        return w > 0 ? w : AndroidUtilities.displaySize.x;
-    }
-
-    public int getWindowHeight() {
-        final int h = getContainer() != null ? getContainer().getMeasuredHeight() : 0;
-        return h > 0 ? h : AndroidUtilities.displaySize.y;
-    }
-
-    public int getSafeInsetTop() {
-        return AndroidUtilities.statusBarHeight;
-    }
-
-    public int getSafeInsetBottom() {
-        return navigationBarHeight > 0 ? navigationBarHeight : AndroidUtilities.navigationBarHeight;
-    }
-
-    /** The keyboard's inset from the window's bottom, navigation bar included (approximation). */
-    public int getImeInsetBottom() {
-        return keyboardHeight > 0 ? keyboardHeight + getSafeInsetBottom() : 0;
-    }
-
-    public boolean isLargeScreen() {
-        return Math.min(getWindowWidth(), getWindowHeight()) >= dp(600);
-    }
-
-    public boolean isLandscapeSheet() {
-        return !isLargeScreen() && getWindowWidth() > getWindowHeight();
-    }
-
-    public void showSoftInput(@Nullable View view) {
-        if (view != null) {
-            AndroidUtilities.showKeyboard(view);
-        }
-    }
-
-    public void hideSoftInput(@Nullable View view) {
-        if (view != null) {
-            AndroidUtilities.hideKeyboard(view);
-        }
-    }
-
     @Override
     public void dismissInternal() {
         if (delegate != null) {
@@ -7384,8 +7304,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             }
         }
         AndroidUtilities.setNavigationBarColor(this, ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundGray), 0), true, tcolor -> {
-            navBarColorKey = -1;
-            navBarColor = tcolor;
             containerView.invalidate();
         });
         if (baseFragment != null) {

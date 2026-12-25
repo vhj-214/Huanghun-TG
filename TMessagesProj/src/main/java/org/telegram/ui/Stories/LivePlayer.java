@@ -813,8 +813,8 @@ public class LivePlayer implements NotificationCenter.NotificationCenterDelegate
     protected float volume = 1.0f;
     public void setVolume(float volume) {
         volume = Utilities.clamp01(volume);
-        if (LiveStoryPipOverlay.isVisible(this))
-            volume = 1.0f;
+        if (LiveStoryPipContent.isInPip(this))
+            volume = LiveStoryPipContent.getPipVolume();
         FileLog.d("setVolume(" + volume + ")");
         if (Math.abs(volume - this.volume) < 0.01f) return;
         this.volume = volume;

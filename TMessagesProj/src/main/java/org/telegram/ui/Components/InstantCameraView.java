@@ -129,18 +129,16 @@ import tw.nekomimi.nekogram.NekoConfig;
 import xyz.nextalone.nagram.NaConfig;
 
 @SuppressLint("ViewConstructor")
-public class InstantCameraView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
-    /** 官方圆形视频链的 UI 帧回调，适配到黄昏现有相机实现。 */
-    public interface RecordingUiFrameCallback {
-        void onActiveChanged(boolean active);
-        void onFrame(long durationMs);
+public class InstantCameraView extends InstantCameraViewBase implements NotificationCenter.NotificationCenterDelegate {
+    /** Kept for existing hosts; the contract lives in InstantCameraViewBase. */
+    public interface RecordingUiFrameCallback extends InstantCameraViewBase.RecordingUiFrameCallback {
     }
 
     public boolean WRITE_TO_FILE_IN_BACKGROUND;
 
     private int currentAccount = UserConfig.selectedAccount;
     private InstantViewCameraContainer cameraContainer;
-    private Delegate delegate;
+    private InstantCameraViewBase.Delegate delegate;
     private Paint paint;
     private RectF rect;
     private final FlashViews.ImageViewInvertable switchCameraButton;
@@ -182,8 +180,6 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
     private long recordStartTime;
     private long recordPlusTime;
     private boolean recording;
-    private RecordingUiFrameCallback recordingUiFrameCallback;
-    private boolean recordingUiFrameClockActive;
     private long recordedTime;
     private boolean cancelled;
 
@@ -276,7 +272,7 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
 
 
     @SuppressLint("ClickableViewAccessibility")
-    public InstantCameraView(Context context, Delegate delegate, Theme.ResourcesProvider resourcesProvider, boolean isNewDesign) {
+    public InstantCameraView(Context context, InstantCameraViewBase.Delegate delegate, Theme.ResourcesProvider resourcesProvider, boolean isNewDesign) {
         super(context);
         buttonsSizePx = dp(isNewDesign ? 24 : 28);
 
@@ -629,11 +625,6 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
         }
     }
 
-    /** Registers the official-style frame callback without replacing the existing recorder. */
-    public void setRecordingUiFrameCallback(RecordingUiFrameCallback callback) {
-        recordingUiFrameCallback = callback;
-        if (callback != null) callback.onActiveChanged(recordingUiFrameClockActive);
-    }
     @Override
     protected void onDraw(Canvas canvas) {
         float x = cameraContainer.getX();
@@ -642,11 +633,8 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
         if (recording) {
             recordedTime = System.currentTimeMillis() - recordStartTime + recordPlusTime;
             progress = Math.min(1f, recordedTime / 60000.0f);
-            if (!recordingUiFrameClockActive) {
-                recordingUiFrameClockActive = true;
-                if (recordingUiFrameCallback != null) recordingUiFrameCallback.onActiveChanged(true);
-            }
-            if (recordingUiFrameCallback != null) recordingUiFrameCallback.onFrame(recordedTime);
+            dispatchRecordingUiFrameClockActive(true);
+            dispatchRecordingUiFrame(recordedTime);
             invalidate();
         }
 
@@ -904,6 +892,7 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
     }
 
     public void startAnimation(boolean open, boolean fromPaused) {
+        dispatchAnimationState(open, fromPaused);
         if (animatorSet != null) {
             animatorSet.removeAllListeners();
             animatorSet.cancel();
@@ -982,9 +971,11 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
         zoomControlView.setTranslationY(zoomControlCenterY);
     }
 
-    public RectOld getCameraRect() {
+    @Override
+    public RectF getCameraRect() {
         cameraContainer.getLocationOnScreen(position);
-        return new RectOld(position[0], position[1], cameraContainer.getWidth(), cameraContainer.getHeight());
+        return new RectF(position[0], position[1],
+                position[0] + cameraContainer.getWidth(), position[1] + cameraContainer.getHeight());
     }
 
     public void changeVideoPreviewState(int state, float progress) {
@@ -3758,7 +3749,7 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
                 "}\n";
     }
 
-    public class InstantViewCameraContainer extends FrameLayout {
+    public class InstantViewCameraContainer extends InstantCameraViewBase.InstantViewCameraContainer {
 
         ImageReceiver imageReceiver;
         float imageProgress;
@@ -3768,6 +3759,7 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
             InstantCameraView.this.setWillNotDraw(false);
         }
 
+        @Override
         public void setImageReceiver(ImageReceiver imageReceiver) {
             if (this.imageReceiver == null) {
                 imageProgress = 0;
@@ -3941,21 +3933,8 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
         }
     }
 
-    public interface Delegate {
-
-        View getFragmentView();
-        void sendMedia(MediaController.PhotoEntry entry, VideoEditedInfo videoEditedInfo, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean b1, long stars);
-        Activity getParentActivity();
-        int getClassGuid();
-        long getDialogId();
-
-        default boolean isSecretChat() {
-            return false;
-        }
-
-        default boolean isInScheduleMode() {
-            return false;
-        }
+    /** Kept for existing hosts; the contract lives in InstantCameraViewBase. */
+    public interface Delegate extends InstantCameraViewBase.Delegate {
     }
 
     private float getCurrentZoom() {
@@ -4030,6 +4009,7 @@ public class InstantCameraView extends FrameLayout implements NotificationCenter
         }
     }
 
+    @Override
     public void setUseFrontCamera(boolean useFront) {
         this.isFrontface = useFront;
         this.initialCameraFront = useFront;

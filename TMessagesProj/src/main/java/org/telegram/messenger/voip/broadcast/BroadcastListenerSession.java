@@ -36,6 +36,42 @@ public final class BroadcastListenerSession implements BroadcastController.Host 
     private boolean stopped;
     private final BroadcastHardwareVideo hardwareVideo;
 
+    private static volatile Boolean nativeAvailable;
+
+    /**
+     * Whether the native listener-audio JNI (probe/deliver/play) is linked in.
+     * Huanghun's old tgcalls engine has no such symbols (no
+     * Java_..._NativeInstance_probeListenerAudio/deliverListenerAudio/
+     * deliverListenerVideo/playListenerAudio in jni/voip, and the
+     * jni/voip/broadcast sources are not in its CMakeLists): the engine still
+     * requests broadcast parts itself through NativeInstance's
+     * RequestBroadcastPartCallback, so this session must stay off there --
+     * starting it would both double-play and throw UnsatisfiedLinkError.
+     * Probed once with an empty part (official JNI answers null for it).
+     */
+    public static boolean isNativeAvailable() {
+        Boolean available = nativeAvailable;
+        if (available == null) {
+            try {
+                NativeInstance.probeListenerAudio(new byte[0], 0);
+                available = Boolean.TRUE;
+            } catch (UnsatisfiedLinkError e) {
+                available = Boolean.FALSE;
+            }
+            nativeAvailable = available;
+        }
+        return available;
+    }
+
+    private void onNativeMissing(String what) {
+        nativeAvailable = Boolean.FALSE;
+        synchronized (nativeLock) {
+            stopped = true;
+        }
+        log(what + ": native listener JNI missing, session stopped");
+        FileLog.e(TAG + what + ": native listener JNI missing, session stopped");
+    }
+
     public BroadcastListenerSession(int currentAccount, TLRPC.InputGroupCall inputCall, int datacenterId, NativeInstance instance, Listener listener) {
         this.instance = instance;
         this.listener = listener;
@@ -107,8 +143,16 @@ public final class BroadcastListenerSession implements BroadcastController.Host 
         });
     }
 
-    private static BroadcastController.PartAnswer withAudioInfo(BroadcastController.PartAnswer answer) {
-        final String info = answer.length > 0 ? NativeInstance.probeListenerAudio(answer.data, answer.length) : null;
+    private BroadcastController.PartAnswer withAudioInfo(BroadcastController.PartAnswer answer) {
+        String info = null;
+        if (answer.length > 0) {
+            try {
+                info = NativeInstance.probeListenerAudio(answer.data, answer.length);
+            } catch (UnsatisfiedLinkError e) {
+                onNativeMissing("probeListenerAudio");
+                return answer.withDuration(0);
+            }
+        }
         if (info == null) {
             return answer.withDuration(0);
         }
@@ -150,14 +194,18 @@ public final class BroadcastListenerSession implements BroadcastController.Host 
             if (stopped) {
                 return;
             }
-            if (segment.length > 0 && !instance.deliverListenerAudio(segment.timestampMs, segment.data, segment.length)) {
-                log("segment " + segment.timestampMs + " was not queued");
-            }
-            for (BroadcastController.VideoPart part : segment.videoParts) {
-                // large tiles decode in hardware; the rest, and any failure, in software
-                if (!hardwareVideo.deliver(segment.timestampMs, part)) {
-                    instance.deliverListenerVideo(segment.timestampMs, part.data, part.length);
+            try {
+                if (segment.length > 0 && !instance.deliverListenerAudio(segment.timestampMs, segment.data, segment.length)) {
+                    log("segment " + segment.timestampMs + " was not queued");
                 }
+                for (BroadcastController.VideoPart part : segment.videoParts) {
+                    // large tiles decode in hardware; the rest, and any failure, in software
+                    if (!hardwareVideo.deliver(segment.timestampMs, part)) {
+                        instance.deliverListenerVideo(segment.timestampMs, part.data, part.length);
+                    }
+                }
+            } catch (UnsatisfiedLinkError e) {
+                onNativeMissing("deliverListener");
             }
         }
     }
@@ -168,7 +216,12 @@ public final class BroadcastListenerSession implements BroadcastController.Host 
             if (stopped) {
                 return;
             }
-            instance.playListenerAudio(timestampMs, hostTimeMs * 1000L, offsetMs);
+            try {
+                instance.playListenerAudio(timestampMs, hostTimeMs * 1000L, offsetMs);
+            } catch (UnsatisfiedLinkError e) {
+                onNativeMissing("playListenerAudio");
+                return;
+            }
             hardwareVideo.play(timestampMs, hostTimeMs, offsetMs);
         }
     }

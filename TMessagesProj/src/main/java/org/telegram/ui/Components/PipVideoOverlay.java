@@ -575,6 +575,14 @@ public class PipVideoOverlay implements IPipSourceDelegate {
         if (isVisible) {
             return false;
         }
+        // Huanghun's video small window (embed/webview + rewind controls, which
+        // utils.pip has no content type for yet) is mutually exclusive with the
+        // official floating window: never two floating windows at once.
+        if (org.telegram.utils.pip.PipCoordinator.getInstance().findFloating() != null
+                || org.telegram.ui.Stories.LiveStoryPipContent.isFloating()
+                || org.telegram.ui.Components.voip.RtmpStreamPipContent.isFloating()) {
+            return false;
+        }
         isVisible = true;
 
         mVideoWidth = videoWidth;

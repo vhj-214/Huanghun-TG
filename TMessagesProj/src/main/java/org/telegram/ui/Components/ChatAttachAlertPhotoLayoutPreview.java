@@ -21,7 +21,6 @@ import android.graphics.RectF;
 import android.graphics.Region;
 import android.graphics.drawable.Drawable;
 import android.media.MediaMetadataRetriever;
-import android.os.Build;
 import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -1512,9 +1511,6 @@ public class ChatAttachAlertPhotoLayoutPreview extends ChatAttachAlert.AttachAle
                         PhotoViewer.PlaceProviderObject object = new PhotoViewer.PlaceProviderObject();
                         int[] coords = new int[2];
                         getLocationInWindow(coords);
-                        if (Build.VERSION.SDK_INT < 26) {
-                            coords[0] -= parentAlert.getLeftInset();
-                        }
                         object.viewX = coords[0];
                         object.viewY = coords[1] + (int) group.y;
                         object.scale = 1;

@@ -239,8 +239,14 @@ public class LiveStoryPipOverlay implements NotificationCenter.NotificationCente
         }
     }
 
+    /**
+     * Legacy Huanghun small window, retired: live stories float in the official
+     * utils.pip window ({@link LiveStoryPipContent}) only, so the two never show
+     * together. Kept as a dismiss/isVisible shim for old callers (LaunchActivity);
+     * show() deliberately opens nothing -- StoryViewer.switchToPip is the entry.
+     */
     public static void show(Activity activity, LivePlayer livePlayer) {
-        instance.showInternal(activity, livePlayer);
+        dismiss();
     }
 
     private void showInternal(Activity activity, LivePlayer livePlayer) {

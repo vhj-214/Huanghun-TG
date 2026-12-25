@@ -8,6 +8,7 @@ import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.os.Build;
 
+import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
@@ -37,6 +38,7 @@ import org.webrtc.VideoFrame;
 import org.webrtc.VideoSink;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 
 /**
@@ -100,6 +102,7 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
     }
 
     private NativeInstance instance;
+    private final HashMap<String, Integer> currentStreamRequestTimestamp = new HashMap<>();
 
     private final VoIPService.ProxyVideoSink instanceSink;
     private boolean isFront;
@@ -313,13 +316,140 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
                         }
                     });
                 },
-                // Huanghun's native instance takes broadcast-part callbacks instead of the
-                // official conference/audio-mode/dred tail; the listener session above
-                // (BroadcastListenerSession) feeds it, so these stay no-ops (never null:
-                // NativeInstance calls them unguarded).
-                (timestamp, duration, videoChannel, quality) -> {},
-                (timestamp, duration, videoChannel, quality) -> {},
-                taskPtr -> {},
+                // Huanghun's old tgcalls engine requests broadcast parts itself (the
+                // official listener-audio JNI is not linked, see
+                // BroadcastListenerSession.isNativeAvailable): feed it the parts, as
+                // the legacy LivePlayer.init did. With that JNI present the callbacks
+                // step aside and BroadcastListenerSession feeds the engine instead.
+                (timestamp, duration, videoChannel, quality) -> {
+                    // official native listener JNI present: BroadcastListenerSession feeds the engine instead
+                    if (BroadcastListenerSession.isNativeAvailable() || call == null) return;
+                    FileLog.d("[LivePlayer] sending getFile time_ms=" + timestamp + (duration == 500 ? ", scale = 1" : "") + ", video_channel = " + videoChannel + ", video_quality = " + quality);
+                    long startTime = System.currentTimeMillis();
+                    final TLRPC.TL_upload_getFile req = new TLRPC.TL_upload_getFile();
+                    req.limit = 128 * 1024;
+                    final TLRPC.TL_inputGroupCallStream inputGroupCallStream = new TLRPC.TL_inputGroupCallStream();
+                    inputGroupCallStream.call = inputCall;
+                    inputGroupCallStream.time_ms = timestamp;
+                    if (duration == 500) {
+                        inputGroupCallStream.scale = 1;
+                    }
+                    if (videoChannel != 0) {
+                        inputGroupCallStream.flags |= 1;
+                        inputGroupCallStream.video_channel = videoChannel;
+                        inputGroupCallStream.video_quality = quality;
+                    }
+                    req.location = inputGroupCallStream;
+                    String key = videoChannel == 0 ? ("" + timestamp) : (videoChannel + "_" + timestamp + "_" + quality);
+                    int reqId = AccountInstance.getInstance(currentAccount).getConnectionsManager().sendRequest(req, (response, error, responseTime) -> {
+                        if (destroyed || instance == null) return;
+                        AndroidUtilities.runOnUIThread(() -> currentStreamRequestTimestamp.remove(key));
+
+                        if (response != null) {
+                            TLRPC.TL_upload_file res = (TLRPC.TL_upload_file) response;
+                            FileLog.d("[LivePlayer] received in "+(System.currentTimeMillis() - startTime)+"ms getFile{time_ms=" + timestamp + (duration == 500 ? ", scale = 1" : "") + ", video_channel = " + videoChannel + ", video_quality = " + quality+ "}: " + res.bytes.limit() + " bytes");
+                            instance.onStreamPartAvailable(timestamp, res.bytes.buffer, res.bytes.limit(), responseTime, videoChannel, quality);
+                        } else {
+                            if ("GROUPCALL_INVALID".equalsIgnoreCase(error.text)) {
+                                instance.onStreamPartAvailable(timestamp, null, -1, responseTime, videoChannel, quality);
+                                AndroidUtilities.runOnUIThread(this::storyDeleted);
+                            } else if ("GROUPCALL_JOIN_MISSING".equals(error.text)) {
+                                AndroidUtilities.runOnUIThread(() -> {
+                                    if (instance != null) {
+                                        Utilities.globalQueue.postRunnable(instance::stopGroup);
+                                        srcs.clear();
+                                        instance = null;
+                                    }
+                                    init();
+                                });
+                                FileLog.d("[LivePlayer] received in "+(System.currentTimeMillis() - startTime)+"ms getFile{time_ms=" + timestamp + (duration == 500 ? ", scale = 1" : "") + ", video_channel = " + videoChannel + ", video_quality = " + quality + "}: " + error.text + " => rejoining");
+                            } else {
+                                int status;
+                                if ("TIME_TOO_BIG".equals(error.text) || error.text.startsWith("FLOOD_WAIT")) {
+                                    status = 0;
+                                } else {
+                                    status = -1;
+                                }
+                                FileLog.d("[LivePlayer] received in "+(System.currentTimeMillis() - startTime)+"ms getFile{time_ms=" + timestamp + (duration == 500 ? ", scale = 1" : "") + ", video_channel = " + videoChannel + ", video_quality = " + quality + "}: " + error.text + " => " + status);
+                                instance.onStreamPartAvailable(timestamp, null, status, responseTime, videoChannel, quality);
+                            }
+                        }
+                    }, ConnectionsManager.RequestFlagFailOnServerErrors, ConnectionsManager.ConnectionTypeDownload, getCallStreamDatacenterId());
+                    AndroidUtilities.runOnUIThread(() -> currentStreamRequestTimestamp.put(key, reqId));
+                },
+                (timestamp, duration, videoChannel, quality) -> {
+                    if (BroadcastListenerSession.isNativeAvailable()) return;
+                    FileLog.d("[LivePlayer] cancelling getFile time_ms=" + timestamp + (duration == 500 ? ", scale = 1" : "") + (videoChannel != 0 ? ", video_channel = " + videoChannel + ", video_quality = " + quality : ""));
+                    AndroidUtilities.runOnUIThread(() -> {
+                        String key = videoChannel == 0 ? ("" + timestamp) : (videoChannel + "_" + timestamp + "_" + quality);
+                        Integer reqId = currentStreamRequestTimestamp.get(key);
+                        if (reqId != null) {
+                            AccountInstance.getInstance(currentAccount).getConnectionsManager().cancelRequest(reqId, true);
+                            currentStreamRequestTimestamp.remove(key);
+                        }
+                    });
+                },
+                taskPtr -> {
+                    if (BroadcastListenerSession.isNativeAvailable()) {
+                        // the session's controller owns the stream clock; answer with the server time
+                        if (instance != null) {
+                            instance.onRequestTimeComplete(taskPtr, ConnectionsManager.getInstance(currentAccount).getCurrentTimeMillis());
+                        }
+                        return;
+                    }
+                    if (call != null && call.rtmp_stream) {
+                        final TL_phone.getGroupCallStreamChannels req = new TL_phone.getGroupCallStreamChannels();
+                        req.call = inputCall;
+                        if (call == null || instance == null) {
+                            return;
+                        }
+                        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error, responseTime) -> {
+                            long currentTime = 0;
+                            if (error == null) {
+                                if (instance == null || destroyed) {
+                                    return;
+                                }
+                                final TL_phone.groupCallStreamChannels res = (TL_phone.groupCallStreamChannels) response;
+                                if (!res.channels.isEmpty()) {
+                                    currentTime = res.channels.get(0).last_timestamp_ms;
+                                }
+                                if (res.channels.isEmpty()) {
+                                    AndroidUtilities.runOnUIThread(() -> {
+                                        setEmptyStream(true);
+                                    });
+                                }
+                                if (participant == null && !res.channels.isEmpty()) {
+                                    participant = new TLRPC.TL_groupCallParticipant();
+                                    participant.peer = MessagesController.getInstance(currentAccount).getPeer(dialogId);
+                                    participant.video = new TLRPC.TL_groupCallParticipantVideo();
+                                    TLRPC.TL_groupCallParticipantVideoSourceGroup sourceGroup = new TLRPC.TL_groupCallParticipantVideoSourceGroup();
+                                    sourceGroup.semantics = "SIM";
+                                    for (TL_phone.TL_groupCallStreamChannel channel : res.channels) {
+                                        sourceGroup.sources.add(channel.channel);
+                                    }
+                                    participant.video.source_groups.add(sourceGroup);
+                                    participant.video.endpoint = "unified";
+                                    participant.videoEndpoint = "unified";
+
+                                    instance.addIncomingVideoOutput(
+                                        QUALITY,
+                                        "unified",
+                                        pushSources(createSsrcGroups(participant.video)),
+                                        instanceSink,
+                                        DialogObject.getPeerDialogId(participant.peer)
+                                    );
+                                }
+                            }
+                            if (instance != null) {
+                                instance.onRequestTimeComplete(taskPtr, currentTime);
+                            }
+                        }, ConnectionsManager.RequestFlagFailOnServerErrorsExceptFloodWait, ConnectionsManager.ConnectionTypeDownload, getCallStreamDatacenterId());
+                    } else {
+                        if (instance != null) {
+                            instance.onRequestTimeComplete(taskPtr, ConnectionsManager.getInstance(currentAccount).getCurrentTimeMillis());
+                        }
+                    }
+                },
                 false
         );
         final NativeInstance createdInstance = instance;
@@ -419,7 +549,7 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
     private volatile boolean broadcastListenerRejoining;
 
     private void startBroadcastListenerSession() {
-        if (destroyed || instance == null || broadcastListenerSession != null) return;
+        if (destroyed || instance == null || broadcastListenerSession != null || !BroadcastListenerSession.isNativeAvailable()) return;
         final NativeInstance sessionInstance = instance;
         broadcastListenerSession = new BroadcastListenerSession(currentAccount, inputCall, getCallStreamDatacenterId(), instance, () -> AndroidUtilities.runOnUIThread(() -> {
             if (destroyed || instance != sessionInstance) return;

@@ -190,6 +190,13 @@ public class RtmpStreamPipContent implements PipContent, NotificationCenter.Noti
         return true;
     }
 
+    /** Closes the floating window (the stream goes on in the sheet / call bar). */
+    public static void closeFloating() {
+        if (instance != null && instance.session != null && instance.session.isFloating()) {
+            instance.session.dismiss();
+        }
+    }
+
     /** The sheet is opened by other means (the call bar): it takes the stream back. */
     public static void onSheetShown() {
         if (instance != null && instance.session != null && instance.session.isFloating()) {
