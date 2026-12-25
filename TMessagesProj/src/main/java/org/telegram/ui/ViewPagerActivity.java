@@ -214,7 +214,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
     @Override
     public void clearViews() {
         if (viewPager != null) {
-            initialFragmentPosition = NaConfig.INSTANCE.getHideBottomNavigationBar().Bool() ? 0 : viewPager.getCurrentPosition();
+            initialFragmentPosition = NaConfig.INSTANCE.getHideBottomNavigationBar().Bool() ? getStartPosition() : viewPager.getCurrentPosition();
         }
         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
             final FragmentState state = fragmentsArr.valueAt(a);
@@ -415,8 +415,13 @@ public abstract class ViewPagerActivity extends BaseFragment {
         private boolean isInAnimation;
 
         private float lastVisibility;
+        private float lastVisibilityByViewPage;
 
         public void setVisibility(float visibilityByViewPage, float visibilityByParent, boolean parentIsFullyVisible, boolean parentIsResumed) {
+            if (lastVisibilityByViewPage <= 0 && visibilityByViewPage > 0 && parentIsResumed && fragment instanceof MainTabsActivity.TabFragmentDelegate) {
+                ((MainTabsActivity.TabFragmentDelegate) fragment).onParentTabAppear();
+            }
+            lastVisibilityByViewPage = visibilityByViewPage;
             final float oldVisibility = lastVisibility;
             final float newVisibility = visibilityByViewPage * visibilityByParent;
             lastVisibility = newVisibility;
