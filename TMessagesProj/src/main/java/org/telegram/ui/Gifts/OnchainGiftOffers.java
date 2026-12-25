@@ -22,6 +22,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Wallet.GramWallet;
+import org.telegram.ui.Wallet.WalletLocalLedger;
 
 /**
  * Direct TON offers on on-chain gifts (layer 234): the buyer funds an offer escrow, the owner accepts or declines it
@@ -645,6 +646,13 @@ public class OnchainGiftOffers {
                     globalBulletins().createSimpleBulletin(R.raw.contact_check, formatString(R.string.GiftOnchainOfferSellSent, giftName)).ignoreDetach().show();
                 }, success -> {
                     if (success) {
+                        if (sheet.isLocalCompletion()) {
+                            // Accepted with local funds: proceeds land in the
+                            // local ledger (history row incoming), nothing signed.
+                            WalletLocalLedger.credit(currentAccount,
+                                OnchainGiftSale.sellerAmount(action.amount, action.fee_bps),
+                                0, giftName, null);
+                        }
                         // the sale counts only after settlement and the NFT's transfer: the card tells the outcome
                         globalBulletins().createSimpleBulletin(R.raw.contact_check, formatString(R.string.GiftOnchainOfferAcceptedToast, giftName), 3).ignoreDetach().show();
                     } else {

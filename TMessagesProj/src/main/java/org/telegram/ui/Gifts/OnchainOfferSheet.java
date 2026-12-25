@@ -45,6 +45,7 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stars.BalanceCloud;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Wallet.GramWallet;
+import org.telegram.ui.Wallet.WalletLocalLedger;
 import org.telegram.ui.Wallet.WalletActivity;
 
 /**
@@ -251,7 +252,7 @@ public class OnchainOfferSheet extends BottomSheet {
         if (amount > 0 && amount < minAmount) error |= ERROR_TOO_SMALL;
         // the offer is funded with the amount entered, the platform's fee inside it (the contract's budget and the
         // network fee are known only once the server prepared it, the confirmation checks those)
-        if (amount > 0 && amount <= maxAmount && GramWallet.getInstance(currentAccount).getBalance() < amount) error |= ERROR_NOT_ENOUGH;
+        if (amount > 0 && amount <= maxAmount && WalletLocalLedger.mergedBalance(currentAccount, GramWallet.getInstance(currentAccount).getBalance()) < amount) error |= ERROR_NOT_ENOUGH;
 
         ThemeBind.textColor(amountField, error == 0 ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_text_RedBold, resourcesProvider);
         final double usd = amount / 1_000_000_000.0 * MessagesController.getInstance(currentAccount).config.tonUsdRate.get();
@@ -280,7 +281,7 @@ public class OnchainOfferSheet extends BottomSheet {
                 sb.setSpan(new ForegroundColorSpan(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText2, resourcesProvider)), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             amountHint.setText(sb);
-            amountHint.setOnClickListener(v -> WalletActivity.openWalletQRAlert(getContext(), currentAccount, resourcesProvider));
+            amountHint.setOnClickListener(v -> WalletActivity.showTopUpChoiceSheet(getContext(), currentAccount, resourcesProvider, () -> setAmount(amount)));
         } else {
             amountHint.setText(replaceTags(formatString(R.string.GiftOnchainOfferGramsInfo, giftName)));
         }

@@ -32,6 +32,7 @@ import org.telegram.ui.Components.TableView;
 import org.telegram.ui.Components.TextHelper;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Wallet.GramWallet;
+import org.telegram.ui.Wallet.WalletLocalLedger;
 
 /**
  * Confirmation of an on-chain gift operation signed by the built-in wallet (designs "Confirm Offer",
@@ -73,6 +74,20 @@ public class OnchainGiftConfirmSheet extends BottomSheetLayouted {
     private final Runnable deadlineCheck = this::checkDeadline;
 
     private int notEnoughResId = R.string.GiftOnchainNotEnoughForFee;
+    /** Huanghun local completion: no prepared message, Confirm debits the local ledger. */
+    private Runnable localAction;
+    private long localNeeded;
+    private boolean localCompletion;
+
+    /** True when Confirm completed on-device against the local ledger. */
+    public boolean isLocalCompletion() { return localCompletion; }
+
+    public OnchainGiftConfirmSheet setLocalAction(long needed, Runnable action) {
+        localNeeded = needed;
+        localAction = action;
+        feeView.setVisibility(View.GONE);
+        return this;
+    }
     private Runnable onSent;
     private Utilities.Callback<Boolean> onCompleted;
     private Runnable onBroadcast;
@@ -313,6 +328,23 @@ public class OnchainGiftConfirmSheet extends BottomSheetLayouted {
     }
 
     private void confirm() {
+        if (localAction != null) {
+            if (sending) return;
+            if (WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance()) < localNeeded) {
+                OnchainGiftSale.showNotEnough(getContext(), currentAccount, resourcesProvider,
+                    BulletinFactory.of(container, resourcesProvider),
+                    formatString(notEnoughResId, GramWallet.formatGramCapital(localNeeded)));
+                return;
+            }
+            sending = true;
+            localCompletion = true;
+            confirmButton.setLoading(true);
+            Runnable action = localAction;
+            localAction = null;
+            dismiss();
+            action.run();
+            return;
+        }
         if (sending || confirmWhenEstimated || message == null) return;
         if (cancelEmulation != null) {
             // the fee isn't known yet: a balance checked without it could pass a send the wallet can't pay
@@ -340,6 +372,7 @@ public class OnchainGiftConfirmSheet extends BottomSheetLayouted {
         }
         if (beforeSend != null && !checkedBeforeSend) {
             sending = true;
+            localCompletion = true;
             confirmButton.setLoading(true);
             beforeSend.run(fresh -> {
                 sending = false;
@@ -358,6 +391,20 @@ public class OnchainGiftConfirmSheet extends BottomSheetLayouted {
         final boolean gasless = message.gasless != null && wallet.isGaslessAvailable();
         final long needed = gasless ? message.gasless.amount : message.amount + fee;
         if (wallet.getBalance() < needed) {
+            if (WalletLocalLedger.hasLocalFunds(currentAccount)
+                    && WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance()) >= needed
+                    && WalletLocalLedger.purchase(currentAccount, wallet.getBalance(), needed, 0, null,
+                            LocaleController.getString(R.string.GiftLocalBuy)) != null) {
+                // Local funds take part: complete on-device with the same
+                // callbacks an official success drives; nothing is signed.
+                handedOver = true;
+                localCompletion = true;
+                dismiss();
+                if (onSent != null) onSent.run();
+                runBroadcast();
+                if (onCompleted != null) onCompleted.run(true);
+                return;
+            }
             OnchainGiftSale.showNotEnough(getContext(), currentAccount, resourcesProvider, BulletinFactory.of(container, resourcesProvider),
                 formatString(notEnoughResId, GramWallet.formatGramCapital(needed)));
             return;
@@ -465,7 +512,9 @@ public class OnchainGiftConfirmSheet extends BottomSheetLayouted {
 
     /** Builds the sheet, but shows the not-enough dialog instead when the wallet can't even cover the amount. */
     public static boolean checkBalance(Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider, BulletinFactory bulletins, long amount, int notEnoughResId) {
-        if (GramWallet.getInstance(currentAccount).getBalance() >= amount) return true;
+        // The merged chain+local balance is the one every screen shows, so it
+        // is the one every insufficient-funds check reads.
+        if (WalletLocalLedger.mergedBalance(currentAccount, GramWallet.getInstance(currentAccount).getBalance()) >= amount) return true;
         OnchainGiftSale.showNotEnough(context, currentAccount, resourcesProvider, bulletins, formatString(notEnoughResId, GramWallet.formatGramCapital(amount)));
         return false;
     }

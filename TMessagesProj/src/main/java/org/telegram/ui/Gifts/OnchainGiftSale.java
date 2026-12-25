@@ -22,6 +22,8 @@ import org.telegram.messenger.BillingController;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.UserObject;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
@@ -43,6 +45,9 @@ import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.TON.GramEarningsWithdraw;
 import org.telegram.ui.Wallet.WalletActivity;
+import org.telegram.ui.Wallet.WalletLocalLedger;
+import org.telegram.ui.ChatActivity;
+import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
 
 /**
  * On-chain Fragment listings of unique gifts (layer 234): buying a lot, listing a gift from the wallet, changing a
@@ -147,6 +152,32 @@ public class OnchainGiftSale {
         // comes on top in the prepared messages)
         final long expectedAmount = price(gift);
         final long walletBalance = GramWallet.getInstance(currentAccount).getBalance();
+        if (WalletLocalLedger.hasLocalFunds(currentAccount)
+                && WalletLocalLedger.mergedBalance(currentAccount, walletBalance) >= expectedAmount) {
+            // Local funds take part: same confirm sheet, local completion.
+            final String name = giftName(gift);
+            final OnchainGiftConfirmSheet sheet = new OnchainGiftConfirmSheet(context, currentAccount, gift, resourcesProvider);
+            sheet.setTexts(getString(R.string.GiftOnchainBuyConfirmTitle), AndroidUtilities.replaceTags(formatString(gift.fixed_sale ? R.string.GiftOnchainBuyConfirmTextFixed : R.string.GiftOnchainBuyConfirmText, name,
+                formatString(R.string.GiftOnchainGramAmount, AmountUtils.Amount.fromNano(expectedAmount, AmountUtils.Currency.TON).asFormatString()))));
+            sheet.tableView.addRow(getString(R.string.GiftOnchainRowPrice), gramWithUsd(expectedAmount));
+            if (toId != 0) {
+                sheet.tableView.addRow(getString(R.string.WalletRecipient), DialogObject.getName(currentAccount, toId));
+                if (caption != null && !TextUtils.isEmpty(caption.text)) {
+                    final CharSequence text = new SpannableStringBuilder(caption.text);
+                    org.telegram.messenger.MessageObject.addEntitiesToText(text, caption.entities, false, false, false, false);
+                    sheet.tableView.addRow(getString(R.string.Message), org.telegram.messenger.Emoji.replaceEmoji(text, null, false));
+                }
+            } else {
+                sheet.tableView.addRow(getString(R.string.GiftOnchainRowYouReceive), name);
+            }
+            addAttributeRows(sheet, gift);
+            sheet.setConfirmText(getString(R.string.GiftOnchainBuyConfirmButton))
+                .setNotEnoughText(R.string.GiftOnchainNotEnoughToBuy)
+                .setLocalAction(expectedAmount, () -> completeLocalOnchainBuy(context, currentAccount, gift, toId, selfId,
+                    caption, showName, expectedAmount, resourcesProvider, bulletins, onSent, onBought))
+                .show();
+            return;
+        }
         if (walletBalance < expectedAmount && GramEarningsWithdraw.isAvailable(currentAccount)) {
             // The wallet alone is short: Gram Earnings may cover the rest ("Use Gram Earnings?")
             if (setLoading != null) setLoading.run(true);
@@ -233,6 +264,60 @@ public class OnchainGiftSale {
     }
 
     /**
+     * Local completion of an on-chain lot purchase: debit the merged ledger,
+     * mount the gift on the owner's profile locally, drop the official
+     * unique-gift service message into the recipient chat (local storage
+     * only) and land in that chat. Nothing is signed, sent or notified.
+     */
+    static void completeLocalOnchainBuy(Context context, int currentAccount, TL_stars.TL_starGiftUnique gift,
+                                        long toId, long selfId, TLRPC.TL_textWithEntities caption, boolean showName,
+                                        long amount, Theme.ResourcesProvider resourcesProvider,
+                                        BulletinFactory bulletins, Runnable onSent, Runnable onBought) {
+        final long chain = GramWallet.getInstance(currentAccount).getBalance();
+        if (WalletLocalLedger.purchase(currentAccount, chain, amount, toId, giftName(gift),
+                caption != null ? caption.text : null) == null) {
+            showNotEnough(context, currentAccount, resourcesProvider, bulletins,
+                formatString(R.string.GiftOnchainNotEnoughToBuy, GramWallet.formatGramCapital(amount)));
+            return;
+        }
+        final long ownerId = toId != 0 ? toId : selfId;
+        LocalProfileGiftHelper.addLocalGift(ownerId, gift,
+            showName ? UserObject.getUserName(UserConfig.getInstance(currentAccount).getCurrentUser()) : "");
+        LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, ownerId);
+        LocalGiftLedger.record(currentAccount, LocalGiftLedger.TYPE_LOCAL_BUY, ownerId,
+            toId != 0 ? DialogObject.getName(currentAccount, toId) : null,
+            gift.id, gift.title, 0, 0, !showName, caption != null ? caption.text : null);
+        StarsController.getInstance(currentAccount).invalidateProfileGiftsWith(gift.slug);
+        StarsController.getInstance(currentAccount).invalidateProfileGifts(ownerId);
+        if (toId != 0) {
+            TLRPC.TL_messageActionStarGiftUnique action = new TLRPC.TL_messageActionStarGiftUnique();
+            action.gift = gift;
+            action.transferred = true;
+            action.saved = true;
+            action.name_hidden = !showName;
+            action.message = caption;
+            action.from_id = MessagesController.getInstance(currentAccount).getPeer(selfId);
+            action.peer = MessagesController.getInstance(currentAccount).getPeer(toId);
+            SendMessagesHelper.getInstance(currentAccount).createLocalServiceMessage(toId, action);
+        }
+        if (onSent != null) onSent.run();
+        if (onBought != null) onBought.run();
+        showGlobalBulletin(gift, toId != 0 ?
+            formatString(R.string.GiftOnchainBoughtTo, giftName(gift), DialogObject.getShortName(currentAccount, toId)) :
+            formatString(R.string.GiftOnchainBought, giftName(gift)));
+        if (toId != 0) {
+            BaseFragment last = LaunchActivity.getSafeLastFragment();
+            if (last != null && !(last instanceof ChatActivity && ((ChatActivity) last).getDialogId() == toId)) {
+                NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(NotificationCenter.closeProfileActivity, toId, false);
+                ChatActivity chat = ChatActivity.of(toId);
+                chat.setCurrentAccount(currentAccount);
+                last.presentFragment(chat);
+            }
+        }
+    }
+
+    /**
      * Whether a listing for Stars can be paid with Grams from the built-in wallet (appConfig
      * stars_resale_ton_topup_enabled): a Stars listing that isn't an on-chain lot, for oneself or another user.
      */
@@ -301,10 +386,17 @@ public class OnchainGiftSale {
                 sheet.tableView.addRow(getString(R.string.GiftOnchainRowYouReceive), name);
             }
             addAttributeRows(sheet, gift);
+            final boolean localPay = WalletLocalLedger.hasLocalFunds(currentAccount)
+                && WalletLocalLedger.mergedBalance(currentAccount, GramWallet.getInstance(currentAccount).getBalance()) >= quoted;
             sheet.setNote(formatString(R.string.GiftStarsLotNote, starsText))
                 .setConfirmText(formatString(R.string.GiftStarsLotPayButton, gramsText))
-                .setNotEnoughText(R.string.GiftOnchainNotEnoughToBuy)
-                .setMessage(message)
+                .setNotEnoughText(R.string.GiftOnchainNotEnoughToBuy);
+            if (localPay) {
+                sheet.setLocalAction(quoted, () -> completeLocalOnchainBuy(context, currentAccount, gift, toId, selfId,
+                    caption, showName, quoted, resourcesProvider, bulletins, onSent, onPaid)).show();
+                return;
+            }
+            sheet.setMessage(message)
                 // the quote again, with the amount shown: the payment must be exactly what the server expects now
                 .setBeforeSend(done -> quoteStarsLot(currentAccount, gift, peer, caption, showName, quoted, null, (fresh, err) -> {
                     if (fresh != null && fresh.amount == quoted) {
@@ -777,7 +869,7 @@ public class OnchainGiftSale {
             .setMessage(text)
             .setNegativeButton(getString(R.string.WalletNotNow), null)
             // the wallet's Add Funds: the address, the QR code and the top-up
-            .setPositiveButton(getString(R.string.WalletTopUp), (di, w) -> WalletActivity.openWalletQRAlert(context, currentAccount, resourcesProvider))
+            .setPositiveButton(getString(R.string.WalletTopUp), (di, w) -> WalletActivity.showTopUpChoiceSheet(context, currentAccount, resourcesProvider, null))
             .show();
     }
 
