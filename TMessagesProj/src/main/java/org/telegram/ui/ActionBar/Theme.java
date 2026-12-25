@@ -4058,6 +4058,10 @@ public class Theme {
         default ColorFilter getAnimatedEmojiColorFilter() {
             return Theme.chat_animatedEmojiTextColorFilter;
         }
+
+        default boolean isCompactMode() {
+            return SharedConfig.compactMode;
+        }
     }
 
     private static final Object sync = new Object();
@@ -5333,6 +5337,41 @@ public class Theme {
     public static final int key_chat_msgIvButtonDefaultInlineOutPressed = colorsCount++;
     public static final int key_chat_msgIvButtonDefaultInlineOutText = colorsCount++;
 
+    // Appended at the end so existing key numbers (and saved .attheme files) do not shift.
+    // These keys have no entry in ThemeColors yet; their default colours and fallbacks
+    // are registered in the static block below (see registerFallbackColor).
+    public static final int key_dialogBackgroundBlack = colorsCount++;
+    public static final int key_actionBarDefaultSubmenuBackgroundGlass = colorsCount++;
+    public static final int key_chat_messagePanelIconsGlass = colorsCount++;
+    public static final int key_chat_messagePanelBackgroundGlass = colorsCount++;
+    public static final int key_chat_messagePanelBackgroundGlassBorder = colorsCount++;
+    public static final int key_actionBarDefaultSearchGlass = colorsCount++;
+    public static final int key_actionBarDefaultTitleGlass = colorsCount++;
+    public static final int key_actionBarDefaultSubtitleGlass = colorsCount++;
+    public static final int key_chat_recordedVoicePlayPauseGlass = colorsCount++;
+    public static final int key_chat_recordedVoiceProgressGlass = colorsCount++;
+    public static final int key_chat_recordedVoiceDotGlass = colorsCount++;
+    public static final int key_chat_recordedVoiceDotGlassActive = colorsCount++;
+    public static final int key_chat_recordedVoiceBackgroundGlass = colorsCount++;
+    public static final int key_chat_messagePanelVoiceLockGlass = colorsCount++;
+    public static final int key_chat_messagePanelVoiceLockBackgroundGlass = colorsCount++;
+    public static final int key_chat_messagePanelVoiceLockShadowGlass = colorsCount++;
+    public static final int key_chats_pinnedOverlayText = colorsCount++;
+    public static final int key_voipgroup_overlayBackground = colorsCount++;
+    public static final int key_aiChatStyle = colorsCount++;
+    public static final int key_chat_aiTopic = colorsCount++;
+    public static final int key_walletCard = colorsCount++;
+    public static final int key_walletCardText = colorsCount++;
+    public static final int key_walletCardText2 = colorsCount++;
+    public static final int key_walletCardText3 = colorsCount++;
+    public static final int key_walletCardBackground = colorsCount++;
+    public static final int key_walletStakingBackground = colorsCount++;
+    public static final int key_walletStakingText = colorsCount++;
+    public static final int key_walletStakingText2 = colorsCount++;
+    public static final int key_wallet_staking_earned = colorsCount++;
+    public static final int key_walletStakingEarnedGradient = colorsCount++;
+    public static final int key_chat_topicPill = colorsCount++;
+
     public static final String key_drawable_botInline = "drawableBotInline";
     public static final String key_drawable_botLink = "drawableBotLink";
     public static final String key_drawable_botWebView = "drawableBotWebView";
@@ -5658,6 +5697,39 @@ public class Theme {
         // fallbackKeys.put(key_chat_msgIvButtonDefaultInlineOut, );
         // fallbackKeys.put(key_chat_msgIvButtonDefaultInlineOutPressed, );
         fallbackKeys.put(key_chat_msgIvButtonDefaultInlineOutText, key_telegram_color_text);
+
+        // Default colour (default theme) + fallback (custom themes) for the appended keys.
+        registerFallbackColor(key_dialogBackgroundBlack, key_windowBackgroundGrayShadow);
+        registerFallbackColor(key_actionBarDefaultSubmenuBackgroundGlass, key_actionBarDefaultSubmenuBackground);
+        registerFallbackColor(key_chat_messagePanelIconsGlass, key_glass_defaultIcon);
+        registerFallbackColor(key_chat_messagePanelBackgroundGlass, key_chat_messagePanelBackground);
+        registerFallbackColor(key_chat_messagePanelBackgroundGlassBorder, key_divider);
+        registerFallbackColor(key_actionBarDefaultSearchGlass, key_actionBarDefaultSearch);
+        registerFallbackColor(key_actionBarDefaultTitleGlass, key_actionBarDefaultTitle);
+        registerFallbackColor(key_actionBarDefaultSubtitleGlass, key_actionBarDefaultSubtitle);
+        registerFallbackColor(key_chat_recordedVoicePlayPauseGlass, key_chat_recordedVoicePlayPause);
+        registerFallbackColor(key_chat_recordedVoiceProgressGlass, key_chat_recordedVoiceProgress);
+        registerFallbackColor(key_chat_recordedVoiceDotGlass, key_chat_recordedVoiceDot);
+        registerFallbackColor(key_chat_recordedVoiceDotGlassActive, key_chat_recordedVoiceDot);
+        registerFallbackColor(key_chat_recordedVoiceBackgroundGlass, key_chat_recordedVoiceBackground);
+        registerFallbackColor(key_chat_messagePanelVoiceLockGlass, key_glass_defaultIcon);
+        registerFallbackColor(key_chat_messagePanelVoiceLockBackgroundGlass, key_chat_messagePanelVoiceLockBackground);
+        registerFallbackColor(key_chat_messagePanelVoiceLockShadowGlass, key_chat_messagePanelVoiceLockShadow);
+        registerFallbackColor(key_chats_pinnedOverlayText, key_windowBackgroundWhiteBlackText);
+        registerFallbackColor(key_voipgroup_overlayBackground, key_voipgroup_listViewBackground);
+        registerFallbackColor(key_aiChatStyle, key_telegram_color);
+        registerFallbackColor(key_chat_aiTopic, key_windowBackgroundWhiteBlueText4);
+        registerFallbackColor(key_walletCard, key_windowBackgroundWhite);
+        registerFallbackColor(key_walletCardText, key_windowBackgroundWhiteBlackText);
+        registerFallbackColor(key_walletCardText2, key_windowBackgroundWhiteGrayText2);
+        registerFallbackColor(key_walletCardText3, key_windowBackgroundWhiteGrayText5);
+        registerFallbackColor(key_walletCardBackground, key_windowBackgroundGray);
+        registerFallbackColor(key_walletStakingBackground, key_windowBackgroundGray);
+        registerFallbackColor(key_walletStakingText, key_windowBackgroundWhiteBlackText);
+        registerFallbackColor(key_walletStakingText2, key_windowBackgroundWhiteGrayText2);
+        registerFallbackColor(key_wallet_staking_earned, key_windowBackgroundWhiteGreenText2);
+        registerFallbackColor(key_walletStakingEarnedGradient, key_windowBackgroundWhiteGreenText);
+        registerFallbackColor(key_chat_topicPill, key_windowBackgroundGray);
 
         for (int i = 0; i < keys_avatar_background.length; i++) {
             themeAccentExclusionKeys.add(keys_avatar_background[i]);
@@ -8265,6 +8337,18 @@ public class Theme {
         return currentTheme.isDark();
     }
 
+    public static boolean isCompactMode(ResourcesProvider resourcesProvider) {
+        return resourcesProvider != null ? resourcesProvider.isCompactMode() : SharedConfig.compactMode;
+    }
+
+    /** Sets and persists compact mode (same preference SharedConfig.toggleCompactMode flips). */
+    public static void setCompactMode(boolean compactMode) {
+        SharedConfig.compactMode = compactMode;
+        SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
+        editor.putBoolean("compactMode", compactMode);
+        editor.apply();
+    }
+
     public static ThemeInfo getActiveTheme() {
         return currentTheme;
     }
@@ -10840,6 +10924,74 @@ public class Theme {
 
     public static int getColor(int key) {
         return getColor(key, null, false);
+    }
+
+    /** Raw colour from the current theme table, as in official Telegram (0 when the theme does not set it). */
+    public static int getCurrentColor(int key) {
+        return currentColors.get(key);
+    }
+
+    /**
+     * Colour by theme key name (with or without the "key_" prefix), e.g. "dialogBackground".
+     * Unlike {@link #getCurrentColor(int)} this resolves through {@link #getColor(int)}, so a key
+     * the current theme does not set still returns its fallback/default colour instead of 0.
+     * Returns 0 for an unknown name.
+     */
+    public static int getCurrentColor(String key) {
+        if (key == null) {
+            return 0;
+        }
+        String name = key.startsWith("key_") ? key.substring(4) : key;
+        int intKey = ThemeColors.stringKeyToInt(name);
+        if (intKey >= 0) {
+            return getColor(intKey);
+        }
+        // Keys appended in Theme.java have no ThemeColors name entry yet.
+        switch (name) {
+            case "dialogBackgroundBlack": return getColor(key_dialogBackgroundBlack);
+            case "actionBarDefaultSubmenuBackgroundGlass": return getColor(key_actionBarDefaultSubmenuBackgroundGlass);
+            case "chat_messagePanelIconsGlass": return getColor(key_chat_messagePanelIconsGlass);
+            case "chat_messagePanelBackgroundGlass": return getColor(key_chat_messagePanelBackgroundGlass);
+            case "chat_messagePanelBackgroundGlassBorder": return getColor(key_chat_messagePanelBackgroundGlassBorder);
+            case "actionBarDefaultSearchGlass": return getColor(key_actionBarDefaultSearchGlass);
+            case "actionBarDefaultTitleGlass": return getColor(key_actionBarDefaultTitleGlass);
+            case "actionBarDefaultSubtitleGlass": return getColor(key_actionBarDefaultSubtitleGlass);
+            case "chat_recordedVoicePlayPauseGlass": return getColor(key_chat_recordedVoicePlayPauseGlass);
+            case "chat_recordedVoiceProgressGlass": return getColor(key_chat_recordedVoiceProgressGlass);
+            case "chat_recordedVoiceDotGlass": return getColor(key_chat_recordedVoiceDotGlass);
+            case "chat_recordedVoiceDotGlassActive": return getColor(key_chat_recordedVoiceDotGlassActive);
+            case "chat_recordedVoiceBackgroundGlass": return getColor(key_chat_recordedVoiceBackgroundGlass);
+            case "chat_messagePanelVoiceLockGlass": return getColor(key_chat_messagePanelVoiceLockGlass);
+            case "chat_messagePanelVoiceLockBackgroundGlass": return getColor(key_chat_messagePanelVoiceLockBackgroundGlass);
+            case "chat_messagePanelVoiceLockShadowGlass": return getColor(key_chat_messagePanelVoiceLockShadowGlass);
+            case "chats_pinnedOverlayText": return getColor(key_chats_pinnedOverlayText);
+            case "voipgroup_overlayBackground": return getColor(key_voipgroup_overlayBackground);
+            case "aiChatStyle": return getColor(key_aiChatStyle);
+            case "chat_aiTopic": return getColor(key_chat_aiTopic);
+            case "walletCard": return getColor(key_walletCard);
+            case "walletCardText": return getColor(key_walletCardText);
+            case "walletCardText2": return getColor(key_walletCardText2);
+            case "walletCardText3": return getColor(key_walletCardText3);
+            case "walletCardBackground": return getColor(key_walletCardBackground);
+            case "walletStakingBackground": return getColor(key_walletStakingBackground);
+            case "walletStakingText": return getColor(key_walletStakingText);
+            case "walletStakingText2": return getColor(key_walletStakingText2);
+            case "wallet_staking_earned": return getColor(key_wallet_staking_earned);
+            case "walletStakingEarnedGradient": return getColor(key_walletStakingEarnedGradient);
+            case "chat_topicPill": return getColor(key_chat_topicPill);
+            default: return 0;
+        }
+    }
+
+    /**
+     * Registers an appended key: custom themes that do not set it fall back to {@code fallbackKey},
+     * and the default theme uses the fallback key's default colour. Both are needed because
+     * {@link #getColor(int, boolean[], boolean)} returns {@link #getDefaultColor(int)} directly
+     * for the default theme without consulting {@code fallbackKeys}.
+     */
+    private static void registerFallbackColor(int key, int fallbackKey) {
+        fallbackKeys.put(key, fallbackKey);
+        defaultColors[key] = defaultColors[fallbackKey];
     }
 
     public static int getColor(int key, boolean[] isDefault) {
