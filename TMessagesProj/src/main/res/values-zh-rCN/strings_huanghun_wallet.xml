@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="WalletOfficialTopUp">官方充值</string>
+    <string name="WalletLocalTopUp">本地充值</string>
+    <string name="WalletLocalSend">本地发送</string>
+    <string name="WalletOfficialSend">官方发送</string>
+    <string name="WalletLocalTopUpHint">请输入 TON 数量</string>
+    <string name="WalletLocalTopUpInvalid">请输入大于 0 的数量，单次最多 1,000,000 TON，最多 9 位小数</string>
+    <string name="WalletLocalTopUpDone">本地余额已充值</string>
+    <string name="WalletLocalInsufficientFunds">本地余额不足</string>
+    <string name="WalletLocalRecord">本地记录</string>
+    <string name="WalletLocalRecordInfo">仅自己可见，未上链</string>
+    <string name="GiftLocalBuy">本地购买</string>
+    <string name="GiftLocalBought">已加入你的礼物（本地记录）</string>
+    <string name="GiftLocalSent">礼物已赠送（本地记录）</string>
+    <string name="GiftLocalPremiumSent">高级版已赠送（本地记录）</string>
+    <string name="GiftLocalStarsNotEnough">本地星星不足</string>
+</resources>
+

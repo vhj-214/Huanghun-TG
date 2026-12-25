@@ -38,6 +38,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -810,27 +811,24 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         addFundsButton.setText(LocaleController.getString(R.string.WalletAddFunds));
         buttonsContainer.addView(addFundsButton, LayoutHelper.createLinear(0, 48, 1.0f, 0, 0, 4, 0));
         addFundsButton.setOnClickListener(v -> {
-            openWalletQRAlert(getContext(), currentAccount, getResourceProvider());
+            // Huanghun: official top-up is the QR receive sheet unchanged; local
+            // top-up credits the on-device ledger (WalletLocalLedger).
+            showTopUpChoiceSheet();
         });
 
         sendButton = new ButtonWithCounterView(context, resourceProvider).setRound();
         sendButton.setText(LocaleController.getString(R.string.WalletSend));
         sendButton.setEnabled(GramWallet.getInstance(currentAccount).canSend());
         sendButton.setOnClickListener(v -> {
-            final GramWallet wallet = GramWallet.getInstance(currentAccount);
             if (sendButton.isLoading()) return;
-            sendButton.setLoading(true);
-            wallet.makeSureSecretPhraseBackedUpLocally(false, false, error -> {
-                sendButton.setLoading(false);
-                if ("NO_LOCAL_BACKUP".equalsIgnoreCase(error)) {
-                    presentFragment(new WalletImportFragment().setMatchPublicKey(wallet.getPublicKey()));
-                    return;
-                } else if (error != null) {
-                    BulletinFactory.of(WalletActivity.this).showForError(error);
-                    return;
-                }
-                presentFragment(new WalletSendSelectSender());
-            });
+            if (WalletLocalLedger.getBalance(currentAccount) > 0) {
+                // The card total merges chain + local for display, but one send
+                // spends one ledger: official spends the chain balance, local
+                // spends the on-device ledger through the same official flow.
+                showSendChoiceSheet();
+            } else {
+                openOfficialSend();
+            }
         });
         buttonsContainer.addView(sendButton, LayoutHelper.createLinear(0, 48, 1.0f, 4, 0, 0, 0));
         updateButtonColors(card.getStickerStyle());
@@ -2216,6 +2214,137 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         });
     }
 
+
+    /** Official send: the existing secret-phrase check, then recipient selection. */
+    private void openOfficialSend() {
+        final GramWallet wallet = GramWallet.getInstance(currentAccount);
+        if (sendButton.isLoading()) return;
+        sendButton.setLoading(true);
+        wallet.makeSureSecretPhraseBackedUpLocally(false, false, error -> {
+            sendButton.setLoading(false);
+            if ("NO_LOCAL_BACKUP".equalsIgnoreCase(error)) {
+                presentFragment(new WalletImportFragment().setMatchPublicKey(wallet.getPublicKey()));
+                return;
+            } else if (error != null) {
+                BulletinFactory.of(WalletActivity.this).showForError(error);
+                return;
+            }
+            presentFragment(new WalletSendSelectSender());
+        });
+    }
+
+    /** Two-button choice sheet in the wallet's own sheet style. */
+    private void showChoiceSheet(CharSequence firstText, Runnable first, CharSequence secondText, Runnable second) {
+        final Context context = getContext();
+        if (context == null) return;
+        final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, getResourceProvider());
+        final LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(16), dp(16), dp(16), dp(16) + AndroidUtilities.navigationBarHeight);
+        final ButtonWithCounterView firstButton = new ButtonWithCounterView(context, getResourceProvider()).setRound();
+        firstButton.setText(firstText);
+        layout.addView(firstButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 0, 0, 12));
+        final ButtonWithCounterView secondButton = new ButtonWithCounterView(context, getResourceProvider()).setRound();
+        secondButton.setText(secondText);
+        layout.addView(secondButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        builder.setCustomView(layout);
+        final BottomSheet sheet = builder.create();
+        firstButton.setOnClickListener(v -> {
+            sheet.dismiss();
+            first.run();
+        });
+        secondButton.setOnClickListener(v -> {
+            sheet.dismiss();
+            second.run();
+        });
+        sheet.show();
+    }
+
+    private void showTopUpChoiceSheet() {
+        showChoiceSheet(
+                LocaleController.getString(R.string.WalletOfficialTopUp),
+                () -> openWalletQRAlert(getContext(), currentAccount, getResourceProvider()),
+                LocaleController.getString(R.string.WalletLocalTopUp),
+                () -> showLocalTopUpSheet(getContext(), currentAccount, getResourceProvider(), () -> {
+                    update();
+                    updateHistory(true);
+                }));
+    }
+
+    private void showSendChoiceSheet() {
+        showChoiceSheet(
+                LocaleController.getString(R.string.WalletOfficialSend),
+                this::openOfficialSend,
+                LocaleController.getString(R.string.WalletLocalSend),
+                () -> presentFragment(new WalletSendSelectSender().setLocalMode(true)));
+    }
+
+    /**
+     * Local top-up: type a TON amount, confirm, and the on-device ledger is
+     * credited. Also used from the send screen's insufficient-funds link.
+     */
+    public static void showLocalTopUpSheet(Context context, int currentAccount,
+                                           Theme.ResourcesProvider resourcesProvider, Runnable onDone) {
+        if (context == null) return;
+        final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, resourcesProvider);
+        final LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(24), dp(20), dp(24), dp(16) + AndroidUtilities.navigationBarHeight);
+
+        final TextView title = new TextView(context);
+        title.setText(LocaleController.getString(R.string.WalletLocalTopUp));
+        ThemeBind.textColor(title, Theme.key_dialogTextBlack, resourcesProvider);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
+        title.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
+        layout.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 16));
+
+        final EditTextBoldCursor editText = new EditTextBoldCursor(context);
+        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        ThemeBind.textColor(editText, Theme.key_dialogTextBlack, resourcesProvider);
+        ThemeBind.hintTextColor(editText, Theme.key_dialogTextHint, resourcesProvider);
+        editText.setHint(LocaleController.getString(R.string.WalletLocalTopUpHint));
+        editText.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        editText.setSingleLine(true);
+        ThemeBind.lineColors(editText, Theme.key_windowBackgroundWhiteInputField,
+                Theme.key_windowBackgroundWhiteInputFieldActivated, Theme.key_text_RedRegular, resourcesProvider);
+        editText.setBackground(null);
+        editText.setPadding(0, dp(10), 0, dp(10));
+        layout.addView(editText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
+
+        final TextView errorView = new TextView(context);
+        errorView.setText(LocaleController.getString(R.string.WalletLocalTopUpInvalid));
+        ThemeBind.textColor(errorView, Theme.key_text_RedRegular, resourcesProvider);
+        errorView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        errorView.setVisibility(View.GONE);
+        layout.addView(errorView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+
+        final ButtonWithCounterView confirmButton = new ButtonWithCounterView(context, resourcesProvider).setRound();
+        confirmButton.setText(LocaleController.getString(R.string.Confirm));
+        layout.addView(confirmButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+
+        builder.setCustomView(layout);
+        final BottomSheet sheet = builder.create();
+        confirmButton.setOnClickListener(v -> {
+            final long nanos = WalletLocalLedger.parseTopUpNanos(editText.getText().toString());
+            if (nanos <= 0 || WalletLocalLedger.topUp(currentAccount, nanos) == null) {
+                errorView.setVisibility(View.VISIBLE);
+                AndroidUtilities.shakeViewSpring(editText);
+                return;
+            }
+            AndroidUtilities.hideKeyboard(editText);
+            if (onDone != null) onDone.run();
+            BulletinFactory.of(sheet.topBulletinContainer, resourcesProvider)
+                    .createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.WalletLocalTopUpDone))
+                    .show();
+            AndroidUtilities.runOnUIThread(sheet::dismiss, 900);
+        });
+        sheet.setOnShowListener(dialog -> {
+            editText.requestFocus();
+            AndroidUtilities.showKeyboard(editText);
+        });
+        sheet.show();
+    }
+
     public static void openWalletQRAlert(Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
         if (!MessagesController.getInstance(currentAccount).config.walletAvailable.get()
                 || !WalletEngine2.isNativeAvailable()) {
@@ -3178,6 +3307,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             };
             final Runnable[] cancelFetchFee = new Runnable[1];
             final Runnable fetchFee = () -> {
+                // A local send has no network fee and must not be emulated.
+                if (WalletLocalLedger.isLocal(T)) return;
                 if (cancelFetchFee[0] != null) cancelFetchFee[0].run();
                 final Utilities.Callback2<TL_wallet.walletTransaction, String> onFee = (t, error) -> {
                     cancelFetchFee[0] = null;
@@ -3510,7 +3641,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 addStakingRows(context, currentAccount, table, t, resourceProvider);
             }
 
-            if (t.peer instanceof TL_wallet.walletTransactionPeerUser || t.peer instanceof TL_wallet.walletTransactionPeerChannel || t.peer instanceof TL_wallet.walletTransactionPeerAddress) {
+            if ((t.peer instanceof TL_wallet.walletTransactionPeerUser || t.peer instanceof TL_wallet.walletTransactionPeerChannel || t.peer instanceof TL_wallet.walletTransactionPeerAddress)
+                    && !(WalletLocalLedger.isLocal(t) && TextUtils.isEmpty(t.peer.address))) {
                 final TL_wallet.WalletTransactionPeer peer = t.peer;
                 final boolean hasRecipientUser = peer instanceof TL_wallet.walletTransactionPeerUser && MessagesController.getInstance(currentAccount).getUser(peer.user_id) != null && !UserObject.isService(peer.user_id);
                 final boolean showAddressSend = onSend == null && !hasRecipientUser && TextUtils.isEmpty(peer.domain) && !TextUtils.isEmpty(peer.address);
@@ -3562,6 +3694,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
             if (t.date != 0) {
                 table.addRow(LocaleController.getString(R.string.WalletDate), LocaleController.formatShortDateTime(t.date));
+            }
+            if (WalletLocalLedger.isLocal(t)) {
+                table.addRow(LocaleController.getString(R.string.WalletLocalRecord),
+                        LocaleController.getString(R.string.WalletLocalRecordInfo));
             }
         };
 
@@ -3794,14 +3930,22 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     private void update() {
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         updateWalletTopPanel();
-        sendButton.setEnabled(wallet.isReady() && wallet.canSend());
+        final long localBalance = WalletLocalLedger.getBalance(currentAccount);
+        sendButton.setEnabled(localBalance > 0 || wallet.isReady() && wallet.canSend());
         if (!wallet.isReady()) {
-            balanceView.setText(loading(0));
-            usdBalanceView.setText(loading(1));
+            if (localBalance > 0) {
+                // The local ledger is usable before the chain wallet loads.
+                updateBalance(localBalance);
+            } else {
+                balanceView.setText(loading(0));
+                usdBalanceView.setText(loading(1));
+            }
             return;
         }
 
-        updateBalance(wallet.getBalance());
+        // Display merges chain + local; the ledgers themselves stay separate
+        // and each send flow validates against its own balance.
+        updateBalance(WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance()));
         GramWalletStaking.getInstance(currentAccount).load(false);
         updateStaking();
         if (nftsList != null && !nftsList.isLoaded() && !nftsList.isLoading() && nftsList.getError() == null) {
@@ -4138,10 +4282,17 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     private void fillTransactions(ArrayList<UItem> items, UniversalAdapter adapter) {
         // Keep one background while transaction rows animate in and out.
         adapter.whiteSectionStart();
-        final boolean hasTransactions = transactionsList != null && !transactionsList.allTransactions.isEmpty();
+        // Local ledger rows are mixed in here, at display time only: they are
+        // never merged into GramWallet's server history, so a history reload
+        // can neither drop nor duplicate them.
+        final ArrayList<TL_wallet.walletTransaction> rows = new ArrayList<>();
+        if (transactionsList != null) rows.addAll(transactionsList.allTransactions);
+        rows.addAll(WalletLocalLedger.transactions(currentAccount));
+        rows.sort((a, b) -> Integer.compare(b.date, a.date));
+        final boolean hasTransactions = !rows.isEmpty();
         if (hasTransactions) {
-            for (int i = 0; i < transactionsList.allTransactions.size(); i++) {
-                items.add(TransactionCell.Factory.of(transactionsList.allTransactions.get(i), transactionsList.addressFormatter));
+            for (int i = 0; i < rows.size(); i++) {
+                items.add(TransactionCell.Factory.of(rows.get(i), transactionsList.addressFormatter));
             }
         }
         if (transactionsList != null && (transactionsList.isLoading() || !transactionsList.hasEndReached())) {

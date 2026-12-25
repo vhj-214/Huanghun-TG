@@ -77,11 +77,18 @@ public class WalletSendSelectSender extends UniversalFragment {
 
     private static final int CAMERA_PERMISSION_REQUEST_CODE = 44;
 
+    private boolean localMode;
     private TL_wallet.nftItem collectible;
     private String sourceAddress;
     private boolean selectingRecipient;
     private Runnable cancelEmulation;
     private boolean destroyed;
+
+    /** Local send: same recipient selection, the amount screen spends the on-device ledger. */
+    public WalletSendSelectSender setLocalMode(boolean localMode) {
+        this.localMode = localMode;
+        return this;
+    }
 
     public WalletSendSelectSender setCollectible(TL_wallet.nftItem collectible) {
         this.collectible = collectible;
@@ -106,7 +113,9 @@ public class WalletSendSelectSender extends UniversalFragment {
 
     private void selectRecipient(TLRPC.User user, String address) {
         if (collectible == null) {
-            presentFragment(user != null ? new WalletSendEnterAmount(user) : new WalletSendEnterAmount(address).setRecipientDomain(TextUtils.equals(address, validAddress) ? recipientDomain : null));
+            presentFragment(user != null
+                    ? new WalletSendEnterAmount(user).setLocalMode(localMode)
+                    : new WalletSendEnterAmount(address).setRecipientDomain(TextUtils.equals(address, validAddress) ? recipientDomain : null).setLocalMode(localMode));
             return;
         }
         if (selectingRecipient) return;

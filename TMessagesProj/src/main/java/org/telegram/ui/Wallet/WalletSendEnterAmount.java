@@ -847,6 +847,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         }
     }
 
+    private boolean localMode;
     private TL_wallet.walletUserAddress recipient;
     private TLRPC.User recipientUser;
     private String recipientAddress;
@@ -949,8 +950,9 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         loadingRecipient = true;
         GramWallet.getInstance(currentAccount).resolveWallet(user, true, (w, error) -> {
             loadingRecipient = false;
-            if (TextUtils.equals(error, "WALLET_USER_UNAVAILABLE")) {
-                // server shows alert already
+            if (TextUtils.equals(error, "WALLET_USER_UNAVAILABLE") && !localMode) {
+                // server shows alert already; a local send needs no official
+                // wallet on the recipient's side, it only records the user
                 finishFragment();
                 return;
             }
@@ -990,6 +992,13 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
             updateAmount();
             updateAddressInfo();
         });
+    }
+
+    /** Local send: same screens and steps, spent from the on-device ledger. */
+    public WalletSendEnterAmount setLocalMode(boolean localMode) {
+        this.localMode = localMode;
+        if (localMode) fee = 0;
+        return this;
     }
 
     public WalletSendEnterAmount setRecipientDomain(String domain) {
@@ -1425,7 +1434,12 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
                 sb.setSpan(new ClickableSpan() {
                     @Override
                     public void onClick(@NonNull View view) {
-                        WalletActivity.openWalletQRAlert(getContext(), currentAccount, getResourceProvider());
+                        if (localMode) {
+                            WalletActivity.showLocalTopUpSheet(getContext(), currentAccount, getResourceProvider(),
+                                    WalletSendEnterAmount.this::updateAmount);
+                        } else {
+                            WalletActivity.openWalletQRAlert(getContext(), currentAccount, getResourceProvider());
+                        }
                     }
                     @Override
                     public void updateDrawState(@NonNull TextPaint ds) {
@@ -1448,6 +1462,11 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
     }
 
     private void loadFee() {
+        if (localMode) {
+            fee = 0;
+            updateBalance();
+            return;
+        }
         if (!WalletEngine2.isValidRecipientAddress(getAddress())) return;
 
         fee = -1;
@@ -1924,9 +1943,10 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         }
 
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
-        final long balance = wallet.getBalance();
+        final long balance = localMode ? WalletLocalLedger.getBalance(currentAccount) : wallet.getBalance();
         final long amount = getGramNanoAmount();
-        final long minAmount = MessagesController.getInstance(currentAccount).config.walletTransferMinNanos.get();
+        final long minAmount = localMode ? 0
+                : MessagesController.getInstance(currentAccount).config.walletTransferMinNanos.get();
         if (amount > 0 && amount < minAmount) {
             final String minimum = inputInCurrency
                     ? formatCurrencyInput(minAmount, getCurrencyPerGram())
@@ -1937,8 +1957,8 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
             return;
         }
         final boolean valid = (
-            WalletEngine2.isValidRecipientAddress(getAddress())
-            && !loadingRecipient
+            (localMode ? recipientUser != null || WalletEngine2.isValidRecipientAddress(getAddress())
+                       : WalletEngine2.isValidRecipientAddress(getAddress()) && !loadingRecipient)
             && amount > 0
             && amount <= balance
         );
@@ -1992,7 +2012,19 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         if (!sendButton.isEnabled() || sendButton.isLoading()) return;
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         long _amount = getGramNanoAmount();
-        final long balance = wallet.getBalance();
+        final long balance = localMode ? WalletLocalLedger.getBalance(currentAccount) : wallet.getBalance();
+        if (localMode) {
+            if (_amount <= 0 || recipientUser == null && !WalletEngine2.isValidRecipientAddress(getAddress())) {
+                return;
+            }
+            if (_amount > balance) {
+                BotWebViewVibrationEffect.APP_ERROR.vibrate();
+                AndroidUtilities.shakeViewSpring(insufficientFundsView, shakeDp = -shakeDp);
+                return;
+            }
+            sendLocally(_amount);
+            return;
+        }
         if (loadingRecipient || !WalletEngine2.isValidRecipientAddress(getAddress()) || _amount <= 0) {
             return;
         }
@@ -2098,6 +2130,49 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
                 });
             }
         }
+    }
+
+
+    /**
+     * Local send, official steps: the same confirmation sheet as an official
+     * address send, then back to the wallet with the same landing animation
+     * and a history row. Confirming only debits the on-device ledger and
+     * records the entry: nothing is signed or broadcast, and the recipient
+     * is not notified. The sheet labels the record as local-only.
+     */
+    private void sendLocally(long amount) {
+        hideAmountKeyboard();
+        sendButton.setLoading(true);
+        queuedTransaction = null;
+        final TL_wallet.walletTransaction transaction = new TL_wallet.walletTransaction();
+        transaction.id = WalletLocalLedger.LOCAL_ID_PREFIX + "preview";
+        transaction.peer = GramWallet.createRecipientPeer(recipientUser, recipientAddress, recipientDomain);
+        transaction.comment = comment;
+        transaction.comment_encrypted = false;
+        transaction.date = getConnectionsManager().getCurrentTime();
+        transaction.fee = 0;
+        transaction.amount = amount;
+        AndroidUtilities.hideKeyboard(amountEdit);
+        WalletActivity.openTransactionSheet(getContext(), getCurrentAccount(), transaction, (sheetComment, sheetEncrypted, done) -> {
+            final WalletLocalLedger.Entry entry = WalletLocalLedger.send(
+                    currentAccount, amount,
+                    recipientUser != null ? recipientUser.id : 0,
+                    recipientUser != null ? org.telegram.messenger.UserObject.getUserName(recipientUser) : null,
+                    recipientAddress, recipientDomain, sheetComment);
+            if (entry == null) {
+                done.run(LocaleController.getString(R.string.WalletLocalInsufficientFunds));
+                return;
+            }
+            queuedTransaction = WalletLocalLedger.toTransaction(entry);
+            done.run(null);
+            if (fragmentView != null) fragmentView.postDelayed(this::returnToWallet, 220);
+        }, (updatedComment, updatedEncrypted) -> {
+            comment = updatedComment;
+            commentView.setText(comment);
+            commentView.setVisibility(TextUtils.isEmpty(comment) ? View.GONE : View.VISIBLE);
+            updateCenterBottom();
+        }, null, null, getResourceProvider());
+        AndroidUtilities.runOnUIThread(() -> sendButton.setLoading(false), 1000);
     }
 
     private void returnToChat() {
@@ -2208,9 +2283,11 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
             return;
         }
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
-        balanceView.setText(LocaleController.formatSpannable(R.string.WalletBalanceAmount, GramWallet.formatGramsBalanceWithUnit(wallet.getBalance(), false)));
+        balanceView.setText(LocaleController.formatSpannable(R.string.WalletBalanceAmount,
+                GramWallet.formatGramsBalanceWithUnit(localMode ? WalletLocalLedger.getBalance(currentAccount) : wallet.getBalance(), false)));
         hasEnteredAmount |= amountEdit != null && !TextUtils.isEmpty(amountEdit.getText());
-        final boolean showFee = !(wallet.isGaslessAvailable() && !GramWallet.addressEquals(wallet.getAddress(), getAddress())) && hasEnteredAmount;
+        final boolean showFee = !localMode
+                && !(wallet.isGaslessAvailable() && !GramWallet.addressEquals(wallet.getAddress(), getAddress())) && hasEnteredAmount;
         if (showFee) {
             if (fee >= 0) {
                 feeView.setText(LocaleController.formatSpannable(R.string.WalletNetworkFeeAmount, GramWallet.formatGramsWithUnit(fee)));
