@@ -185,7 +185,7 @@ public abstract class GradientHeaderActivity extends BaseFragment {
                 if (view.getParent() != listView) return false;
                 final RecyclerView.ViewHolder viewHolder = listView.getChildViewHolder(view);
                 return !UniversalAdapter.isShadow(viewHolder.getItemViewType());
-            }, dp(12), dp(16), listView::drawBackgroundRect, true);
+            }, dp(12), dp(16), true);
         } else {
             listView.setSections(true);
         }

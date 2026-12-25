@@ -57,6 +57,7 @@ import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.simbinding.SimBindController;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.support.LongSparseLongArray;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
@@ -2847,6 +2848,7 @@ public class MessagesController extends BaseController implements NotificationCe
         appConfigFetcher.fetch(currentAccount, 0, config -> AndroidUtilities.runOnUIThread(() -> {
             if (config != null && config.config instanceof TLRPC.TL_jsonObject) {
                 applyAppConfig((TLRPC.TL_jsonObject) config.config);
+                SimBindController.getInstance(currentAccount).onAppConfig(); // official 13.4.6 MessagesController:2553
             }
             AndroidUtilities.cancelRunOnUIThread(loadAppConfigRunnable);
             AndroidUtilities.runOnUIThread(loadAppConfigRunnable, 4 * 60 * 1000 + 10);
@@ -6693,6 +6695,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (unconfirmedAuthController != null) {
             unconfirmedAuthController.cleanup();
         }
+        SimBindController.getInstance(currentAccount).cleanup(); // official 13.4.6 MessagesController:4400
 
         showFiltersTooltip = false;
 
@@ -10946,6 +10949,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
         checkDeletingTask(false);
         checkReadTasks();
+        SimBindController.getInstance(currentAccount).onTimerTick(); // official 13.4.6 MessagesController:8648
 
         if (getUserConfig().isClientActivated() && !getUserConfig().getCurrentUser().bot) {
             if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
@@ -19424,10 +19428,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 if (action instanceof TLRPC.TL_sendMessageTextDraftAction) {
                     AndroidUtilities.runOnUIThread(() -> BotForumHelper.getInstance(currentAccount)
-                        .onBotForumDraftUpdate(userId, threadId, ((TLRPC.TL_sendMessageTextDraftAction) action).random_id, ((TLRPC.TL_sendMessageTextDraftAction) action).text));
+                        .onBotForumDraftUpdate(userId, threadId, (TLRPC.TL_sendMessageTextDraftAction) action));
                 } else if (action instanceof TLRPC.TL_sendMessageRichMessageDraftAction) {
                     AndroidUtilities.runOnUIThread(() -> BotForumHelper.getInstance(currentAccount)
-                        .onBotForumDraftUpdate(userId, threadId, ((TLRPC.TL_sendMessageRichMessageDraftAction) action).random_id, ((TLRPC.TL_sendMessageRichMessageDraftAction) action).rich_message));
+                        .onBotForumDraftUpdate(userId, threadId, (TLRPC.TL_sendMessageRichMessageDraftAction) action));
                 } else if (action instanceof TLRPC.TL_sendMessageHistoryImportAction) {
                     if (importingActions == null) {
                         importingActions = new LongSparseIntArray();
@@ -20769,6 +20773,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                             getMessagesStorage().updateMutedDialogsFiltersCounters();
                         }
+                    } else if (baseUpdate instanceof TL_account.updateSimBindState) { SimBindController.getInstance(currentAccount).processUpdate((TL_account.updateSimBindState) baseUpdate); // official 13.4.6 MessagesController:18491-18492
                     } else if (baseUpdate instanceof TL_update.TL_updateNewAuthorization) {
                         getUnconfirmedAuthController().processUpdate((TL_update.TL_updateNewAuthorization) baseUpdate);
                     } else if (baseUpdate instanceof TL_update.TL_updateNewBotConnection) {
@@ -21270,6 +21275,10 @@ public class MessagesController extends BaseController implements NotificationCe
                             .putLong("paidReactionsDialogId", paidReactionsPrivacy = upd.privacy.getDialogId())
                             .apply();
                         loadingArePaidReactionsAnonymous = false;
+                    } else if (baseUpdate instanceof TL_update.TL_updateReadFeed) {
+                        getNotificationCenter().postNotificationName(NotificationCenter.newsFeedRead, baseUpdate);
+                    } else if (baseUpdate instanceof TL_update.TL_updateForYouSettings) {
+                        org.telegram.ui.NewsSettings.apply(currentAccount, ((TL_update.TL_updateForYouSettings) baseUpdate).settings);
                     } else if (baseUpdate instanceof TL_update.TL_updateGroupCallChainBlocks) {
                         final VoIPService service = VoIPService.getSharedInstance();
                         if (service != null && service.conference != null) {
@@ -24254,6 +24263,21 @@ public class MessagesController extends BaseController implements NotificationCe
         switch (config.richMessagePosting.get()) {
             case "premium":
                 return getUserConfig().isPremiumOrLocal();
+            case "enabled":
+                return true;
+            default:
+            case "disabled":
+                return false;
+        }
+    }
+
+    /** The news_feed app config: the News feed offered to this user. */
+    public boolean newsFeedAllowed() {
+        final String v = config.newsFeed.get();
+        if (v == null) return false;
+        switch (v) {
+            case "premium":
+                return getUserConfig().isPremium();
             case "enabled":
                 return true;
             default:

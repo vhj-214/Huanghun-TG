@@ -130,10 +130,34 @@ public final class BulletinFactory {
         }
     }
 
+    public static String errorText(String code) {
+        if ("STARGIFT_ALREADY_TRANSFERRED".equals(code)) {
+            return LocaleController.getString(R.string.GiftErrorAlreadyTransferred);
+        }
+        return LocaleController.formatString(R.string.UnknownErrorCode, code);
+    }
+
+    public static void showError(String error) {
+        if (!LaunchActivity.isActive) return;
+        global().createErrorBulletin(errorText(error)).show();
+    }
+
+    public static void showError(String error, FrameLayout topContainer, Theme.ResourcesProvider resourcesProvider) {
+        if (!LaunchActivity.isActive) return;
+        if (topContainer == null) {
+            showError(error);
+            return;
+        }
+        Bulletin bulletin = of(topContainer, resourcesProvider)
+                .createErrorBulletin(errorText(error));
+        bulletin.hideAfterBottomSheet = false;
+        bulletin.show();
+    }
+
     public static void showError(TLRPC.TL_error error) {
         if (!LaunchActivity.isActive) return;
         if (error != null && error.code == 406) return;
-        global().createErrorBulletin(LocaleController.formatString(R.string.UnknownErrorCode, error.text)).show();
+        global().createErrorBulletin(errorText(error.text)).show();
     }
 
     public enum FileType {

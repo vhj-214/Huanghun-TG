@@ -3581,10 +3581,38 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             float roundRadius,
             boolean topPadding
     ) {
-        setSections(isSectionView, isViewTypeSection, padding, roundRadius, this::drawBackgroundRect, topPadding);
+        setSectionsInternal(isSectionView, isViewTypeSection, padding, roundRadius, this::drawBackgroundRect, topPadding);
     }
 
-    private void setSections(
+    /**
+     * Huanghun liquid-glass sections: the official {@link #setSections(Utilities.CallbackReturn, int, float, boolean)}
+     * followed by {@link #setSectionsBackgroundDrawer}, in one call. A null drawer keeps the default cards.
+     */
+    public void setSections(
+            Utilities.CallbackReturn<View, Boolean> isSectionView,
+            int padding,
+            float roundRadius,
+            @Nullable Utilities.Callback5<Canvas, RectF, Float, Float, Float> drawSectionBackground,
+            boolean topPadding
+    ) {
+        setSections(isSectionView, padding, roundRadius, topPadding);
+        setSectionsBackgroundDrawer(drawSectionBackground);
+    }
+
+    /** As above, with an explicit view-type section predicate (e.g. UniversalAdapter shadows). */
+    public void setSections(
+            Utilities.CallbackReturn<View, Boolean> isSectionView,
+            Utilities.CallbackReturn<Integer, Boolean> isViewTypeSection,
+            int padding,
+            float roundRadius,
+            @Nullable Utilities.Callback5<Canvas, RectF, Float, Float, Float> drawSectionBackground,
+            boolean topPadding
+    ) {
+        setSections(isSectionView, isViewTypeSection, padding, roundRadius, topPadding);
+        setSectionsBackgroundDrawer(drawSectionBackground);
+    }
+
+    private void setSectionsInternal(
             Utilities.CallbackReturn<View, Boolean> isSectionView,
             Utilities.CallbackReturn<Integer, Boolean> isViewTypeSection,
             int padding,

@@ -58,7 +58,6 @@ import org.telegram.ui.ActionBar.AdjustPanLayoutHelper;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ChatMessageCell;
-import org.telegram.ui.Cells.ChatMessageTransitionParams;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.BulletinFactory;
@@ -1709,7 +1708,7 @@ public class MessageSendPreview extends Dialog implements NotificationCenter.Not
             mainMessageCell.isForumGeneral = destCell.isForumGeneral;
             mainMessageCell.setMessageObject(cell.getMessageObject(), null, cell.isPinnedBottom(), cell.isPinnedTop(), cell.isFirstInChat());
 
-            final ChatMessageTransitionParams params = mainMessageCell.getTransitionParams();
+            final ChatMessageCell.TransitionParams params = mainMessageCell.getTransitionParams();
             params.animateChange = mainMessageCell.getTransitionParams().animateChange();
             params.animateChangeProgress = 0f;
 

@@ -921,6 +921,16 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         }
         return this;
     }
+    private Runnable onAlwaysChanged;
+
+    /** [AI-ALWAYS] Called after the per-chat "Always use in this chat" setting was turned on / off / changed
+     *  (the composer updates its send button). The Huanghun sheet does not have the Always cell yet, so nothing
+     *  fires this for now; the callback is kept so the composer wiring stays as in the official EnterView. */
+    public AIEditorAlert setOnAlwaysChanged(Runnable r) {
+        onAlwaysChanged = r;
+        return this;
+    }
+
     public AIEditorAlert setOnUse(Utilities.Callback<CharSequence> onUse) {
         this.onUseListener = onUse;
         return this;

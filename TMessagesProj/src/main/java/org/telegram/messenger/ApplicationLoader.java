@@ -45,6 +45,7 @@ import com.Huanghun.HuanghunDefaultSettings;
 import com.Huanghun.HuanghunProxySubscription;
 
 import org.json.JSONObject;
+import org.telegram.messenger.simbinding.SimBindController;
 import org.telegram.messenger.voip.VideoCapturerDevice;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -408,6 +409,7 @@ public class ApplicationLoader extends Application {
                 super.onActivityStarted(activity);
                 if (wasInBackground) {
                     ensureCurrentNetworkGet(true);
+                    SimBindController.onAppForeground(); // official 13.4.6 ApplicationLoader:355
                     AndroidUtilities.runOnUIThread(() -> {
                         tw.nekomimi.nekogram.helpers.SettingsBackupHelper.restoreAllPendingAccounts();
                         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
@@ -415,6 +417,15 @@ public class ApplicationLoader extends Application {
                         }
                         tw.nekomimi.nekogram.helpers.HuanghunSignInScheduler.scheduleAll();
                     }, 1200);
+                }
+            }
+
+            @Override
+            public void onActivityStopped(Activity activity) {
+                final boolean wasInBackground = isBackground();
+                super.onActivityStopped(activity);
+                if (!wasInBackground && isBackground()) {
+                    SimBindController.onAppBackground(); // official 13.4.6 ApplicationLoader:364
                 }
             }
         };

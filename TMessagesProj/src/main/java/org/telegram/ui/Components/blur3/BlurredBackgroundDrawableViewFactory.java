@@ -1,5 +1,6 @@
 package org.telegram.ui.Components.blur3;
 
+import android.graphics.Canvas;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,17 +10,26 @@ import androidx.annotation.Nullable;
 import org.telegram.messenger.LiteMode;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableRenderNode;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableSource;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.source.BlurredBackgroundSource;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
+import org.telegram.utils.glass.source.GlassSource;
 
 import me.vkryl.core.reference.ReferenceList;
 
 public class BlurredBackgroundDrawableViewFactory {
 
-    /** Official glass-source hook; legacy factories do not need to implement it. */
+    /**
+     * Official glass-source hook: a {@link GlassSource} that makes its own drawables (e.g. render-node
+     * ones it keeps track of, so the liquid-glass lens can bend them), instead of a canvas-drawn source.
+     */
     public interface DrawableOwner {
-        void attachDrawable(BlurredBackgroundDrawable drawable);
+        BlurredBackgroundDrawable createDrawable();
+
+        /** A drawable made with several sources, this one among them: to be kept track of as its own ones. */
+        default void attachDrawable(BlurredBackgroundDrawable drawable) {
+        }
     }
 
     private final BlurredBackgroundSource source;
@@ -28,9 +38,38 @@ public class BlurredBackgroundDrawableViewFactory {
         this.source = source;
     }
 
+    /** Official signature: a glass source, adapted onto the legacy blur3 source this factory draws. */
+    public BlurredBackgroundDrawableViewFactory(GlassSource source) {
+        this(adapt(source));
+    }
+
     public BlurredBackgroundDrawableViewFactory(ViewPositionWatcher watcher, ViewGroup parent, BlurredBackgroundSource source) {
         this(source);
         setSourceRootView(watcher, parent);
+    }
+
+    public BlurredBackgroundDrawableViewFactory(ViewPositionWatcher watcher, ViewGroup parent, GlassSource source) {
+        this(source);
+        setSourceRootView(watcher, parent);
+    }
+
+    private static BlurredBackgroundSource adapt(GlassSource source) {
+        return new BlurredBackgroundSource() {
+            @Override
+            public BlurredBackgroundDrawable createDrawable() {
+                if (source instanceof DrawableOwner) {
+                    return ((DrawableOwner) source).createDrawable();
+                }
+                return new BlurredBackgroundDrawableSource(this);
+            }
+
+            @Override
+            public void draw(Canvas canvas, float left, float top, float right, float bottom) {
+                if (source != null) {
+                    source.draw(canvas, left, top, right, bottom);
+                }
+            }
+        };
     }
 
     public void setSourceRootView(ViewPositionWatcher watcher, ViewGroup parent) {

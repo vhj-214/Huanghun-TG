@@ -568,6 +568,16 @@ public class RLottieDrawable extends BitmapDrawable implements Animatable, Bitma
         this.onAnimationEndListener = onAnimationEndListener;
     }
 
+    // Official constructors without a name: the Huanghun loader still keys the native animation by name,
+    // so use the resource id as the name (as existing Huanghun call sites do).
+    public RLottieDrawable(int rawRes, int w, int h) {
+        this(rawRes, String.valueOf(rawRes), w, h, true, null);
+    }
+
+    public RLottieDrawable(int rawRes, int w, int h, boolean startDecode, int[] colorReplacement) {
+        this(rawRes, String.valueOf(rawRes), w, h, startDecode, colorReplacement);
+    }
+
     public RLottieDrawable(int rawRes, String name, int w, int h) {
         this(rawRes, name, w, h, true, null);
     }

@@ -1318,6 +1318,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private TL_stories.StoryItem recordReplyingStory;
     private String recordQuickReplyShortcut;
     private int recordQuickReplyShortcutId;
+    private SendMessageChatArguments recordSendMessageChatArguments;
     public short[] recordSamples = new short[1024];
     public long samplesCount;
 
@@ -2242,8 +2243,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         }
     }
 
-    protected boolean isRecordingAudio() {
+    public boolean isRecordingAudio() {
         return recordStartRunnable != null || recordingAudio != null;
+    }
+
+    public int getRecordingGuid() {
+        return recordingGuid;
     }
 
     private boolean isNearToSensor(float value) {
@@ -4760,7 +4765,19 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         }
     }
 
+    // Official SendMessageChatArguments entry point: the legacy Huanghun recording path below still takes the
+    // quick-reply shortcut/id separately, so extract them here and keep the whole arguments for the send params
+    // (welcome-message peer etc., see stopRecording).
+    public void prepareResumedRecording(int currentAccount, MediaDataController.DraftVoice draft, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem replyStory, int guid, SendMessageChatArguments sendMessageChatArguments, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
+        prepareResumedRecording(currentAccount, draft, dialogId, replyToMsg, replyToTopMsg, replyStory, guid,
+            sendMessageChatArguments != null ? sendMessageChatArguments.quickReplyShortcut : null,
+            sendMessageChatArguments != null ? sendMessageChatArguments.quickReplyShortcutId : 0,
+            monoForumPeerId, suggestionParams);
+        recordSendMessageChatArguments = sendMessageChatArguments;
+    }
+
     public void prepareResumedRecording(int currentAccount, MediaDataController.DraftVoice draft, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem replyStory, int guid, String query_shortcut, int query_shortcut_id, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
+        recordSendMessageChatArguments = null; // the official overload above re-sets it after delegating
         manualRecording = false;
         requestRecordAudioFocus(true);
         recordQueue.cancelRunnable(recordStartRunnable);
@@ -5003,7 +5020,17 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         });
     }
 
+    // Official SendMessageChatArguments entry point (see prepareResumedRecording above).
+    public void startRecording(int currentAccount, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem replyStory, int guid, boolean manual, SendMessageChatArguments sendMessageChatArguments, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
+        startRecording(currentAccount, dialogId, replyToMsg, replyToTopMsg, replyStory, guid, manual,
+            sendMessageChatArguments != null ? sendMessageChatArguments.quickReplyShortcut : null,
+            sendMessageChatArguments != null ? sendMessageChatArguments.quickReplyShortcutId : 0,
+            monoForumPeerId, suggestionParams);
+        recordSendMessageChatArguments = sendMessageChatArguments;
+    }
+
     public void startRecording(int currentAccount, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem replyStory, int guid, boolean manual, String quick_shortcut, int quick_shortcut_id, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
+        recordSendMessageChatArguments = null; // the official overload above re-sets it after delegating
         boolean paused = false;
         if (playingMessageObject != null && isPlayingMessage(playingMessageObject) && !isMessagePaused()) {
             paused = true;
@@ -5229,6 +5256,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             params.replyToStoryItem = recordReplyingStory;
                             params.quick_reply_shortcut = recordQuickReplyShortcut;
                             params.quick_reply_shortcut_id = recordQuickReplyShortcutId;
+                            params.sendMessageChatArguments = recordSendMessageChatArguments;
                             params.payStars = payStars;
                             SendMessagesHelper.getInstance(recordingCurrentAccount).sendMessage(params);
                         }

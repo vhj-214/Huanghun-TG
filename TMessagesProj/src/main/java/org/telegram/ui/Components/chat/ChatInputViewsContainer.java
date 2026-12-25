@@ -74,6 +74,15 @@ public class ChatInputViewsContainer extends FrameLayout {
 
 
     public boolean drawInputBackground = true;
+
+    /** [DICTATION] draws the listening / enhancing glow right above the input island's glass. */
+    public interface IslandDrawer {
+        void draw(Canvas canvas, Rect island);
+    }
+
+    public IslandDrawer dictationDrawer; // [DICTATION]
+    public IslandDrawer voiceRimDrawer; // [VOICE-RIM-WAVES] Night: the recording's light pulses along the island's rim
+    public IslandDrawer aiGlowDrawer; // [AI-ALWAYS] subtle Night glint around the island while the AI rewrite runs
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
     // 外壳基础透明度与显示动画透明度分离，避免液态玻璃在动画结束后重新变成实体白色。
@@ -289,6 +298,15 @@ public class ChatInputViewsContainer extends FrameLayout {
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);
+        if (dictationDrawer != null && drawInputBackground) { // [DICTATION] glow above the island's glass, under its content
+            dictationDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+        }
+        if (voiceRimDrawer != null && drawInputBackground) { // [VOICE-RIM-WAVES] the same slot: above the glass, under the content
+            voiceRimDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+        }
+        if (aiGlowDrawer != null && drawInputBackground) { // [AI-ALWAYS]
+            aiGlowDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+        }
 
         if (needDrawInAppKeyboard) {
             underKeyboardBackgroundDrawable.draw(canvas);
@@ -337,10 +355,28 @@ public class ChatInputViewsContainer extends FrameLayout {
         invalidate();
     }
 
+    // Huanghun keeps the fixed glass alpha (inputBubbleBaseAlpha) apart from the show/hide animation alpha;
+    // the official extra alpha (New Voice preview splits the island) is a third multiplier on top of both.
+    private int inputBubbleAnimatedAlpha = 255;
+    private float inputBubbleExtraAlpha = 1f;
+
+    /** Extra multiplier for the input island (New Voice preview splits it into separate islands). */
+    public void setInputBubbleExtraAlpha(float extraAlpha) {
+        if (inputBubbleExtraAlpha != extraAlpha) {
+            inputBubbleExtraAlpha = extraAlpha;
+            applyInputBubbleAlpha();
+            invalidate();
+        }
+    }
+
     public void setInputBubbleAlpha(int alpha) {
+        inputBubbleAnimatedAlpha = Math.max(0, Math.min(255, alpha));
+        applyInputBubbleAlpha();
+    }
+
+    private void applyInputBubbleAlpha() {
         if (blurredBackgroundDrawable != null) {
-            final int animatedAlpha = Math.max(0, Math.min(255, alpha));
-            blurredBackgroundDrawable.setAlpha(Math.round(inputBubbleBaseAlpha * animatedAlpha / 255f));
+            blurredBackgroundDrawable.setAlpha(Math.round(inputBubbleBaseAlpha * inputBubbleAnimatedAlpha / 255f * inputBubbleExtraAlpha));
         }
     }
 

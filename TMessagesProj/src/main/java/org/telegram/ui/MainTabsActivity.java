@@ -509,6 +509,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             o.addChecked(specialAttentionSelected, R.drawable.baseline_favorite_20, "特别关心", () -> setSpecialAttentionTabSelected(true));
             o.addGap();
         }
+        if (getMessagesController().newsFeedAllowed()) {
+            o.add(R.drawable.msg_news, "新闻", () -> presentFragment(new NewsActivity()));
+        }
         o.add(R.drawable.msg_contact_add, getString(R.string.NewContact), () -> {
             new NewContactBottomSheet(this, getContext()).show();
         });

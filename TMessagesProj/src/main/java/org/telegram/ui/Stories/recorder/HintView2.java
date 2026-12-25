@@ -65,6 +65,10 @@ import org.telegram.ui.Components.LinkPath;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.TypefaceSpan;
+import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 
 public class HintView2 extends View {
 
@@ -177,8 +181,54 @@ public class HintView2 extends View {
         return this;
     }
 
+    /* Glass */
+
+    private BlurredBackgroundDrawable glass;
+    // the lens a bit thicker than the tip is round: its break at the tip's axis is too small to see
+    private final float glassThickness = dpf2(5);
+    // the glass is rounder than the plain hint
+    private final float glassExtraRounding = dpf2(2);
+
+    /**
+     * The hint on the glass of the screen. The text stays white: {@link BlurredBackgroundProviderImpl#hint},
+     * unless another style is given.
+     * <p>
+     * Huanghun adaptation: the Huanghun {@link BlurredBackgroundDrawable} has no arrow / even-rim shape (that is
+     * the official GlassDrawable), so the glass covers the hint's body rect and the arrow is the plain
+     * backgroundPaint path drawn under it in {@link #drawBgPath}.
+     */
+    public HintView2 setGlass(BlurredBackgroundDrawableViewFactory factory) {
+        return setGlass(factory, null);
+    }
+
+    public HintView2 setGlass(BlurredBackgroundDrawableViewFactory factory, @Nullable BlurredBackgroundProvider style) {
+        if (factory == null) {
+            glass = null;
+            return this;
+        }
+        glass = factory.create(this, style != null ? style : BlurredBackgroundProviderImpl.hint(null));
+        glass.setCallback(this);
+        glass.setRadius(rounding + glassExtraRounding);
+        glass.setThickness((int) glassThickness);
+        glass.setIntensity(1f);
+        glass.setAlpha(0);
+        pathSet = false;
+        invalidate();
+        return this;
+    }
+
+    private void updateGlassShape() {
+        if (glass == null) {
+            return;
+        }
+        glass.setBounds(Math.round(bounds.left), Math.round(bounds.top), Math.round(bounds.right), Math.round(bounds.bottom));
+    }
+
     public HintView2 setRounding(float roundingDp) {
         this.rounding = dp(roundingDp);
+        if (glass != null) {
+            glass.setRadius(rounding + glassExtraRounding);
+        }
         backgroundPaint.setPathEffect(roundWithCornerEffect ? new CornerPathEffect(rounding) : null);
         if (cutSelectorPaint != null) {
             cutSelectorPaint.setPathEffect(roundWithCornerEffect ? new CornerPathEffect(rounding) : null);
@@ -627,7 +677,9 @@ public class HintView2 extends View {
     }
 
     public HintView2 show() {
-        prepareBlur();
+        if (glass == null) {
+            prepareBlur();
+        }
         if (shown) {
             bounceShow();
         }
@@ -783,6 +835,17 @@ public class HintView2 extends View {
     private long flickerStart;
 
     protected void drawBgPath(Canvas canvas, float alpha) {
+        if (glass != null) {
+            // the arrow (and the body under the glass) in the plain dark fill, the glass body over it
+            final int wasAlpha = backgroundPaint.getAlpha();
+            backgroundPaint.setAlpha((int) (wasAlpha * alpha));
+            canvas.drawPath(path, backgroundPaint);
+            backgroundPaint.setAlpha(wasAlpha);
+            glass.setAlpha(Math.max(1, (int) (0xFF * alpha)));
+            glass.draw(canvas);
+            drawFlicker(canvas);
+            return;
+        }
         if (blurBackgroundPaint != null) {
             canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), 0xFF, Canvas.ALL_SAVE_FLAG);
             canvas.drawPath(path, blurBackgroundPaint);
@@ -801,6 +864,10 @@ public class HintView2 extends View {
         backgroundPaint.setAlpha((int) (wasAlpha * alpha));
         canvas.drawPath(path, backgroundPaint);
         backgroundPaint.setAlpha(wasAlpha);
+        drawFlicker(canvas);
+    }
+
+    private void drawFlicker(Canvas canvas) {
         if (flicker) {
             final int delay = 4, duration = 1000;
             final int gradientWidth = dp(64);
@@ -832,6 +899,10 @@ public class HintView2 extends View {
             invalidate();
         }
         if (showT <= 0) {
+            if (glass != null) {
+                // hidden: nothing to capture under it
+                glass.setAlpha(0);
+            }
             return;
         }
 
@@ -854,6 +925,7 @@ public class HintView2 extends View {
         final float height = innerPadding.top + contentHeight + innerPadding.bottom;
         if (!pathSet || Math.abs(width - pathLastWidth) > 0.1f || Math.abs(height - pathLastHeight) > 0.1f) {
             fillPath(path, pathLastWidth = width, pathLastHeight = height, 0.0f, bounds, boundsWithArrow);
+            updateGlassShape();
             if (flicker) {
                 fillPath(flickerStrokePath, width, height, flickerStrokePathExtrude, flickerBounds, null);
             }
@@ -1071,7 +1143,7 @@ public class HintView2 extends View {
 
     @Override
     protected boolean verifyDrawable(@NonNull Drawable who) {
-        return who == textDrawable || who == selectorDrawable || who == icon || super.verifyDrawable(who);
+        return who == textDrawable || who == selectorDrawable || who == icon || who == glass || super.verifyDrawable(who);
     }
 
     @Override

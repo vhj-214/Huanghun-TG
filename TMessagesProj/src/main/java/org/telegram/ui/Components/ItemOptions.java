@@ -382,6 +382,11 @@ public class ItemOptions {
         return add(iconResId, null, text, iconColorKey, textColorKey, onLongClickListener, onClickListener);
     }
 
+    // Official overload without a long-click listener.
+    public ItemOptions add(int iconResId, Drawable iconDrawable, CharSequence text, int iconColorKey, int textColorKey, Runnable onClickListener) {
+        return add(iconResId, iconDrawable, text, iconColorKey, textColorKey, null, onClickListener);
+    }
+
     public ItemOptions add(int iconResId, Drawable iconDrawable, CharSequence text, int iconColorKey, int textColorKey, Runnable onLongClickListener, Runnable onClickListener) {
         if (context == null) {
             return this;

@@ -10140,7 +10140,7 @@ public class ChatActivity extends BaseFragment implements
     private void checkSendButtonBlockedByTyping(boolean animated) {
         if (chatActivityEnterView != null) {
             chatActivityEnterView.setBlockedByStreaming(BotForumHelper.getInstance(currentAccount)
-                    .hasBotForumDrafts(dialog_id, (int) getTopicId()), animated);
+                    .getStreamingSendButtonState(dialog_id, (int) getTopicId()), animated);
         }
     }
 
@@ -37410,6 +37410,13 @@ public class ChatActivity extends BaseFragment implements
             return true;
         }
         return false;
+    }
+
+    /** [VOICE-FIELD-SCRIM] how dark the message menu's scrim is now (black, 0..1): the voice field (a root overlay drawn
+     *  above the chat's scrim) darkens by the same amount instead of hiding */
+    public float getScrimDim() {
+        if (scrimBlurBitmap != null) return scrimViewProgress * .2f;
+        return scrimPaintAlpha * (scrimView != null ? scrimViewAlpha : 1f);
     }
 
     @Override

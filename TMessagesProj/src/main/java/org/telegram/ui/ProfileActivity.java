@@ -4368,7 +4368,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         && !Objects.equals(view.getTag(), RecyclerListView.TAG_NOT_SECTION),
                 dp(12),
                 dp(20),
-                null,
                 false
         );
         listView.applyPaddingToSections = false;

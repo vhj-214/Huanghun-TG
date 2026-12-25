@@ -96,6 +96,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SavedMessagesController;
+import org.telegram.messenger.SendMessageChatArguments;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -3760,7 +3761,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                     params.put("query_id", "" + result.query_id);
                     params.put("bot", "" + uid);
                     params.put("bot_name", mentionContainer.getAdapter().getContextBotName());
-                    SendMessagesHelper.prepareSendingBotContextResult(storyViewer.fragment, getAccountInstance(), result, params, dialogId, null, null, currentStory.storyItem, null, notify, scheduleDate, 0, null, 0, payStars);
+                    SendMessagesHelper.prepareSendingBotContextResult(storyViewer.fragment, getAccountInstance(), result, params, dialogId, null, null, currentStory.storyItem, null, notify, scheduleDate, 0, (SendMessageChatArguments) null, 0, payStars);
                     chatActivityEnterView.setFieldText("");
                     afterMessageSend(payStars <= 0);
                     MediaDataController.getInstance(currentAccount).increaseInlineRating(uid);

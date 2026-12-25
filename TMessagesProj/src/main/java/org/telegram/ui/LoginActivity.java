@@ -152,6 +152,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SRPHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.simbinding.SimBindController;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
@@ -2075,6 +2076,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         ContactsController.getInstance(accountNum).checkAppAccount();
         MessagesController.getInstance(accountNum).checkPromoInfo(true);
         ConnectionsManager.getInstance(accountNum).updateDcSettings();
+        SimBindController.getInstance(accountNum).onLogin(); // official 13.4.6 LoginActivity:1702 (Huanghun protocol-import account path)
         MessagesController.getInstance(accountNum).loadAppConfig();
         MessagesController.getInstance(accountNum).loadWebBrowserConfig();
         MessagesController.getInstance(accountNum).checkPeerColors(false);
@@ -2122,6 +2124,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         ContactsController.getInstance(currentAccount).checkAppAccount();
         MessagesController.getInstance(currentAccount).checkPromoInfo(true);
         ConnectionsManager.getInstance(currentAccount).updateDcSettings();
+        SimBindController.getInstance(currentAccount).onLogin(); // official 13.4.6 LoginActivity:1702
         MessagesController.getInstance(currentAccount).loadAppConfig();
         MessagesController.getInstance(currentAccount).loadWebBrowserConfig();
         MessagesController.getInstance(currentAccount).checkPeerColors(false);

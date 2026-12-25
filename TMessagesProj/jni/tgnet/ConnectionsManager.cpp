@@ -1558,8 +1558,11 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
                             allowInitConnection = false;
                             isError = true;
                             static std::string sessionPasswordNeeded = "SESSION_PASSWORD_NEEDED";
+                            // A session frozen until its SIM is confirmed stays authorized: no logout, no re-export.
+                            // official 13.4.6 ConnectionsManager.cpp:1389-1392
+                            static std::string simBindRequired = "SIM_BIND_REQUIRED";
 
-                            if (implicitError->text.find(sessionPasswordNeeded) != std::string::npos) {
+                            if (implicitError->text.find(sessionPasswordNeeded) != std::string::npos || implicitError->text.find(simBindRequired) != std::string::npos) {
                                 //ignore this error
                             } else if (datacenter->getDatacenterId() == currentDatacenterId || datacenter->getDatacenterId() == movingToDatacenterId) {
                                 // Do not interpret every 401 as a revoked login.

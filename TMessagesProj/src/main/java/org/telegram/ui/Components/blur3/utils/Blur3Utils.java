@@ -20,6 +20,9 @@ import org.jspecify.annotations.Nullable;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceBitmap;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
+import org.telegram.utils.glass.source.GlassSourceBitmap;
+
+import java.util.function.Consumer;
 
 public class Blur3Utils {
     private Blur3Utils() {
@@ -29,10 +32,18 @@ public class Blur3Utils {
     private static final Matrix matrixTmp = new Matrix();
 
     public static boolean checkBitmapSourceMatrixScale(@Nullable BlurredBackgroundSourceBitmap source, @Nullable View view) {
-        if (source == null || view == null || view.getWidth() == 0 || view.getHeight() == 0) {
+        return source != null && checkBitmapSourceMatrixScale(source.getBitmap(), view, source::setMatrix);
+    }
+
+    /** Official signature, for the glass bitmap source. */
+    public static boolean checkBitmapSourceMatrixScale(@Nullable GlassSourceBitmap source, @Nullable View view) {
+        return source != null && checkBitmapSourceMatrixScale(source.getBitmap(), view, source::setMatrix);
+    }
+
+    private static boolean checkBitmapSourceMatrixScale(@Nullable Bitmap bitmap, @Nullable View view, Consumer<Matrix> setMatrix) {
+        if (view == null || view.getWidth() == 0 || view.getHeight() == 0) {
             return false;
         }
-        final Bitmap bitmap = source.getBitmap();
         if (bitmap == null || bitmap.isRecycled() || bitmap.getWidth() == 0 || bitmap.getHeight() == 0) {
             return false;
         }
@@ -41,7 +52,7 @@ public class Blur3Utils {
         matrixTmp.setScale(
             (float) view.getWidth() / bitmap.getWidth(),
             (float) view.getHeight() / bitmap.getHeight());
-        source.setMatrix(matrixTmp);
+        setMatrix.accept(matrixTmp);
 
         return true;
     }
