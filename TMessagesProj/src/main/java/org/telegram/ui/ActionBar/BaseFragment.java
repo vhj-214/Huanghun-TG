@@ -76,6 +76,8 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.StoryViewer;
 import tw.nekomimi.nekogram.settings.HuanghunWallpaperLayout;
 import org.telegram.ui.bots.BotWebViewAttachedSheet;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
+import org.telegram.utils.glass.GlassEngine;
 
 import java.util.ArrayList;
 
@@ -297,6 +299,48 @@ public abstract class BaseFragment {
 
     public View createView(Context context) {
         return null;
+    }
+
+    // Simple glass (official): the engine of this screen's glass; subclasses use it directly
+    // (WalletActivity adds its scrolled pages, BotProfileWidgetActivity invalidates it).
+    protected final GlassEngine glassEngine = new GlassEngine();
+
+    private @Nullable BaseFragmentSimpleGlass simpleGlass;
+
+    /**
+     * The simple glass of this screen, created on first use; never null, so callers may
+     * dereference it directly (WalletActivity, BotProfileWidgetActivity).
+     * Huanghun note: unlike official, Huanghun's ActionBarLayout still calls the public
+     * createView() directly (no performCreateView), so nothing here auto-wires
+     * getListViewForSimpleGlass()/useFadeDrawableForActionBar() into the created view yet;
+     * screens that need the capture call setViews/setCapture on this glass themselves.
+     */
+    protected BaseFragmentSimpleGlass getBaseSimpleGlass() {
+        if (simpleGlass == null) {
+            simpleGlass = new BaseFragmentSimpleGlass(glassEngine, () -> getThemedColor(Theme.key_windowBackgroundGray));
+        }
+        if (fragmentView != null) {
+            // onViewCreated is not called by Huanghun's createView path yet; keep the
+            // engine rooted at the screen so its invalidation listeners work.
+            glassEngine.setRoot(fragmentView);
+        }
+        return simpleGlass;
+    }
+
+    /** The list scrolling under this screen's simple-glass header, if any (official hook). */
+    @Nullable
+    protected RecyclerListView getListViewForSimpleGlass() {
+        return null;
+    }
+
+    /** Whether the header gets the simple glass fade drawable (official default). */
+    protected boolean useFadeDrawableForActionBar() {
+        return true;
+    }
+
+    @CallSuper
+    protected void onViewCreated(View view) {
+        glassEngine.setRoot(view);
     }
 
     public Bundle getArguments() {

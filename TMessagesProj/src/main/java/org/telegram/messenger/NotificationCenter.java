@@ -390,6 +390,16 @@ public class NotificationCenter {
     public static final int accountLogin = totalEvents++;
     public static final int messageWillSend = totalEvents++;
 
+    // Official 13.4.6 additions, appended after all existing (incl. Huanghun
+    // custom) ids so no existing id shifts; kept in official relative order.
+    public static final int newsSettingsUpdated = totalEvents++;
+    public static final int newsFeedRead = totalEvents++;
+    public static final int onchainOfferBusyChanged = totalEvents++;
+    public static final int walletUpdate = totalEvents++;
+    public static final int walletTransactionsUpdate = totalEvents++;
+    public static final int walletStakingUpdate = totalEvents++;
+    public static final int aiChatStyleUpdated = totalEvents++; // [AI-ALWAYS] args: dialogId
+
     private final SparseArray<ArrayList<NotificationCenterDelegate>> observers = new SparseArray<>();
     private final SparseArray<ArrayList<NotificationCenterDelegate>> removeAfterBroadcast = new SparseArray<>();
     private final SparseArray<ArrayList<NotificationCenterDelegate>> addAfterBroadcast = new SparseArray<>();

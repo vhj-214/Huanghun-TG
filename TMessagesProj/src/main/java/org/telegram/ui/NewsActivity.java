@@ -69,6 +69,7 @@ import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.FeedCategoriesCell;
 import org.telegram.ui.Cells.FeedItemCell;
+import org.telegram.ui.Cells.FeedPromptCell;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.FormattedDateSpan;
 import org.telegram.ui.Components.URLSpanUserMention;
@@ -1984,5 +1985,58 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         } else {
             tabs.selectTabWithId(position > current ? current + 1 : current - 1, offset);
         }
+    }
+
+    // MARK: [NEWS-TRANSLATE] static helpers shared with NewsSettings / NewsSettingsActivity
+
+    /** The device's language: preselected under "Don't translate". */
+    static String systemLanguage() {
+        String lang = java.util.Locale.getDefault().getLanguage();
+        return TextUtils.isEmpty(lang) ? "en" : lang.toLowerCase();
+    }
+
+    /**
+     * The languages offered under "Don't translate", as the chat's translate panel suggests them: the app's and the
+     * device's language, the chats' Do Not Translate ones and the keyboards' (TranslateController); never the target.
+     */
+    static ArrayList<String> translateLanguages(int account) {
+        final String target = NewsTranslator.target(account);
+        ArrayList<String> list = new ArrayList<>();
+        for (org.telegram.messenger.TranslateController.Language l : org.telegram.messenger.TranslateController.getSuggestedLanguages(target)) {
+            String code = NewsTranslator.normalize(l.code);
+            if (!code.isEmpty() && !code.equals(target) && !list.contains(code)) list.add(code);
+        }
+        String system = systemLanguage();
+        if (!system.equals(target) && !list.contains(system)) list.add(0, system);
+        return list;
+    }
+
+    static final String CHIP_MORE = "more";
+
+    /**
+     * [NEWS-TRANSLATE] The Don't translate chips: the target first (always selected), the defaults, picked ones, then More.
+     * Huanghun note: official names chips with TranslateAlert2.appLanguageNameCapital, which Huanghun's
+     * TranslateAlert2 does not have yet; languageNameCapital is its existing equivalent here.
+     */
+    static void addDontTranslateChips(FeedPromptCell.Prompt block, int account, java.util.Set<String> picked) {
+        final String target = NewsTranslator.target(account);
+        ArrayList<String> codes = new ArrayList<>();
+        codes.add(target);
+        for (String code : translateLanguages(account)) if (!codes.contains(code)) codes.add(code);
+        for (String code : picked) if (!codes.contains(code)) codes.add(code);
+        for (String code : codes) {
+            String name = org.telegram.ui.Components.TranslateAlert2.languageNameCapital(code);
+            block.chips.add(new FeedPromptCell.ChipSpec(code, name == null ? code : name, null));
+            if (code.equals(target) || picked.contains(code)) block.selected.add(code);
+        }
+        block.chips.add(new FeedPromptCell.ChipSpec(CHIP_MORE, withIcon(getString(R.string.NewsTranslateMore), R.drawable.news_chevron_down), null));
+    }
+
+    private static CharSequence withIcon(String text, int icon) {
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(text + " \uFFFC");
+        org.telegram.ui.Components.ColoredImageSpan span = new org.telegram.ui.Components.ColoredImageSpan(icon, org.telegram.ui.Components.ColoredImageSpan.ALIGN_CENTER);
+        span.setSize(dp(12));
+        sb.setSpan(span, sb.length() - 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
     }
 }

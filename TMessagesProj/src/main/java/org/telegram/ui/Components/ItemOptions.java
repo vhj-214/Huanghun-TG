@@ -162,6 +162,13 @@ public class ItemOptions {
         return this;
     }
 
+    // The blurred menu's corner radius in px (12dp by default); News uses 16dp.
+    private int menuGlassRadius;
+    public ItemOptions setMenuGlassRadius(int radius) {
+        this.menuGlassRadius = radius;
+        return this;
+    }
+
     public ItemOptions setBlur(boolean blur, boolean blurForMenu) {
         this.blur = blur;
         this.blurForMenu = blurForMenu;
@@ -867,6 +874,23 @@ public class ItemOptions {
         return this;
     }
 
+    /** Detaches the rows built so far, for a host that lays them out itself instead of showing the popup. */
+    public java.util.ArrayList<View> takeItems() {
+        final java.util.ArrayList<View> items = new java.util.ArrayList<>();
+        if (linearLayout != null) {
+            for (int i = 0; i < linearLayout.getChildCount(); ++i) {
+                items.add(linearLayout.getChildAt(i));
+            }
+            linearLayout.removeAllViews();
+        } else if (lastLayout != null) {
+            for (int i = 0; i < lastLayout.getItemsCount(); ++i) {
+                items.add(lastLayout.getItemAt(i));
+            }
+            lastLayout.removeInnerViews();
+        }
+        return items;
+    }
+
     public ItemOptions addView(View view, LinearLayout.LayoutParams lp) {
         if (view == null) {
             return this;
@@ -1014,6 +1038,17 @@ public class ItemOptions {
         return this;
     }
 
+    private void setScrimHidden(boolean hidden) {
+        if (scrimView == null) {
+            return;
+        }
+        if (scrimView instanceof ScrimView) {
+            ((ScrimView) scrimView).setScrimHidden(hidden);
+        } else {
+            scrimView.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
+        }
+    }
+
     private boolean hideScrimUnder;
     public ItemOptions hideScrimUnder() {
         hideScrimUnder = true;
@@ -1079,6 +1114,13 @@ public class ItemOptions {
     private boolean allowCenter;
     public ItemOptions allowCenter(boolean allow) {
         allowCenter = allow;
+        return this;
+    }
+
+    // keep the menu under its anchor instead of flipping it above
+    private boolean forceBelow;
+    public ItemOptions forceBelow(boolean force) {
+        forceBelow = force;
         return this;
     }
 
@@ -1217,6 +1259,8 @@ public class ItemOptions {
 
     public void setupSelectors() {
         if (layout == null) return;
+        // The first and last items' ripples round as the menu does (its glass radius when one is set).
+        final int r = menuGlassRadius > 0 ? Math.round(menuGlassRadius / AndroidUtilities.density) : 12;
 
         for (int j = 0; j < layout.getChildCount(); ++j) {
             View child = j == layout.getChildCount() - 1 ? lastLayout : layout.getChildAt(j);
@@ -1227,18 +1271,18 @@ public class ItemOptions {
                 final View first = popupLayout.getItemAt(0);
                 final View last = popupLayout.getItemAt(popupLayout.getItemsCount() - 1);
                 if (first instanceof ActionBarMenuSubItem) {
-                    ((ActionBarMenuSubItem) first).updateSelectorBackground(true, first == last, 12);
+                    ((ActionBarMenuSubItem) first).updateSelectorBackground(true, first == last, r);
                 } else if (first instanceof MessagePreviewView.ToggleButton || first instanceof FrameLayout) {
-                    first.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider), 12, first == last ? 12 : 0));
+                    first.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider), r, first == last ? r : 0));
                 } else if (first != null && first.getBackground() instanceof RippleDrawable) {
-                    first.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider), 12, first == last ? 12 : 0));
+                    first.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider), r, first == last ? r : 0));
                 }
                 if (last instanceof ActionBarMenuSubItem) {
-                    ((ActionBarMenuSubItem) last).updateSelectorBackground(last == first, true, 12);
+                    ((ActionBarMenuSubItem) last).updateSelectorBackground(last == first, true, r);
                 } else if (last instanceof MessagePreviewView.ToggleButton || last instanceof FrameLayout) {
-                    last.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider), first == last ? 12 : 0, 12));
+                    last.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider), first == last ? r : 0, r));
                 } else if (last != null && last.getBackground() instanceof RippleDrawable) {
-                    last.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider), first == last ? 12 : 0, 12));
+                    last.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider), first == last ? r : 0, r));
                 }
             }
         }
@@ -1329,7 +1373,7 @@ public class ItemOptions {
             container.addView(dimView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             dimView.setProgress(0);
             if (hideScrimUnder) {
-                scrimView.setVisibility(View.INVISIBLE);
+                setScrimHidden(true);
             }
             if (dimAnimator != null) {
                 dimAnimator.cancel();
@@ -1459,7 +1503,7 @@ public class ItemOptions {
                 Y = (int) (Math.min(y + scrimHeight, bottomLimit) - layout.getMeasuredHeight() + container.getY());
             }
         } else if (scrimView != null) {
-            if (forceTop || y + scrimHeight + layout.getMeasuredHeight() + dp(16) > bottomLimit) {
+            if (forceTop || !forceBelow && y + scrimHeight + layout.getMeasuredHeight() + dp(16) > bottomLimit) {
                 above = true;
                 // put above scrimView
                 y -= scrimHeight;
@@ -1515,7 +1559,7 @@ public class ItemOptions {
                 .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider))
                 .setPadding(dp(8))
                 .setHasPadding(true)
-                .setRadius(dp(12));
+                .setRadius(menuGlassRadius > 0 ? menuGlassRadius : dp(12));
 
             bg.setSourceOffset(X + this.translateX, Y + this.translateY);
             layout.setBackground(bg);
@@ -1666,7 +1710,7 @@ public class ItemOptions {
         if (forceBottom) {
             Y = (int) (Math.min(y + scrimHeight, AndroidUtilities.displaySize.y) - layout.getMeasuredHeight() + container.getY());
         } else {
-            if (forceTop || y + scrimHeight + layout.getMeasuredHeight() + dp(16) > AndroidUtilities.displaySize.y - AndroidUtilities.navigationBarHeight) {
+            if (forceTop || !forceBelow && y + scrimHeight + layout.getMeasuredHeight() + dp(16) > AndroidUtilities.displaySize.y - AndroidUtilities.navigationBarHeight) {
                 y -= scrimHeight;
                 y -= layout.getMeasuredHeight();
                 if (allowCenter && Math.max(0, y + scrimHeight) + layout.getMeasuredHeight() > point[1] + scrimViewBounds.top && scrimViewBounds.height() == scrimView.getHeight()) {
@@ -1800,7 +1844,7 @@ public class ItemOptions {
                 AndroidUtilities.removeFromParent(dimViewFinal);
                 container.getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
                 if (hideScrimUnder) {
-                    scrimView.setVisibility(View.VISIBLE);
+                    setScrimHidden(false);
                     if (scrimView instanceof GiftSheet.GiftCell) {
                         ((GiftSheet.GiftCell) scrimView).invalidateCustom();
                     }
@@ -2222,6 +2266,16 @@ public class ItemOptions {
     }
 
     public static interface ScrimView {
+        /**
+         * With {@link #hideScrimUnder()}: hides the view in its place while the menu draws it. A view in a list under
+         * glass may hide itself from the screen only, so the glass, which captures the list, keeps it.
+         */
+        default void setScrimHidden(boolean hidden) {
+            if (this instanceof View) {
+                ((View) this).setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
+            }
+        }
+
         default void drawScrim(Canvas canvas, float progress) {
             if (this instanceof View) {
                 ((View) this).draw(canvas);

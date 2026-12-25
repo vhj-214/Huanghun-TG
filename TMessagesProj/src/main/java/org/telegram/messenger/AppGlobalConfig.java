@@ -111,6 +111,28 @@ public class AppGlobalConfig {
     public final ConfigStringSet walletCardBgGifts = ofStringSet("wallet_card_bg_gifts");
     public final ConfigString speechToText = ofString("speech_to_text", "enabled");
 
+    // Official 13.4.6 additions (types/defaults/config keys per official
+    // AppGlobalConfig; wallet features stay off/safe by default until the
+    // server enables them: walletStaking=false, and the paid-message amount
+    // check stays enabled).
+    public final ConfigLong walletTransferMinNanos = ofLong("wallet_transfer_min_nanos", 100_000_000L);
+    public final ConfigBoolean walletPaidMessageRecipientMessageAmountCheck = ofBoolean("wallet_paid_message_recipient_message_amount_check", true);
+    public final ConfigBoolean walletStaking = ofBoolean("wallet_staking", false);
+    public final ConfigInt captionLengthLimitDefault = ofInt("caption_length_limit_default", 1024);
+    public final ConfigInt captionLengthLimitPremium = ofInt("caption_length_limit_premium", 4096);
+    public final ConfigBoolean giftAttachMenuIcon = ofBoolean("premium_gift_attach_menu_icon", false);
+    public final ConfigBoolean giftTextFieldIcon = ofBoolean("premium_gift_text_field_icon", false);
+    public final ConfigString tonBlockchainExplorerUrl = ofString("ton_blockchain_explorer_url", "https://tonviewer.com/");
+    public final ConfigDouble starsUsdWithdrawRate1000 = ofDouble("stars_usd_withdraw_rate_x1000", 1200);
+    public final ConfigInt stargiftsMessageLengthMax = ofInt("stargifts_message_length_max", 255);
+    public final ConfigBoolean simBindDiagnostics = ofBoolean("sim_bind_diagnostics", false);
+    public final ConfigString callAudioDevice = ofString("android_call_audio_device", "java");
+    public final ConfigString groupCallEngine = ofString("android_group_call_engine", "reference");
+    public final ConfigBoolean callDredKillswitch = ofBoolean("android_killswitch_disable_call_dred", false);
+    public final ConfigInt groupCallDredLoss = ofInt("group_call_dred_loss", 25);
+    public final ConfigBoolean groupCallDredReceiveKillswitch = ofBoolean("android_killswitch_disable_group_call_dred_receive", false);
+    public final ConfigString newsFeed = ofString("news_feed", "premium");
+
     /* * */
 
     public boolean apply(SharedPreferences.Editor editor, TLRPC.TL_jsonObject object) {

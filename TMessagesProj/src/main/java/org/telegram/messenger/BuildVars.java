@@ -42,6 +42,9 @@ public class BuildVars {
 
     // works only on official app ids, disable on your forks
     public static boolean SUPPORTS_PASSKEYS = true;
+    // Firebase Phone Number Verification works only on official app ids;
+    // Huanghun has no FPNV entitlement, so it stays disabled.
+    public static boolean SUPPORTS_FPNV = false;
 
     static {
         APP_ID = BuildConfig.APP_ID;

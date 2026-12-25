@@ -232,6 +232,8 @@ public class SharedConfig {
     public static byte[] pushAuthKey;
     public static byte[] pushAuthKeyId;
     public static boolean forceForumTabs;
+    /** The profile's redesign: its colours on the whole screen, the gifts as bubbles; read by each new profile screen. */
+    public static boolean profileNewDesign = false;
     public static boolean fastWallpaperDisabled;
     public static boolean frameMetricsEnabled;
 
@@ -313,8 +315,11 @@ public class SharedConfig {
     public static boolean saveStreamMedia = true;
     public static boolean pauseMusicOnRecord = false;
     public static boolean pauseMusicOnMedia = false;
+    public static boolean compactMode = false;
     public static boolean noiseSupression;
     public static boolean debugWebView;
+    /** Experimental: a widget frame unchanged for a third of a second is drawn from a compositing layer. */
+    public static boolean widgetStaticLayers = true;
     public static boolean sortContactsByName;
     public static boolean sortFilesByName;
     public static boolean shuffleMusic;
@@ -698,6 +703,7 @@ public class SharedConfig {
             useSystemEmoji = getSafeBoolean(preferences, "useSystemEmoji", false);
             useSystemBoldFont = getSafeBoolean(preferences, "useSystemBoldFont", false);
             forceForumTabs = getSafeBoolean(preferences, "forceForumTabs", false);
+            profileNewDesign = getSafeBoolean(preferences, "profileNewDesign", false);
             fastWallpaperDisabled = getSafeBoolean(preferences, "fastWallpaperDisabled", false);
             frameMetricsEnabled = getSafeBoolean(preferences, "frameMetricsEnabled", false);
             if (useSystemBoldFont) {
@@ -707,6 +713,8 @@ public class SharedConfig {
             saveStreamMedia = getSafeBoolean(preferences, "saveStreamMedia", true);
             pauseMusicOnRecord = getSafeBoolean(preferences, "pauseMusicOnRecord", true);
             pauseMusicOnMedia = getSafeBoolean(preferences, "pauseMusicOnMedia", false);
+            // compact mode is still in development: private beta only
+            compactMode = getSafeBoolean(preferences, "compactMode", false);
             forceDisableTabletMode = getSafeBoolean(preferences, "forceDisableTabletMode", false);
             streamAllVideo = getSafeBoolean(preferences, "streamAllVideo", BuildVars.DEBUG_VERSION);
             streamMkv = getSafeBoolean(preferences, "streamMkv", false);
@@ -723,6 +731,7 @@ public class SharedConfig {
             distanceSystemType = getSafeInt(preferences, "distanceSystemType", 0);
             keepMedia = getSafeInt(preferences, "keep_media", CacheByChatsController.KEEP_MEDIA_ONE_MONTH);
             debugWebView = getSafeBoolean(preferences, "debugWebView", false);
+            widgetStaticLayers = getSafeBoolean(preferences, "widgetStaticLayers", true);
             lastKeepMediaCheckTime = getSafeInt(preferences, "lastKeepMediaCheckTime", 0);
             lastLogsCheckTime = getSafeInt(preferences, "lastLogsCheckTime", 0);
             searchMessagesAsListUsed = getSafeBoolean(preferences, "searchMessagesAsListUsed", false);
@@ -1159,6 +1168,19 @@ public class SharedConfig {
         editor.apply();
     }
 
+    public static void toggleWidgetStaticLayers() {
+        widgetStaticLayers = !widgetStaticLayers;
+        MessagesController.getGlobalMainSettings().edit().putBoolean("widgetStaticLayers", widgetStaticLayers).apply();
+    }
+
+    public static void toggleCompactMode() {
+        compactMode = !compactMode;
+        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        SharedPreferences.Editor editor = preferences.edit();
+        editor.putBoolean("compactMode", compactMode);
+        editor.apply();
+    }
+
     public static void toggleNoiseSupression() {
         noiseSupression = !noiseSupression;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -1221,6 +1243,11 @@ public class SharedConfig {
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("fastWallpaperDisabled", fastWallpaperDisabled);
         editor.apply();
+    }
+
+    public static void toggleProfileNewDesign() {
+        profileNewDesign = !profileNewDesign;
+        MessagesController.getGlobalMainSettings().edit().putBoolean("profileNewDesign", profileNewDesign).apply();
     }
 
     public static void toggleFrameMetricsEnabled() {

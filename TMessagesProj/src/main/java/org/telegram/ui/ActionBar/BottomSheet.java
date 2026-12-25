@@ -76,8 +76,11 @@ import org.telegram.ui.Components.AnimationProperties;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
+import org.telegram.utils.glass.GlassEngine;
 
 import java.util.ArrayList;
 
@@ -276,7 +279,35 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     }
 
-    public class ContainerView extends FrameLayout implements NestedScrollingParent {
+    /**
+     * Called on every theme color update while the sheet is shown (official): recolor whatever
+     * is not a ThemeBind binding. Subclasses override and call super.
+     */
+    public void onThemeColorsChanged() {
+        if (this instanceof Theme.Colorable && !dispatchingThemeColors) {
+            dispatchingThemeColors = true;
+            try {
+                ((Theme.Colorable) this).updateColors();
+            } catch (Exception e) {
+                FileLog.e(e);
+            } finally {
+                dispatchingThemeColors = false;
+            }
+        }
+    }
+    private boolean dispatchingThemeColors;
+
+    public class ContainerView extends FrameLayout implements NestedScrollingParent, Theme.Colorable {
+
+        @Override
+        public void updateColors() {
+            try {
+                updateThemedSheetColors();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            onThemeColorsChanged();
+        }
 
         private VelocityTracker velocityTracker = null;
         private int startedTrackingX;
@@ -999,6 +1030,90 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         drawNavigationBar = value;
     }
 
+    // The glass engine of this sheet (official); subclasses use it directly (GiftRecipientSheet).
+    protected final GlassEngine glassEngine = new GlassEngine();
+
+    /* Glass menus: a menu growing out of a button of the sheet, as the menus of the simple headers */
+
+    @Nullable
+    private SimpleActionBarMenuOverlay simpleMenuOverlay;
+    @Nullable
+    private BaseFragmentSimpleGlass simpleMenuGlass;
+    @Nullable
+    private SimpleButtonMenuHost simpleButtonMenuHost;
+
+    /**
+     * The layer where the glass menus of this sheet open, above the sheet. Its glass has its own
+     * engine (the sheet's {@link #glassEngine} has its own listeners) and blurs the sheet under the menu.
+     */
+    public SimpleActionBarMenuOverlay getSimpleMenuOverlay() {
+        if (simpleMenuOverlay == null) {
+            final GlassEngine engine = new GlassEngine();
+            engine.setRoot(container);
+            simpleMenuGlass = new BaseFragmentSimpleGlass(engine, () -> getThemedColor(Theme.key_dialogBackground));
+            simpleMenuGlass.setViews(container, null, resourcesProvider);
+            simpleMenuGlass.setCapture((canvas, position) -> {
+                final View sheet = containerView;
+                if (sheet == null || sheet.getVisibility() != View.VISIBLE || sheet.getParent() != container) {
+                    return;
+                }
+                canvas.save();
+                canvas.translate(sheet.getX(), sheet.getY());
+                sheet.draw(canvas);
+                canvas.restore();
+            });
+            simpleMenuOverlay = new SimpleActionBarMenuOverlay(getContext());
+            container.addView(simpleMenuOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
+        return simpleMenuOverlay;
+    }
+
+    /** The glass of {@link #getSimpleMenuOverlay()}, for hosts of its menus. */
+    public BaseFragmentSimpleGlass getSimpleMenuGlass() {
+        getSimpleMenuOverlay();
+        return simpleMenuGlass;
+    }
+
+    /**
+     * Shows the menu of {@code options} growing out of {@code button}, a button without glass of
+     * its own (an icon); the rows dismissing it pour it back into the button. Without the button
+     * laid out, as a popup.
+     */
+    public void showSimpleMenu(View button, ItemOptions options) {
+        showSimpleMenu(button, options, false);
+    }
+
+    /**
+     * As {@link #showSimpleMenu(View, ItemOptions)}; with {@code down} the menu always grows down
+     * out of the button and rises over it only as far as it has to, staying on the screen.
+     */
+    public void showSimpleMenu(View button, ItemOptions options, boolean down) {
+        if (button == null || options == null) {
+            return;
+        }
+        if (!(options.getLayout() instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) || !button.isAttachedToWindow() || button.getWidth() <= 0 || container == null || !container.isAttachedToWindow()) { // not isLaidOut(): reset when the sheet's screen comes back
+            options.show();
+            return;
+        }
+        final SimpleActionBarMenuOverlay overlay = getSimpleMenuOverlay();
+        if (overlay.isOpened()) {
+            return;
+        }
+        if (simpleButtonMenuHost == null) {
+            simpleButtonMenuHost = new SimpleButtonMenuHost(overlay, simpleMenuGlass, resourcesProvider);
+        }
+        simpleButtonMenuHost.setButton(button);
+        simpleButtonMenuHost.setMenuDown(down);
+        // without a popup window ItemOptions#dismiss only runs this
+        options.setOnDismiss(() -> overlay.close(true));
+        overlay.open(simpleButtonMenuHost, (ActionBarPopupWindow.ActionBarPopupWindowLayout) options.getLayout());
+    }
+
+    /** Whether a glass menu of this sheet is on screen (opening, open or closing). */
+    public boolean isSimpleMenuShown() {
+        return simpleMenuOverlay != null && simpleMenuOverlay.getVisibility() == View.VISIBLE;
+    }
+
     public static class BottomSheetDelegate implements BottomSheetDelegateInterface {
         @Override
         public void onOpenAnimationStart() {
@@ -1295,7 +1410,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     }
 
     public void fixNavigationBar() {
-        fixNavigationBar(getThemedColor(Theme.key_windowBackgroundGray));
+        fixNavigationBarKey(Theme.key_windowBackgroundGray);
     }
 
     public void fixNavigationBar(int bgColor) {
@@ -1303,7 +1418,49 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         drawDoubleNavigationBar = true;
         scrollNavBar = true;
         navBarColorKey = -1;
+        fixedNavBarColorKey = -1;
         setOverlayNavBarColor(navBarColor = bgColor);
+    }
+
+    private int fixedNavBarColorKey = -1;
+
+    /** like fixNavigationBar(int), but the color follows theme switches (until the navigation bar color is set otherwise) */
+    public void fixNavigationBarKey(int key) {
+        fixNavigationBar(getThemedColor(key));
+        fixedNavBarColorKey = key;
+    }
+
+    /** re-reads the background / navigation bar colors that came from theme keys */
+    private void updateThemedSheetColors() {
+        if (backgroundColorKey >= 0 && shadowDrawable != null && themedBackgroundFilter != null && shadowDrawable.getColorFilter() == themedBackgroundFilter) {
+            final int color = getThemedColor(backgroundColorKey);
+            if (color != internalBackgroundColor) {
+                shadowDrawable.setColorFilter(themedBackgroundFilter = new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
+                internalBackgroundColor = color;
+                if (container != null) {
+                    container.invalidate();
+                }
+                if (containerView != null) {
+                    containerView.invalidate();
+                }
+            }
+        }
+        if (fixedNavBarColorKey >= 0 && navBarColorKey < 0 && overlayDrawNavBarColor == navBarColor) {
+            final int color = getThemedColor(fixedNavBarColorKey);
+            if (color != navBarColor) {
+                overlayDrawNavBarColor = navBarColor = color;
+                if (container != null) {
+                    container.invalidate();
+                }
+                final boolean light = AndroidUtilities.computePerceivedBrightness(color) > .721;
+                if (attachedFragment != null) {
+                    AndroidUtilities.setLightNavigationBar(getWindowView(), light);
+                } else {
+                    AndroidUtilities.setNavigationBarColor(this, color, false);
+                    AndroidUtilities.setLightNavigationBar(this, light);
+                }
+            }
+        }
     }
 
     @Override
@@ -1538,6 +1695,18 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     }
 
     private int internalBackgroundColor;
+    private int backgroundColorKey = Theme.key_dialogBackground;
+    private PorterDuffColorFilter themedBackgroundFilter;
+
+    /** like setBackgroundColor(int), but the color follows theme switches (until something else recolors the sheet) */
+    public void setBackgroundColorKey(int key) {
+        setBackgroundColor(getThemedColor(key));
+        if (shadowDrawable != null) {
+            shadowDrawable.setColorFilter(themedBackgroundFilter = new PorterDuffColorFilter(internalBackgroundColor, PorterDuff.Mode.MULTIPLY));
+        }
+        backgroundColorKey = key;
+    }
+
     public void setBackgroundColor(int color) {
         shadowDrawable.setColorFilter(color, PorterDuff.Mode.MULTIPLY);
         if (internalBackgroundColor != color) {
