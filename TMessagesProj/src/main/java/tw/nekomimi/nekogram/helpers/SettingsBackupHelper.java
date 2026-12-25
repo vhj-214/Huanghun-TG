@@ -63,6 +63,11 @@ public final class SettingsBackupHelper {
     private static final String HUANGHUN_SIGN_IN_PREFS = "huanghun_sign_in";
     private static final String BACKUP_FORMAT = "huanghun-tg-settings-backup";
     private static final int BACKUP_VERSION = 1;
+    private static final String PENDING_ACCOUNT_PREFS = "huanghun_pending_account_restore";
+    private static final String PENDING_KEY_PREFIX = "account_";
+    private static final int MAX_PENDING_ACCOUNTS = 100;
+    private static final int MAX_PENDING_ENTRY_CHARS = 1_000_000;
+    private static final long PENDING_TTL_MS = 180L * 24 * 60 * 60 * 1000;
 
     public static String backupSettingsJson(boolean isCloud, int indentSpaces) throws JSONException {
         return backupSettingsJson(isCloud, indentSpaces, true);
@@ -357,6 +362,7 @@ public final class SettingsBackupHelper {
         int restored = 0;
         int skipped = 0;
         int partial = 0;
+        int pending = 0;
         for (Map.Entry<String, JsonElement> entry : accounts.entrySet()) {
             String userId = entry.getKey();
             if (!isValidTelegramUserId(userId) || !entry.getValue().isJsonObject()) {
@@ -364,11 +370,15 @@ public final class SettingsBackupHelper {
                 continue;
             }
             Integer slot = targetSlots.get(userId);
+            JsonObject data = entry.getValue().getAsJsonObject();
             if (slot == null) {
-                skipped++;
+                // 未登录或重复 UID 都不直接落槽：按 UID 暂存，登录后且该 UID
+                // 只对应一个已激活槽时再恢复，避免串号。
+                if (stashPendingAccount(userId, data)) pending++;
+                else skipped++;
                 continue;
             }
-            JsonObject data = entry.getValue().getAsJsonObject();
+            removePendingAccount(userId);
             boolean accountPartial = restoreSignIn(getJsonObjectOrNull(data, "signIn"), slot);
             accountPartial |= restoreVideoLibrary(getJsonObjectOrNull(data, "videoLibrary"), HUANGHUN_BUILTIN_VIDEO_LIBRARY_PREFS, "videos_" + slot, "huanghun_builtin_videos");
             accountPartial |= restoreVideoLibrary(getJsonObjectOrNull(data, "callVideoLibrary"), HUANGHUN_CALL_VIDEO_LIBRARY_PREFS, "call_videos_" + slot, "huanghun_call_virtual_videos");
@@ -376,8 +386,89 @@ public final class SettingsBackupHelper {
             if (accountPartial) partial++;
             restored++;
         }
-        return "按 Telegram 账号 ID 恢复了 " + restored + " 个账号的设置，未匹配或无效账号 " + skipped
+        return "按 Telegram 账号 ID 恢复了 " + restored + " 个账号的设置，未登录已暂存 " + pending
+                + " 个（登录对应账号后自动恢复），无效或超限账号 " + skipped
                 + " 个，存在被跳过字段（包括本机不存在的视频路径）的账号 " + partial + " 个。视频文件本体不在设置备份中。";
+    }
+
+    private static SharedPreferences pendingPrefs() {
+        return ApplicationLoader.applicationContext
+                .getSharedPreferences(PENDING_ACCOUNT_PREFS, Activity.MODE_PRIVATE);
+    }
+
+    private static boolean stashPendingAccount(String userId, JsonObject data) {
+        JsonObject safe = new JsonObject();
+        for (String section : new String[]{"signIn", "specialAttention", "videoLibrary", "callVideoLibrary"}) {
+            JsonObject value = getJsonObjectOrNull(data, section);
+            if (value != null) safe.add(section, value.deepCopy());
+        }
+        if (safe.size() == 0) return false;
+        JsonObject wrapper = new JsonObject();
+        wrapper.addProperty("savedAt", System.currentTimeMillis());
+        wrapper.add("data", safe);
+        String raw = wrapper.toString();
+        if (raw.length() > MAX_PENDING_ENTRY_CHARS) return false;
+        SharedPreferences prefs = pendingPrefs();
+        String key = PENDING_KEY_PREFIX + userId;
+        if (!prefs.contains(key) && prefs.getAll().size() >= MAX_PENDING_ACCOUNTS) return false;
+        return prefs.edit().putString(key, raw).commit();
+    }
+
+    private static void removePendingAccount(String userId) {
+        pendingPrefs().edit().remove(PENDING_KEY_PREFIX + userId).commit();
+    }
+
+    /** 登录激活后调用：该槽 UID 有暂存且全机只有一个已激活槽对应此 UID 时恢复一次。 */
+    public static boolean restorePendingAccount(int slot) {
+        if (slot < 0 || slot >= UserConfig.MAX_ACCOUNT_COUNT) return false;
+        UserConfig config = UserConfig.getInstance(slot);
+        long uid = config.getClientUserId();
+        if (!config.isClientActivated() || uid <= 0) return false;
+        String userId = Long.toString(uid);
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            if (account == slot) continue;
+            UserConfig other = UserConfig.getInstance(account);
+            if (other.isClientActivated() && other.getClientUserId() == uid) {
+                FileLog.e("Pending account restore deferred, duplicate Telegram user ID: " + userId);
+                return false;
+            }
+        }
+        SharedPreferences prefs = pendingPrefs();
+        String key = PENDING_KEY_PREFIX + userId;
+        String raw = prefs.getString(key, null);
+        if (raw == null) return false;
+        try {
+            JsonObject wrapper = GsonUtil.toJsonObject(raw);
+            JsonElement savedAtEl = wrapper == null ? null : wrapper.get("savedAt");
+            long savedAt = savedAtEl != null && savedAtEl.isJsonPrimitive()
+                    && savedAtEl.getAsJsonPrimitive().isNumber() ? savedAtEl.getAsLong() : 0;
+            JsonObject data = wrapper == null ? null : getJsonObjectOrNull(wrapper, "data");
+            if (data == null || savedAt <= 0
+                    || System.currentTimeMillis() - savedAt > PENDING_TTL_MS) {
+                prefs.edit().remove(key).commit();
+                return false;
+            }
+            restoreSignIn(getJsonObjectOrNull(data, "signIn"), slot);
+            restoreVideoLibrary(getJsonObjectOrNull(data, "videoLibrary"),
+                    HUANGHUN_BUILTIN_VIDEO_LIBRARY_PREFS, "videos_" + slot, "huanghun_builtin_videos");
+            restoreVideoLibrary(getJsonObjectOrNull(data, "callVideoLibrary"),
+                    HUANGHUN_CALL_VIDEO_LIBRARY_PREFS, "call_videos_" + slot, "huanghun_call_virtual_videos");
+            restoreSpecialAttention(getJsonObjectOrNull(data, "specialAttention"), userId);
+            prefs.edit().remove(key).commit();
+            HuanghunSignInScheduler.schedule(slot);
+            return true;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            prefs.edit().remove(key).commit();
+            return false;
+        }
+    }
+
+    public static void restoreAllPendingAccounts() {
+        if (pendingPrefs().getAll().isEmpty()) return;
+        for (int slot = 0; slot < UserConfig.MAX_ACCOUNT_COUNT; slot++) {
+            restorePendingAccount(slot);
+        }
     }
 
     private static boolean restoreSignIn(JsonObject signIn, int slot) {

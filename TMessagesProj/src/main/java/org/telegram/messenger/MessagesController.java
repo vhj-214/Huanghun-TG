@@ -328,6 +328,7 @@ public class MessagesController extends BaseController implements NotificationCe
     private final LongSparseArray<TLRPC.PeerSettings> userPeerSettings = new LongSparseArray<>();
     private HashSet<Long> loadingFullUsers = new HashSet<>();
     private LongSparseLongArray loadedFullUsers = new LongSparseLongArray();
+    private final ConcurrentHashMap<Long, Integer> loadedBotInfoVersions = new ConcurrentHashMap<>();
     private HashSet<Long> loadingFullChats = new HashSet<>();
     private HashSet<Long> loadingGroupCalls = new HashSet<>();
     private HashSet<Long> loadingFullParticipants = new HashSet<>();
@@ -7172,6 +7173,13 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         } else {
             if (!fromCache) {
+                if (user.bot) {
+                    Integer loadedVersion = loadedBotInfoVersions.get(user.id);
+                    if (loadedVersion != null && user.bot_info_version > loadedVersion) {
+                        // bot 资料版本已更新：失效 full 缓存，下次进入会话强制刷新
+                        loadedFullUsers.delete(user.id);
+                    }
+                }
                 users.put(user.id, user);
                 if (user.id == getUserConfig().getClientUserId()) {
                     getUserConfig().setCurrentUser(user);
@@ -7645,6 +7653,25 @@ public class MessagesController extends BaseController implements NotificationCe
     public void clearFullUsers() {
         loadedFullUsers.clear();
         loadedFullChats.clear();
+        loadedBotInfoVersions.clear();
+    }
+
+    /** 进入/返回会话时调用：bot 资料版本过期或 full 超过 5 分钟则强制刷新（内部去重）。 */
+    public void reloadFullUserIfOutdated(TLRPC.User user, int classGuid) {
+        if (user == null) {
+            return;
+        }
+        long loadedAt = loadedFullUsers.get(user.id, 0);
+        boolean outdated = loadedAt <= 0 || System.currentTimeMillis() - loadedAt > 5 * 60 * 1000L;
+        if (user.bot) {
+            Integer loadedVersion = loadedBotInfoVersions.get(user.id);
+            if (loadedVersion == null || user.bot_info_version > loadedVersion) {
+                outdated = true;
+            }
+        }
+        if (outdated && !loadingFullUsers.contains(user.id)) {
+            loadFullUser(user, classGuid, true);
+        }
     }
 
     private final LongSparseArray<Long> peerDialogsRequested = new LongSparseArray<Long>();
@@ -8105,6 +8132,9 @@ public class MessagesController extends BaseController implements NotificationCe
                     StarsController.getInstance(currentAccount).invalidateProfileGifts(userFull);
                     loadingFullUsers.remove(user.id);
                     loadedFullUsers.put(user.id, System.currentTimeMillis());
+                    if (userFull.user != null && userFull.user.bot) {
+                        loadedBotInfoVersions.put(user.id, userFull.user.bot_info_version);
+                    }
                     String names = user.first_name + user.last_name + UserObject.getPublicUsername(user);
                     ArrayList<TLRPC.User> users = new ArrayList<>();
                     users.add(userFull.user);

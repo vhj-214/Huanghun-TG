@@ -237,6 +237,7 @@ import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.NekoXConfig;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
 import tw.nekomimi.nekogram.helpers.PasscodeHelper;
+import tw.nekomimi.nekogram.helpers.SettingsBackupHelper;
 import tw.nekomimi.nekogram.ui.BottomBuilder;
 import tw.nekomimi.nekogram.ui.EditTextAutoFill;
 import tw.nekomimi.nekogram.ui.QrView;
@@ -2065,6 +2066,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         UserConfig.getInstance(accountNum).syncContacts = false;
         UserConfig.getInstance(accountNum).setCurrentUser(user);
         UserConfig.getInstance(accountNum).saveConfig(true);
+        SettingsBackupHelper.restorePendingAccount(accountNum);
         MessagesStorage.getInstance(accountNum).cleanup(true);
         ArrayList<TLRPC.User> users = new ArrayList<>();
         users.add(user);
@@ -2095,6 +2097,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             // A locally hidden account is still an active session. Signing in with its
             // phone number again should restore the account before switching to it.
             UserConfig.setAccountHidden(existingAccount, false);
+            SettingsBackupHelper.restorePendingAccount(existingAccount);
             Toast.makeText(getParentActivity(), "该账号已登录，已切换至现有账户", Toast.LENGTH_SHORT).show();
             if (getParentActivity() instanceof LaunchActivity) {
                 ((LaunchActivity) getParentActivity()).switchToAccount(existingAccount, true);
@@ -2110,6 +2113,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         UserConfig.getInstance(currentAccount).syncContacts = syncContacts;
         UserConfig.getInstance(currentAccount).setCurrentUser(res.user);
         UserConfig.getInstance(currentAccount).saveConfig(true);
+        SettingsBackupHelper.restorePendingAccount(currentAccount);
         MessagesStorage.getInstance(currentAccount).cleanup(true);
         ArrayList<TLRPC.User> users = new ArrayList<>();
         users.add(res.user);

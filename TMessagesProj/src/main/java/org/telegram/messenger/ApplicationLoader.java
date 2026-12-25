@@ -409,6 +409,7 @@ public class ApplicationLoader extends Application {
                 if (wasInBackground) {
                     ensureCurrentNetworkGet(true);
                     AndroidUtilities.runOnUIThread(() -> {
+                        tw.nekomimi.nekogram.helpers.SettingsBackupHelper.restoreAllPendingAccounts();
                         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
                             tw.nekomimi.nekogram.helpers.HuanghunSignInHelper.executeDueTasks(account);
                         }

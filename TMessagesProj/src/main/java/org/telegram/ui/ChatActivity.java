@@ -519,6 +519,7 @@ public class ChatActivity extends BaseFragment implements
     public boolean justCreatedChat = false;
     protected TLRPC.Chat currentChat;
     protected TLRPC.User currentUser;
+    private long lastFullUserRefreshCheck;
     protected TLRPC.EncryptedChat currentEncryptedChat;
     private boolean userBlocked;
 
@@ -31978,6 +31979,10 @@ public class ChatActivity extends BaseFragment implements
         cachedIsGestureNavigation = AndroidUtil.isGestureNavigation(getContext());
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
+        if (currentUser != null && activityResumeTime - lastFullUserRefreshCheck > 5000) {
+            lastFullUserRefreshCheck = activityResumeTime;
+            getMessagesController().reloadFullUserIfOutdated(currentUser, classGuid);
+        }
         if (openImport && getSendMessagesHelper().getImportingHistory(dialog_id) != null) {
             ImportingAlert alert = new ImportingAlert(getParentActivity(), null, this, themeDelegate);
             alert.setOnHideListener(dialog -> {

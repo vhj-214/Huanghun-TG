@@ -190,7 +190,7 @@ public class FilePathDatabase {
                 if (database != null) {
                     SQLiteCursor cursor = null;
                     try {
-                        cursor = database.queryFinalized("SELECT path FROM paths WHERE document_id = " + documentId + " AND dc_id = " + dc + " AND type = " + type);
+                        cursor = database.queryFinalized("SELECT path FROM paths WHERE document_id = ? AND dc_id = ? AND type = ?", documentId, dc, type);
                         if (cursor.next()) {
                             res[0] = cursor.stringValue(0);
                             if (BuildVars.DEBUG_VERSION) {
@@ -224,7 +224,7 @@ public class FilePathDatabase {
             SQLiteCursor cursor = null;
             String res = null;
             try {
-                cursor = database.queryFinalized("SELECT path FROM paths WHERE document_id = " + documentId + " AND dc_id = " + dc + " AND type = " + type);
+                cursor = database.queryFinalized("SELECT path FROM paths WHERE document_id = ? AND dc_id = ? AND type = ?", documentId, dc, type);
                 if (cursor.next()) {
                     res = cursor.stringValue(0);
                     if (BuildVars.DEBUG_VERSION) {
@@ -296,7 +296,11 @@ public class FilePathDatabase {
                     state.dispose();
                     cache.put(id + "_" + dc + "_" + type, path);
                 } else {
-                    database.executeFast("DELETE FROM paths WHERE document_id = " + id + " AND dc_id = " + dc + " AND type = " + type).stepThis().dispose();
+                    state = database.executeFast("DELETE FROM paths WHERE document_id = ? AND dc_id = ? AND type = ?");
+                    state.bindLong(1, id);
+                    state.bindInteger(2, dc);
+                    state.bindInteger(3, type);
+                    state.step();
                     cache.put(id + "_" + dc + "_" + type, NULL_PATH);
                 }
             } catch (SQLiteException e) {
