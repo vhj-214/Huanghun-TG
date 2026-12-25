@@ -93,12 +93,15 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
         if (skip != null) skipped.addAll(skip);
         else skipped.addAll(NewsSettings.defaultSkippedLanguages(currentAccount));
         loadHiddenCount();
-        // the cached interests show at once; the server's answer then updates them
-        TL_feed.TL_interestCategories cachedInterests = NewsSettings.getInterests(currentAccount);
-        if (cachedInterests != null) showInterests(cachedInterests);
+        // [NEWS-LOCAL] interests are the server feed's: not shown locally
+        if (!NewsSettings.isLocalOnly(currentAccount)) {
+            // the cached interests show at once; the server's answer then updates them
+            TL_feed.TL_interestCategories cachedInterests = NewsSettings.getInterests(currentAccount);
+            if (cachedInterests != null) showInterests(cachedInterests);
+            loadCategories();
+        }
         // opened without News too (the tab's long press): the server's settings replace the cached ones
         NewsSettings.load(currentAccount);
-        loadCategories();
         getNotificationCenter().addObserver(this, NotificationCenter.newsSettingsUpdated);
         return super.onFragmentCreate();
     }
@@ -124,6 +127,11 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
     }
 
     private void loadHiddenCount() {
+        // [NEWS-LOCAL] the device's hidden list is the whole list
+        if (NewsSettings.isLocalOnly(currentAccount)) {
+            hiddenCount = NewsSettings.getHiddenChannels(currentAccount).size();
+            return;
+        }
         TL_feed.TL_feed_getHiddenChannels req = new TL_feed.TL_feed_getHiddenChannels();
         req.limit = 1;
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -137,6 +145,7 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
     }
 
     private void loadCategories() {
+        if (NewsSettings.isLocalOnly(currentAccount)) return;
         getConnectionsManager().sendRequest(new TL_feed.TL_feed_getInterestCategories(), (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(response instanceof TL_feed.TL_interestCategories)) return;
             TL_feed.TL_interestCategories result = (TL_feed.TL_interestCategories) response;
@@ -183,7 +192,11 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
         setHasOwnBackground(true);
         fragmentView = super.createView(context);
         listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // Huanghun glass: translucent cards over the wallpaper; the official
+        // setSectionsDrawBackground(true) paints an opaque plate between them.
+        listView.setSectionsBackgroundDrawer((canvas, rect, topRadius, bottomRadius, alpha) ->
+                RecyclerListView.drawGlassBackgroundRect(canvas, rect, topRadius, bottomRadius,
+                        alpha * (org.telegram.ui.ActionBar.Theme.isCurrentThemeDark() ? 0.22f : 0.16f)));
         listView.setItemAnimator(createItemAnimator());
         return fragmentView;
     }
@@ -455,7 +468,9 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
             if (!ok) failed[0] = true;
             if (--left[0] == 0 && !failed[0] && anyChange && delegate != null) delegate.onNewsSettingsSaved(sources);
         };
-        if (interestsChanged) {
+        if (interestsChanged && NewsSettings.isLocalOnly(account)) {
+            NewsSettings.setSelectedInterests(account, new ArrayList<>(interests));
+        } else if (interestsChanged) {
             left[0]++;
             TL_feed.TL_feed_setInterestCategories req = new TL_feed.TL_feed_setInterestCategories();
             req.category_ids.addAll(interests);

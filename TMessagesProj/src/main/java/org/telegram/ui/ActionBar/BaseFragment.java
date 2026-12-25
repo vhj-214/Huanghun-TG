@@ -2112,7 +2112,7 @@ public abstract class BaseFragment {
 
     public void onThemeColorsChanged() { }
 
-    public int getThemedColor(int key, Theme.ResourcesProvider provider) { return provider != null ? provider.getColor(key) : getThemedColor(key); }
+    public int getThemedColor(int key, Theme.ResourcesProvider provider) { return Theme.getColor(key, provider != null ? provider : getResourceProvider()); }
     protected boolean useSimpleActionBar() { return false; }
     public boolean clipsScrimUnderOccluders() { return false; }
     public void onParentTabAppear() { }

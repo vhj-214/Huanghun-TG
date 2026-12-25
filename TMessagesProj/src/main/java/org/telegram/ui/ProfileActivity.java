@@ -4390,6 +4390,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         && !Objects.equals(view.getTag(), RecyclerListView.TAG_NOT_SECTION),
                 dp(12),
                 dp(20),
+                // Huanghun glass card: translucent over the wallpaper instead of
+                // the default opaque windowBackgroundWhite plate (whose liquid
+                // alpha is bypassed when a resources provider is present).
+                (canvas, rect, topRadius, bottomRadius, alpha) -> {
+                    if (profileHasDynamicVideoWallpaper || profileHasStaticChatWallpaper) {
+                        RecyclerListView.drawGlassBackgroundRect(canvas, rect, topRadius, bottomRadius,
+                                alpha * (Theme.isCurrentThemeDark() ? 0.22f : 0.16f));
+                    } else {
+                        RecyclerListView.drawBackgroundRect(canvas, rect, topRadius, bottomRadius,
+                                alpha, resourcesProvider);
+                    }
+                },
                 false
         );
         listView.applyPaddingToSections = false;

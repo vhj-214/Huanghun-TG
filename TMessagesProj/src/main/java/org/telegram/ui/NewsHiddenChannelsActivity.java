@@ -74,6 +74,28 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
 
     /** The first page (reset: for the current query) or the next one. */
     private void load(boolean reset) {
+        // [NEWS-LOCAL] the device's hidden list is the whole list; search filters it by title
+        if (NewsSettings.isLocalOnly(currentAccount)) {
+            loading = false;
+            loaded = true;
+            endReached = true;
+            hidden.clear();
+            for (Long chatId : NewsSettings.getHiddenChannels(currentAccount)) {
+                if (!TextUtils.isEmpty(query)) {
+                    TLRPC.Chat chat = getMessagesController().getChat(chatId);
+                    String title = chat != null && chat.title != null ? chat.title : "";
+                    String username = chat != null && chat.username != null ? chat.username : "";
+                    String q = query.toLowerCase(java.util.Locale.ROOT);
+                    if (!title.toLowerCase(java.util.Locale.ROOT).contains(q)
+                            && !username.toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
+                }
+                hidden.add(chatId);
+            }
+            if (TextUtils.isEmpty(query)) count = hidden.size();
+            if (listView != null) listView.adapter.update(true);
+            updateSearchVisibility();
+            return;
+        }
         if (reset) {
             if (requestId != 0) getConnectionsManager().cancelRequest(requestId, true);
             requestId = 0;
@@ -128,7 +150,11 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
         setHasOwnBackground(true);
         fragmentView = super.createView(context);
         listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // Huanghun glass: translucent cards over the wallpaper; the official
+        // setSectionsDrawBackground(true) paints an opaque plate between them.
+        listView.setSectionsBackgroundDrawer((canvas, rect, topRadius, bottomRadius, alpha) ->
+                RecyclerListView.drawGlassBackgroundRect(canvas, rect, topRadius, bottomRadius,
+                        alpha * (org.telegram.ui.ActionBar.Theme.isCurrentThemeDark() ? 0.22f : 0.16f)));
         org.telegram.ui.ActionBar.SimpleActionBarMenu menu = simpleActionBar.createMenu();
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true).setActionBarMenuItemSearchListener(new org.telegram.ui.ActionBar.ActionBarMenuItem.ActionBarMenuItemSearchListener() {
             @Override

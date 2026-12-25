@@ -3647,11 +3647,26 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionColorForDecoration() {
-        return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        final int color = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        // Theme.getColor's liquid-glass alpha is bypassed when a resources
+        // provider supplies the colour; restore it for section cards so they
+        // stay translucent glass instead of solid white.
+        if (org.telegram.messenger.LiteMode.isLiquidGlassEnabled() && Color.alpha(color) == 0xFF) {
+            return multAlpha(color, Theme.isCurrentThemeDark() ? 0.18f : 0.10f);
+        }
+        return color;
     }
 
     int getSectionsBackgroundColorForDecoration() {
-        return ColorUtils.setAlphaComponent(Theme.getColor(bitmapSectionsBackgroundColorKey, resourcesProvider), 0xFF);
+        final int color = Theme.getColor(bitmapSectionsBackgroundColorKey, resourcesProvider);
+        // Do not force the inter-card background opaque over a wallpaper while
+        // liquid glass is on: that is what turned simple-glass pages solid.
+        if (org.telegram.messenger.LiteMode.isLiquidGlassEnabled()) {
+            return Color.alpha(color) == 0xFF
+                    ? multAlpha(color, Theme.isCurrentThemeDark() ? 0.18f : 0.10f)
+                    : color;
+        }
+        return ColorUtils.setAlphaComponent(color, 0xFF);
     }
 
     @Override
@@ -3907,6 +3922,28 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
         drawBackgroundRect(canvas, rect, topRadius, bottomRadius, alpha, resourcesProvider);
+    }
+
+    /**
+     * Huanghun glass section card: a translucent white/dark plate at exactly
+     * the given alpha, independent of the theme colour's own alpha (which the
+     * liquid-glass path may already have lowered) and of any resources
+     * provider (which bypasses that path entirely).
+     */
+    public static void drawGlassBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
+        sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
+        sectionBackgroundPaint.setColor(multAlpha(Theme.isCurrentThemeDark() ? 0xFF1C1C1E : 0xFFFFFFFF, alpha));
+        if (topRadius <= 0 && bottomRadius <= 0) {
+            canvas.drawRect(rect, sectionBackgroundPaint);
+        } else if (topRadius == bottomRadius) {
+            canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
+        } else {
+            sectionBackgroundPath.rewind();
+            radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
+            radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
+            sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
+            canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
+        }
     }
 
     private final Path clipPath = new Path();
