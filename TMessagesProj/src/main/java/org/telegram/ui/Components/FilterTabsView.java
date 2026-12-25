@@ -85,8 +85,22 @@ public class FilterTabsView extends FrameLayout {
         return positionToStableId.get(currentPosition, -1);
     }
 
-    public int getStableId(int selectedType) {
-        return positionToStableId.get(selectedType, -1);
+    public int getStableId(int tabId) {
+        int position = idToPosition.get(tabId, -1);
+        return position < 0 ? -1 : positionToStableId.get(position, -1);
+    }
+
+    public int getPositionForId(int tabId) {
+        return idToPosition.get(tabId, -1);
+    }
+
+    /** Set the selection without notifying the delegate (used to keep the local privacy tab from becoming the initial selection). */
+    public void setSelectedTabId(int tabId) {
+        int position = idToPosition.get(tabId, -1);
+        if (position >= 0) {
+            currentPosition = position;
+            selectedTabId = tabId;
+        }
     }
 
     public boolean selectTabWithStableId(int stableId) {
@@ -120,6 +134,9 @@ public class FilterTabsView extends FrameLayout {
         boolean canPerformActions();
 
         default void onTabSelected(Tab tab, boolean forward, boolean animated) {}
+
+        /** Return true if the click was handled and must not switch pages. */
+        default boolean handleTabClick(Tab tab) { return false; }
     }
 
     public class Tab {
@@ -1242,6 +1259,9 @@ public class FilterTabsView extends FrameLayout {
                 }
                 return;
             }
+            if (delegate != null && delegate.handleTabClick(tabView.currentTab)) {
+                return;
+            }
             if (position == currentPosition && delegate != null) {
                 delegate.onSamePageSelected();
                 return;
@@ -1332,7 +1352,9 @@ public class FilterTabsView extends FrameLayout {
         Tab defaultTab = findDefaultTab();
         if (defaultTab == null) return;
         if (defaultTab.id == getCurrentTabId()) return;
-        scrollToTab(defaultTab, defaultTab.id);
+        int position = idToPosition.get(defaultTab.id, -1);
+        if (position < 0) return;
+        scrollToTab(defaultTab, position);
     }
 
     public boolean isFirstTab() {
@@ -1787,8 +1809,10 @@ public class FilterTabsView extends FrameLayout {
 
         if ((((progress >= 0.5f && oldAnimatedTab != position) || (progress <= 0.5f && oldAnimatedTab != currentPosition)) && manualScrollingToPosition != currentPosition)) {
             position = progress >= 0.5f ? position : currentPosition;
-            delegate.onTabSelected(tabs.get(position), currentPosition < position, true);
-            oldAnimatedTab = position;
+            if (position >= 0 && position < tabs.size()) {
+                delegate.onTabSelected(tabs.get(position), currentPosition < position, true);
+                oldAnimatedTab = position;
+            }
         }
 
         if (progress >= 1.0f) {
@@ -1876,8 +1900,9 @@ public class FilterTabsView extends FrameLayout {
                 invalidated = true;
                 requestLayout();
                 allTabsWidth = 0;
-                if (!NekoConfig.hideAllTab.Bool()) {
-                    findDefaultTab().setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
+                Tab defaultTab = findDefaultTab();
+                if (!NekoConfig.hideAllTab.Bool() && defaultTab != null) {
+                    defaultTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
                 }
                 for (int b = 0; b < N; b++) {
                     allTabsWidth += tabs.get(b).getWidth(true) + dp(FolderIconHelper.getTabPadding());
@@ -1909,8 +1934,9 @@ public class FilterTabsView extends FrameLayout {
             listView.setItemAnimator(itemAnimator);
             adapter.notifyDataSetChanged();
             allTabsWidth = 0;
-            if (!NekoConfig.hideAllTab.Bool()) {
-                findDefaultTab().setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
+            Tab defaultTab = findDefaultTab();
+            if (!NekoConfig.hideAllTab.Bool() && defaultTab != null) {
+                defaultTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
             }
             for (int b = 0, N = tabs.size(); b < N; b++) {
                 allTabsWidth += tabs.get(b).getWidth(true) + dp(FolderIconHelper.getTabPadding());
@@ -1970,20 +1996,12 @@ public class FilterTabsView extends FrameLayout {
                 return;
             }
             ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(UserConfig.selectedAccount).getDialogFilters();
-            if (NekoConfig.hideAllTab.Bool()) {
-                int defaultPosition = 0;
-                for (int i = 0; i < filters.size(); i++) {
-                    if (filters.get(i).isDefault()) {
-                        defaultPosition = i;
-                        break;
-                    }
-                }
-                if (idx1 >= defaultPosition) {
-                    idx1++;
-                }
-                if (idx2 >= defaultPosition) {
-                    idx2++;
-                }
+            // Tab ids are filter indices; tab positions shift when the local privacy
+            // tab is inserted or the All Chats tab is hidden.
+            idx1 = tabs.get(fromIndex).id;
+            idx2 = tabs.get(toIndex).id;
+            if (idx1 < 0 || idx2 < 0 || idx1 >= filters.size() || idx2 >= filters.size()) {
+                return;
             }
             MessagesController.DialogFilter filter1 = filters.get(idx1);
             MessagesController.DialogFilter filter2 = filters.get(idx2);
@@ -2083,6 +2101,10 @@ public class FilterTabsView extends FrameLayout {
 
         @Override
         public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
+            int adapterPosition = viewHolder.getAdapterPosition();
+            if (adapterPosition >= 0 && adapterPosition < tabs.size() && tabs.get(adapterPosition).id < 0) {
+                return makeMovementFlags(0, 0);
+            }
             if (!NekoConfig.hideAllTab.Bool() && (!isEditing || (viewHolder.getAdapterPosition() == 0 && tabs.get(0).isDefault && !UserConfig.getInstance(UserConfig.selectedAccount).isPremium()))) {
                 return makeMovementFlags(0, 0);
             }
@@ -2102,10 +2124,14 @@ public class FilterTabsView extends FrameLayout {
             if (UserConfig.getInstance(UserConfig.selectedAccount).isPremium()) {
                 return;
             }
+            int expectedPosition = !tabs.isEmpty() && tabs.get(0).id < 0 ? 1 : 0;
             for (int i = 0; i < tabs.size(); ++i) {
-                if (tabs.get(i).isDefault && i != 0) {
-                    adapter.moveElementToStart(i);
-                    listView.scrollToPosition(0);
+                if (tabs.get(i).isDefault && i > expectedPosition) {
+                    while (i > expectedPosition) {
+                        adapter.swapElements(i, i - 1);
+                        i--;
+                    }
+                    listView.scrollToPosition(expectedPosition);
                     onDefaultTabMoved();
                     break;
                 }
@@ -2212,21 +2238,11 @@ public class FilterTabsView extends FrameLayout {
         removeTabs();
         for (int a = 0, N = filters.size(); a < N; a++) {
             MessagesController.DialogFilter dialogFilter = filters.get(a);
-            if (filters.get(a).isDefault()) {
+            if (dialogFilter.isDefault()) {
                 if (showAllChatsTab)
-                    addTab(a, 0, LocaleController.getString("FilterAllChats", R.string.FilterAllChats), null, null, false, true, false);
+                    addTab(a, 0, LocaleController.getString("FilterAllChats", R.string.FilterAllChats), dialogFilter.emoticon, null, false, true, dialogFilter.locked);
             } else {
-                switch (NekoConfig.tabsTitleType.Int()) {
-                    case NekoXConfig.TITLE_TYPE_TEXT:
-                        addTab(a, filters.get(a).localId, filters.get(a).name, dialogFilter.name, null, false, false, false);
-                        break;
-                    case NekoXConfig.TITLE_TYPE_ICON:
-                        addTab(a, filters.get(a).localId, filters.get(a).name, dialogFilter.emoticon != null ? dialogFilter.emoticon : "\uD83D\uDCC1", null, false, false, false);
-                        break;
-                    case NekoXConfig.TITLE_TYPE_MIX:
-                        addTab(a, filters.get(a).localId, filters.get(a).name, dialogFilter.emoticon != null ? dialogFilter.emoticon : "\uD83D\uDCC1 " + dialogFilter.name, null, false, false, false);
-                        break;
-                }
+                addTab(a, dialogFilter.localId, dialogFilter.name, dialogFilter.emoticon, dialogFilter.entities, dialogFilter.title_noanimate, false, dialogFilter.locked);
             }
         }
         finishAddingTabs(true);

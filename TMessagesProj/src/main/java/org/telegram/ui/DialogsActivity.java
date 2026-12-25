@@ -3955,6 +3955,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 @Override
+                public boolean handleTabClick(FilterTabsView.Tab tab) {
+                    if (tab.id == HUANGHUN_PRIVACY_TAB_ID) {
+                        presentFragment(new HuanghunPrivacyFolderActivity(currentAccount));
+                        return true;
+                    }
+                    return false;
+                }
+
+                @Override
                 public void onPageReorder(int fromId, int toId) {
                     for (int a = 0; a < viewPages.length; a++) {
                         if (viewPages[a].selectedType == fromId) {
@@ -4224,7 +4233,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 public void onDeletePressed(int id) {
-                    showDeleteAlert(getMessagesController().getDialogFilters().get(id));
+                    ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                    if (id < 0 || id >= dialogFilters.size()) {
+                        return;
+                    }
+                    showDeleteAlert(dialogFilters.get(id));
                 }
 
                 @Override
@@ -7328,23 +7341,31 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 return;
             }
         }
-        int index = filterTabsView.getTabsCount() - 1;
         ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+        int filterIndex = -1;
         for (int i = 0; i < filters.size(); ++i) {
             if (filters.get(i).id == fid) {
-                index = i;
+                filterIndex = i;
                 break;
             }
         }
-
-        FilterTabsView.Tab tab = filterTabsView.getTab(index);
+        if (filterIndex < 0) {
+            return;
+        }
+        // Tab ids are filter indices, but tab positions shift when the local
+        // privacy tab is inserted or the All Chats tab is hidden.
+        int position = filterTabsView.getPositionForId(filterIndex);
+        if (position < 0 && filters.get(filterIndex).isDefault()) {
+            filterTabsView.toggleAllTabs(true);
+            updateFilterTabs(true, true);
+            position = filterTabsView.getPositionForId(filterIndex);
+        }
+        FilterTabsView.Tab tab = position < 0 ? null : filterTabsView.getTab(position);
         if (tab != null) {
             if (viewPages != null && viewPages.length > 0 && viewPages[0].selectedType == tab.id) {
                 return;
             }
-            filterTabsView.scrollToTab(tab, index);
-        } else {
-            filterTabsView.selectLastTab();
+            filterTabsView.scrollToTab(tab, position);
         }
     }
 
@@ -7472,6 +7493,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (filterTabsView.getStableId(viewPages[0].selectedType) != stableId) {
                         updateCurrentTab = true;
                         viewPages[0].selectedType = id;
+                    }
+                }
+                if (filterTabsView.getCurrentTabId() == HUANGHUN_PRIVACY_TAB_ID) {
+                    int defaultTabId = filterTabsView.getDefaultTabId();
+                    if (defaultTabId < 0 && filterTabsView.getTabsCount() > 1) {
+                        FilterTabsView.Tab firstNormalTab = filterTabsView.getTab(1);
+                        defaultTabId = firstNormalTab != null ? firstNormalTab.id : -1;
+                    }
+                    if (defaultTabId >= 0) {
+                        filterTabsView.setSelectedTabId(defaultTabId);
                     }
                 }
                 for (int a = 0; a < viewPages.length; a++) {
