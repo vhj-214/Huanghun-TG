@@ -150,9 +150,11 @@ import org.telegram.ui.Stories.StoriesUtilities;
 import org.telegram.ui.Stories.UploadingDotsSpannable;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Stories.recorder.PreviewView;
+import org.telegram.ui.Gifts.LocalGiftLedger;
 import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.WalletActionLayout;
 import org.telegram.ui.Wallet.WalletActivity;
+import org.telegram.ui.Wallet.WalletLocalLedger;
 import org.telegram.ui.community.CommunityUtils;
 
 import java.util.ArrayList;
@@ -622,6 +624,40 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
 
     public void setMessageObject(MessageObject messageObject, boolean force) {
         if (messageObject == null) return;
+        // Huanghun local messages stored before the field fixes: repair in
+        // memory on bind (negative local id only, official messages untouched).
+        if (messageObject.messageOwner != null && messageObject.getId() < 0
+                && messageObject.messageOwner.action != null) {
+            final TLRPC.MessageAction localAction = messageObject.messageOwner.action;
+            if (localAction instanceof TLRPC.TL_messageActionGramTransfer) {
+                final TLRPC.TL_messageActionGramTransfer transfer =
+                        (TLRPC.TL_messageActionGramTransfer) localAction;
+                if (TextUtils.isEmpty(transfer.peer_address) && messageObject.getDialogId() > 0) {
+                    transfer.peer_address = WalletLocalLedger.localAddressForUser(
+                            currentAccount, messageObject.getDialogId());
+                }
+                // A local send interrupted before its SENT transition.
+                if (messageObject.messageOwner.send_state == MessageObject.MESSAGE_SEND_STATE_SENDING
+                        && messageObject.messageOwner.date < System.currentTimeMillis() / 1000 - 5) {
+                    messageObject.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
+                }
+            } else if ((localAction instanceof TLRPC.TL_messageActionGiftPremium
+                    || localAction instanceof TLRPC.TL_messageActionGiftCode)
+                    && localAction.months <= 0) {
+                // months was written without days, so it read back as 0; the
+                // local gift ledger kept the chosen tier for this dialog.
+                for (LocalGiftLedger.Entry entry : LocalGiftLedger.entries(currentAccount)) {
+                    if (LocalGiftLedger.TYPE_PREMIUM.equals(entry.type)
+                            && entry.dialogId == messageObject.getDialogId()
+                            && entry.months > 0
+                            && Math.abs(entry.date - messageObject.messageOwner.date) < 3600) {
+                        localAction.months = entry.months;
+                        localAction.days = entry.months * 30;
+                        break;
+                    }
+                }
+            }
+        }
         final boolean walletStateChanged = messageObject.messageOwner != null
                 && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer
                 && walletSendState != messageObject.messageOwner.send_state;

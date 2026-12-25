@@ -2851,6 +2851,9 @@ public class StarsController {
             action.upgrade_stars = upgraded ? gift.upgrade_stars : 0;
             action.name_hidden = anonymous;
             if (anonymous) action.flags |= 1;
+            // convert_stars/upgrade_stars only serialize under FLAG_4/FLAG_8.
+            if (action.convert_stars > 0) action.flags |= 16;
+            if (action.upgrade_stars > 0) action.flags |= 256;
             SendMessagesHelper.getInstance(currentAccount).createLocalServiceMessage(dialogId, action);
         }
         LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, dialogId);

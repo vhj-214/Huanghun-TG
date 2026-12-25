@@ -3682,7 +3682,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             }
 
             if ((t.peer instanceof TL_wallet.walletTransactionPeerUser || t.peer instanceof TL_wallet.walletTransactionPeerChannel || t.peer instanceof TL_wallet.walletTransactionPeerAddress)
-                    && !(WalletLocalLedger.isLocal(t) && TextUtils.isEmpty(t.peer.address))) {
+                    && !TextUtils.isEmpty(t.peer.address)) {
                 final TL_wallet.WalletTransactionPeer peer = t.peer;
                 final boolean hasRecipientUser = peer instanceof TL_wallet.walletTransactionPeerUser && MessagesController.getInstance(currentAccount).getUser(peer.user_id) != null && !UserObject.isService(peer.user_id);
                 final boolean showAddressSend = onSend == null && !hasRecipientUser && TextUtils.isEmpty(peer.domain) && !TextUtils.isEmpty(peer.address);
@@ -3734,10 +3734,6 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
             if (t.date != 0) {
                 table.addRow(LocaleController.getString(R.string.WalletDate), LocaleController.formatShortDateTime(t.date));
-            }
-            if (WalletLocalLedger.isLocal(t)) {
-                table.addRow(LocaleController.getString(R.string.WalletLocalRecord),
-                        LocaleController.getString(R.string.WalletLocalRecordInfo));
             }
         };
 

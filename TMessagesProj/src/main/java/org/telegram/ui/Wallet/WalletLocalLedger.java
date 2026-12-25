@@ -14,6 +14,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_wallet;
 
 import java.math.BigDecimal;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 
 /**
@@ -163,6 +164,7 @@ public final class WalletLocalLedger {
         entry.date = (int) (System.currentTimeMillis() / 1000L);
         entry.userId = userId;
         entry.name = name;
+        entry.address = userId != 0 ? localAddressForUser(account, userId) : null;
         entry.comment = comment;
         long balance = getSignedBalance(account) + amountNanos;
         if (!commit(account, balance, entry)) return null;
@@ -181,7 +183,8 @@ public final class WalletLocalLedger {
         entry.date = (int) (System.currentTimeMillis() / 1000);
         entry.userId = userId;
         entry.name = name;
-        entry.address = address;
+        entry.address = TextUtils.isEmpty(address) && userId != 0
+                ? localAddressForUser(account, userId) : address;
         entry.domain = domain;
         entry.comment = comment;
         return commit(account, balance - amountNanos, entry) ? entry : null;
@@ -255,6 +258,41 @@ public final class WalletLocalLedger {
         return TextUtils.isEmpty(value) ? null : value;
     }
 
+    /**
+     * Display address for a recipient with no official wallet address on
+     * record (WALLET_USER_UNAVAILABLE): a deterministic, official-format
+     * non-bounceable mainnet friendly address (tag 0x51 + workchain 0 +
+     * SHA-256 of this account + recipient + CRC16-XMODEM, base64url, 48
+     * chars) so the chat card and the detail sheet show the same address row
+     * an official transfer shows. It is derived locally, is not the
+     * recipient's real wallet, and is never used to sign or send anything.
+     */
+    public static String localAddressForUser(int account, long userId) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(("huanghun-local-wallet:" + uid(account) + ":" + userId)
+                            .getBytes("UTF-8"));
+            byte[] raw = new byte[36];
+            raw[0] = 0x51;
+            raw[1] = 0;
+            System.arraycopy(hash, 0, raw, 2, 32);
+            int crc = 0;
+            for (int i = 0; i < 34; i++) {
+                crc ^= (raw[i] & 0xFF) << 8;
+                for (int bit = 0; bit < 8; bit++) {
+                    crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1;
+                    crc &= 0xFFFF;
+                }
+            }
+            raw[34] = (byte) (crc >> 8);
+            raw[35] = (byte) crc;
+            return android.util.Base64.encodeToString(raw,
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     public static boolean isLocal(TL_wallet.walletTransaction transaction) {
         return transaction != null && transaction.id != null && transaction.id.startsWith(LOCAL_ID_PREFIX);
     }
@@ -264,7 +302,7 @@ public final class WalletLocalLedger {
      * wallet history, the detail sheet and the send landing animation render
      * it exactly like an official row. It carries no tx hash and is never
      * merged into GramWallet's server history: WalletActivity mixes these in
-     * at display time only, and the sheet labels it as a local record.
+     * at display time only.
      */
     public static TL_wallet.walletTransaction toTransaction(Entry entry) {
         TL_wallet.walletTransaction transaction = new TL_wallet.walletTransaction();
@@ -302,7 +340,14 @@ public final class WalletLocalLedger {
 
     public static ArrayList<TL_wallet.walletTransaction> transactions(int account) {
         ArrayList<TL_wallet.walletTransaction> result = new ArrayList<>();
-        for (Entry entry : entries(account)) result.add(toTransaction(entry));
+        for (Entry entry : entries(account)) {
+            // Entries recorded before the address fill: derive the same
+            // deterministic display address so their detail sheet matches.
+            if (TextUtils.isEmpty(entry.address) && entry.userId != 0) {
+                entry.address = localAddressForUser(account, entry.userId);
+            }
+            result.add(toTransaction(entry));
+        }
         return result;
     }
 }

@@ -2166,7 +2166,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
             // return to the wallet history where the record sits.
             if (recipientUser != null) {
                 org.telegram.messenger.MessageObject localMessage = SendMessagesHelper.getInstance(currentAccount)
-                        .createLocalGramTransfer(recipientUser, recipientAddress, amount, sheetComment);
+                        .createLocalGramTransfer(recipientUser, entry.address, amount, sheetComment);
                 if (localMessage != null) queuedTransaction.localMessageId = localMessage.getId();
             }
             done.run(null);

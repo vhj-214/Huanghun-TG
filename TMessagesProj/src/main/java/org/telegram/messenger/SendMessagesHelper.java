@@ -1912,7 +1912,19 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
      * official message and survives restarts through MessagesStorage.
      */
     public MessageObject createLocalServiceMessage(long dialogId, TLRPC.MessageAction action) {
+        return createLocalServiceMessage(dialogId, action, MessageObject.MESSAGE_SEND_STATE_SENT);
+    }
+
+    private MessageObject createLocalServiceMessage(long dialogId, TLRPC.MessageAction action, int sendState) {
         if (dialogId == 0 || action == null) return null;
+        // GiftPremium/GiftCode serialize `days` and derive `months` on read
+        // (months = round(days/30)); writing months alone stored days=0 and
+        // the chat showed "0 months". Keep the pair consistent like the server.
+        if ((action instanceof TLRPC.TL_messageActionGiftPremium
+                || action instanceof TLRPC.TL_messageActionGiftCode)
+                && action.months > 0 && action.days <= 0) {
+            action.days = action.months * 30;
+        }
         TLRPC.TL_messageService message = new TLRPC.TL_messageService();
         message.local_id = message.id = getUserConfig().getNewMessageId();
         message.random_id = Utilities.random.nextLong();
@@ -1923,7 +1935,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         message.flags |= 256;
         message.peer_id = MessagesController.getInstance(currentAccount).getPeer(dialogId);
         message.date = getConnectionsManager().getCurrentTime();
-        message.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
+        message.send_state = sendState;
         message.action = action;
         getUserConfig().saveConfig(false);
         MessageObject object = new MessageObject(currentAccount, message, false, true);
@@ -1938,7 +1950,15 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         return object;
     }
 
-    /** Local TON transfer chat message, same action the official wallet send creates. */
+    /**
+     * Local TON transfer chat message: the official wallet send's placeholder
+     * exactly (TL_messageActionGramTransfer, SENDING state, so the card shows
+     * the official sending gradient/loading with no ribbon), then the same
+     * completion transition completeSendingGramTransfer performs on success
+     * (state SENT + messageReceivedByAck), which plays the official sent
+     * bounce/particles and reveals the "Sent" ribbon. Nothing is queued,
+     * signed or sent; the message lives only in local storage.
+     */
     public MessageObject createLocalGramTransfer(TLRPC.User user, String address, long amount, String comment) {
         if (user == null) return null;
         TLRPC.TL_messageActionGramTransfer action = new TLRPC.TL_messageActionGramTransfer();
@@ -1947,7 +1967,20 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         action.transaction_id = "";
         action.comment = comment;
         action.comment_encrypted = false;
-        return createLocalServiceMessage(user.id, action);
+        final MessageObject object = createLocalServiceMessage(user.id, action,
+                MessageObject.MESSAGE_SEND_STATE_SENDING);
+        if (object == null) return null;
+        final int localId = object.getId();
+        final long randomId = object.messageOwner.random_id;
+        AndroidUtilities.runOnUIThread(() -> {
+            if (object.messageOwner.send_state != MessageObject.MESSAGE_SEND_STATE_SENDING) return;
+            getMessagesStorage().updateMessageStateAndId(randomId, user.id, localId, localId,
+                    object.messageOwner.date, true, 0, 0);
+            object.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
+            object.forceUpdate = true;
+            getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByAck, localId);
+        }, 1200);
+        return object;
     }
 
     public void updateSendingGramTransferComment(MessageObject object, String comment, boolean encrypted) {

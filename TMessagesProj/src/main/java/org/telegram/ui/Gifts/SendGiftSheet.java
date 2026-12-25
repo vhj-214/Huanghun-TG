@@ -285,6 +285,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             action.unclaimed = true;
             action.via_giveaway = false;
             action.months = premiumTier.getMonths();
+            action.days = action.months * 30;
             action.flags |= 4;
             action.currency = premiumTier.getCurrency();
             action.amount = premiumTier.getPrice();
@@ -297,6 +298,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         } else if (premiumTier != null && premiumTier.giftOption != null) {
             TLRPC.TL_messageActionGiftPremium action = new TLRPC.TL_messageActionGiftPremium();
             action.months = premiumTier.getMonths();
+            action.days = action.months * 30;
             action.currency = premiumTier.getCurrency();
             action.amount = premiumTier.getPrice();
             if (premiumTier.googlePlayProductDetails != null) {
@@ -742,6 +744,9 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             giftAction.forceIn = false;
             giftAction.name_hidden = anonymous;
             if (anonymous) giftAction.flags |= 1;
+            // convert_stars/upgrade_stars only serialize under FLAG_4/FLAG_8.
+            if (giftAction.convert_stars > 0) giftAction.flags |= 16;
+            if (giftAction.upgrade_stars > 0) giftAction.flags |= 256;
             SendMessagesHelper.getInstance(currentAccount).createLocalServiceMessage(dialogId, giftAction);
         }
         finishLocalGift(getString(R.string.GiftLocalSent));
