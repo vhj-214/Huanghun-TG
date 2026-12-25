@@ -42,6 +42,8 @@ import org.telegram.messenger.BillingController;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.GiftAuctionController;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.LocalGiftedPremium;
+import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -734,6 +736,14 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         LocalGiftLedger.record(currentAccount, LocalGiftLedger.TYPE_STAR_GIFT, dialogId, name,
             starGift.id, starGift.title, 0, price, anonymous,
             getMessage() != null ? getMessage().text : null);
+        // Official-shape gift message in the recipient chat, stored locally only.
+        if (action instanceof TLRPC.TL_messageActionStarGift) {
+            TLRPC.TL_messageActionStarGift giftAction = (TLRPC.TL_messageActionStarGift) action;
+            giftAction.forceIn = false;
+            giftAction.name_hidden = anonymous;
+            if (anonymous) giftAction.flags |= 1;
+            SendMessagesHelper.getInstance(currentAccount).createLocalServiceMessage(dialogId, giftAction);
+        }
         finishLocalGift(getString(R.string.GiftLocalSent));
     }
 
@@ -761,13 +771,22 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         LocalGiftLedger.record(currentAccount, LocalGiftLedger.TYPE_PREMIUM, dialogId, name,
             0, null, premiumTier.getMonths(), price, false,
             getMessage() != null ? getMessage().text : null);
+        // The recipient wears the Premium badge locally from now on, and the
+        // chat gets the official Premium-gift service message (local only).
+        LocalGiftedPremium.gift(currentAccount, dialogId, premiumTier.getMonths());
+        if (action != null) {
+            if (action instanceof TLRPC.TL_messageActionGiftCode) {
+                ((TLRPC.TL_messageActionGiftCode) action).unclaimed = false;
+            }
+            SendMessagesHelper.getInstance(currentAccount).createLocalServiceMessage(dialogId, action);
+        }
         MessagesController.getInstance(currentAccount).getMainSettings().edit()
             .putBoolean("show_gift_for_" + dialogId, true)
             .putBoolean(Calendar.getInstance().get(Calendar.YEAR) + "show_gift_for_" + dialogId, true)
             .apply();
         finishLocalGift(getString(R.string.GiftLocalPremiumSent));
         AndroidUtilities.runOnUIThread(
-            () -> PremiumPreviewGiftSentBottomSheet.show(new ArrayList<>(Arrays.asList(user))), 250);
+            () -> PremiumPreviewGiftSentBottomSheet.show(new ArrayList<>(Arrays.asList(user))), 700);
     }
 
     private void finishLocalGift(CharSequence bulletinText) {
@@ -779,9 +798,21 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         }
         AndroidUtilities.hideKeyboard(messageEdit);
         dismiss();
-        final BulletinFactory bulletinFactory = getParentBulletinFactory();
-        if (bulletinFactory != null) {
-            bulletinFactory.createSimpleBulletin(R.raw.contact_check, bulletinText).show();
+        // Like an official purchase: land in the recipient's chat, where the
+        // local gift message now sits. Self/channel gifts stay put.
+        final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
+        BaseFragment last = LaunchActivity.getSafeLastFragment();
+        if (dialogId > 0 && dialogId != selfId && last != null
+                && !(last instanceof ChatActivity && ((ChatActivity) last).getDialogId() == dialogId)) {
+            NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(NotificationCenter.closeProfileActivity, dialogId, false);
+            ChatActivity chat = ChatActivity.of(dialogId);
+            chat.setCurrentAccount(currentAccount);
+            last.presentFragment(chat);
+            last = chat;
+        }
+        if (last != null) {
+            BulletinFactory.of(last).createSimpleBulletin(R.raw.contact_check, bulletinText).show();
         }
     }
 

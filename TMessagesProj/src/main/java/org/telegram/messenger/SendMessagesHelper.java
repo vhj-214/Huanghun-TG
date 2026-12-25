@@ -1903,6 +1903,53 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         return object;
     }
 
+    /**
+     * Huanghun local gift/transfer message: the official service-message shape
+     * (star gift, Premium gift, Gram transfer) stored only in the local
+     * database with a negative local id and SENT state. It is never queued in
+     * sendingMessages and no request is made, so it can never reach the
+     * server or the recipient; it renders in the chat exactly like the
+     * official message and survives restarts through MessagesStorage.
+     */
+    public MessageObject createLocalServiceMessage(long dialogId, TLRPC.MessageAction action) {
+        if (dialogId == 0 || action == null) return null;
+        TLRPC.TL_messageService message = new TLRPC.TL_messageService();
+        message.local_id = message.id = getUserConfig().getNewMessageId();
+        message.random_id = Utilities.random.nextLong();
+        message.dialog_id = dialogId;
+        message.out = true;
+        message.unread = false;
+        message.from_id = MessagesController.getInstance(currentAccount).getPeer(getUserConfig().getClientUserId());
+        message.flags |= 256;
+        message.peer_id = MessagesController.getInstance(currentAccount).getPeer(dialogId);
+        message.date = getConnectionsManager().getCurrentTime();
+        message.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
+        message.action = action;
+        getUserConfig().saveConfig(false);
+        MessageObject object = new MessageObject(currentAccount, message, false, true);
+        object.wasJustSent = true;
+        ArrayList<TLRPC.Message> messages = new ArrayList<>();
+        messages.add(message);
+        getMessagesStorage().putMessages(messages, false, true, false, 0, 0, 0);
+        ArrayList<MessageObject> objects = new ArrayList<>();
+        objects.add(object);
+        getMessagesController().updateInterfaceWithMessages(dialogId, objects, 0);
+        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+        return object;
+    }
+
+    /** Local TON transfer chat message, same action the official wallet send creates. */
+    public MessageObject createLocalGramTransfer(TLRPC.User user, String address, long amount, String comment) {
+        if (user == null) return null;
+        TLRPC.TL_messageActionGramTransfer action = new TLRPC.TL_messageActionGramTransfer();
+        action.amount = amount;
+        action.peer_address = address;
+        action.transaction_id = "";
+        action.comment = comment;
+        action.comment_encrypted = false;
+        return createLocalServiceMessage(user.id, action);
+    }
+
     public void updateSendingGramTransferComment(MessageObject object, String comment, boolean encrypted) {
         if (object == null || !(object.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer)) return;
         final TLRPC.TL_messageActionGramTransfer action = (TLRPC.TL_messageActionGramTransfer) object.messageOwner.action;

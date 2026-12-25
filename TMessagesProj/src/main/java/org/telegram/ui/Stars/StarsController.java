@@ -2268,7 +2268,11 @@ public class StarsController {
         } else {
             getStarGiftsRemote(giftsHash, giftsRemote -> {
                 giftsLoading = false;
-                giftsLoaded = true;
+                // Only a real answer counts as loaded: on error the cached
+                // (possibly sold-out-heavy) catalog must not block the next
+                // open from retrying the remote refresh.
+                giftsLoaded = giftsRemote != null;
+                if (giftsRemote == null) giftsRemoteTime = 0;
                 if (giftsRemote instanceof TL_stars.TL_starGifts) {
                     final TL_stars.TL_starGifts res = (TL_stars.TL_starGifts) giftsRemote;
                     MessagesController.getInstance(currentAccount).putUsers(res.users, false);
@@ -2296,6 +2300,9 @@ public class StarsController {
     public void makeStarGiftSoldOut(TL_stars.StarGift starGift) {
         if (starGift == null || !giftsLoaded) return;
         starGift.availability_remains = 0;
+        starGift.sold_out = true;
+        Collections.sort(sortedGifts, Comparator.comparingInt((TL_stars.StarGift a) -> (a.sold_out ? 1 : 0)));
+        Collections.sort(birthdaySortedGifts, Comparator.comparingInt((TL_stars.StarGift a) -> (a.sold_out ? 1 : 0)).thenComparingInt((TL_stars.StarGift a) -> (a.birthday ? -1 : 0)));
         saveStarGiftsCached(gifts, giftsHash, giftsRemoteTime);
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starGiftSoldOut, starGift);
     }
@@ -2660,7 +2667,7 @@ public class StarsController {
                 }
                 return;
             }
-            completeLocalStarGiftPurchase(gift, dialogId, stars, whenDone);
+            completeLocalStarGiftPurchase(gift, dialogId, stars, anonymous, upgraded, text, whenDone);
             return;
         }
 
@@ -2706,7 +2713,7 @@ public class StarsController {
                     }
                     return;
                 }
-                completeLocalStarGiftPurchase(gift, dialogId, stars, whenDone);
+                completeLocalStarGiftPurchase(gift, dialogId, stars, anonymous, upgraded, text, whenDone);
                 return;
             }
             ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (res2, err2) -> AndroidUtilities.runOnUIThread(() -> {
@@ -2829,14 +2836,40 @@ public class StarsController {
         }));
     }
 
-    private void completeLocalStarGiftPurchase(TL_stars.StarGift gift, long dialogId, long stars, Utilities.Callback2<Boolean, String> whenDone) {
-        LocalProfileGiftHelper.addLocalGift(dialogId, gift, "");
+    private void completeLocalStarGiftPurchase(TL_stars.StarGift gift, long dialogId, long stars, boolean anonymous, boolean upgraded, TLRPC.TL_textWithEntities text, Utilities.Callback2<Boolean, String> whenDone) {
+        LocalProfileGiftHelper.addLocalGift(dialogId, gift, anonymous ? "" : UserObject.getUserName(UserConfig.getInstance(currentAccount).getCurrentUser()));
+        // Official-shape gift message in the recipient chat, local storage only,
+        // then land in that chat like an official purchase does.
+        final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
+        if (dialogId > 0 && dialogId != selfId) {
+            TLRPC.TL_messageActionStarGift action = new TLRPC.TL_messageActionStarGift();
+            action.gift = gift;
+            action.flags |= 2;
+            action.message = text != null ? text : new TLRPC.TL_textWithEntities();
+            action.convert_stars = upgraded ? 0 : gift.convert_stars;
+            action.can_upgrade = upgraded;
+            action.upgrade_stars = upgraded ? gift.upgrade_stars : 0;
+            action.name_hidden = anonymous;
+            if (anonymous) action.flags |= 1;
+            SendMessagesHelper.getInstance(currentAccount).createLocalServiceMessage(dialogId, action);
+        }
         LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, dialogId);
         invalidateStarGifts();
         invalidateProfileGifts(dialogId);
         invalidateTransactions(true);
         if (whenDone != null) {
             whenDone.run(true, null);
+        }
+        if (dialogId > 0 && dialogId != selfId) {
+            BaseFragment fragment = LaunchActivity.getSafeLastFragment();
+            if (fragment != null && !(fragment instanceof ChatActivity
+                    && ((ChatActivity) fragment).getDialogId() == dialogId)) {
+                NotificationCenter.getInstance(currentAccount)
+                        .postNotificationName(NotificationCenter.closeProfileActivity, dialogId, false);
+                ChatActivity chat = ChatActivity.of(dialogId);
+                chat.setCurrentAccount(currentAccount);
+                fragment.presentFragment(chat);
+            }
         }
         if (BirthdayController.getInstance(currentAccount).contains(dialogId)) {
             MessagesController.getInstance(currentAccount).getMainSettings().edit().putBoolean(Calendar.getInstance().get(Calendar.YEAR) + "bdayhint_" + dialogId, false).apply();
