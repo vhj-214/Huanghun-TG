@@ -12599,7 +12599,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         invalidatesParent = value;
     }
 
-    private boolean invalidateParentForce() {
+    boolean invalidateParentForce() {
         return (
             !links.isEmpty() ||
             !reactionsLayoutInBubble.isEmpty ||
