@@ -510,7 +510,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             o.addGap();
         }
         if (getMessagesController().newsFeedAllowed()) {
-            o.add(R.drawable.msg_news, "新闻", () -> presentFragment(new NewsActivity()));
+            o.add(R.drawable.news_chats, getString(R.string.NewsTitle), () -> presentFragment(new NewsActivity()));
         }
         o.add(R.drawable.msg_contact_add, getString(R.string.NewContact), () -> {
             new NewContactBottomSheet(this, getContext()).show();
