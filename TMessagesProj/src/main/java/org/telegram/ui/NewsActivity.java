@@ -464,10 +464,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // default-on crashed cold start (v7/v8); the feed only needs
         // transparent rows over the wallpaper root plus the wash below, which
         // is pure Canvas and cannot crash startup. Always on for News.
-        boolean liquid = true;
-        list.adapter.setApplyBackground(!liquid);
+        list.adapter.setApplyBackground(false);
         list.setBackgroundColor(Color.TRANSPARENT);
-        int rowBackground = liquid ? Color.TRANSPARENT : getThemedColor(Theme.key_windowBackgroundWhite);
+        int rowBackground = Color.TRANSPARENT;
         for (int i = 0; i < list.getChildCount(); i++) {
             list.getChildAt(i).setBackgroundColor(rowBackground);
         }
@@ -4172,12 +4171,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             // section glass lays over the wallpaper (white 0x20 / black 0x26),
             // full-bleed under the transparent rows so text stays readable
             // while the wallpaper shows through the whole feed.
-            if (true) { // News glass wash: see applyFeedGlass decoupling note
-                boolean dark = Theme.isCurrentThemeDark();
-                glassWashPaint.setColor(dark ? Color.BLACK : Color.WHITE);
-                glassWashPaint.setAlpha(dark ? 0x26 : 0x20);
-                canvas.drawRect(0, 0, getWidth(), getHeight(), glassWashPaint);
-            }
+            // News glass wash, independent of the global flag (see applyFeedGlass).
+            boolean dark = Theme.isCurrentThemeDark();
+            glassWashPaint.setColor(dark ? Color.BLACK : Color.WHITE);
+            glassWashPaint.setAlpha(dark ? 0x26 : 0x20);
+            canvas.drawRect(0, 0, getWidth(), getHeight(), glassWashPaint);
             super.dispatchDraw(canvas);
         }
 
@@ -4698,26 +4696,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * [NEWS-HEADER] The top-panel glass with a denser white in Day (85% / 90% instead of 76% / 85%), so pictures under the header tint it less.
      */
     private org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider headerGlassColors(boolean tabs) {
-        // Liquid glass: the same transparent provider the chat list's folder
-        // tabs use, so the pill shows wallpaper/feed through it instead of a
-        // near-opaque white card. Non-liquid keeps the denser official tint.
-        if (true) { // News header glass decoupled from the global flag, see applyFeedGlass
-            return BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider);
-        }
-        return new org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder(resourceProvider)
-            .setBackgroundColor((r, isDark) -> {
-                final boolean liquid = org.telegram.messenger.LiteMode.isLiquidGlassEnabled(); // Huanghun entry point (legacy glass preference migration)
-                final float alpha = isDark ? (liquid ? .85f : .76f) : (liquid ? .90f : .85f);
-                final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
-                return BlurredBackgroundProviderImpl.solveSrcColor(colorBg, colorTarget, alpha);
-            })
-            .setStrokeColorTop(0x11000000, 0x06FFFFFF)
-            .setStrokeColorBottom(0x20000000, 0x11FFFFFF)
-            .setShadowColor(0x20000000, 0x04FFFFFF)
-            .setShadowLayer(AndroidUtilities.dpf2(tabs ? 1.75f : 2.667f), 0, AndroidUtilities.dpf2(tabs ? .6f : .85f))
-            .setStrokeWidth(AndroidUtilities.dpf2(.4f), AndroidUtilities.dpf2(.4f))
-            .build();
+        // News header glass is independent of LiteMode.FLAG_LIQUID_GLASS
+        // (see applyFeedGlass): the same transparent provider the chat
+        // list's folder tabs use, so the pill shows wallpaper/feed through
+        // it instead of a near-opaque white card.
+        return BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider);
     }
 
     private void updateSearchField() {
