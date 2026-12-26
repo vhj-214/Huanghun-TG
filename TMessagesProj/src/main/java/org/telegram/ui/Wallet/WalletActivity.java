@@ -305,6 +305,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     /** The glass fade under the header, down over the tabs when they come under it (as listTopOverlay elsewhere). */
     private View listTopOverlay;
 
+    /** Huanghun: the empty-balance top-up prompt fires at most once per wallet entry. */
+    private boolean emptyBalancePromptDone;
+
     @Override
     protected boolean useFadeDrawableForActionBar() {
         return false;
@@ -324,8 +327,20 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 index = Math.min(index, container.indexOfChild(historyTabsContainer));
             }
             container.addView(listTopOverlay, index, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
-            listTopOverlay.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(listTopOverlay));
+            // Huanghun: wallet header glass is independent of the global
+            // FLAG_LIQUID_GLASS (forcing that on crashed v7/v8 at cold
+            // start), same approach as News: a translucent wash over the
+            // wallpaper instead of the fade drawable's near-opaque white
+            // overlay, plus the transparent button provider the chat
+            // list's folder tabs use. Pure drawing, no capture/shader.
+            final boolean dark = Theme.isCurrentThemeDark();
+            final int wash = ColorUtils.setAlphaComponent(dark ? Color.BLACK : Color.WHITE, dark ? 0x26 : 0x20);
+            listTopOverlay.setBackground(new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{wash, Color.TRANSPARENT}));
             simpleActionBar.setBackground(null);
+            simpleActionBar.setButtonsGlassColorProvider(
+                    BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider));
         }
         // the card scrolls under the glass header; the balance flying out of it into the header is drawn by the header
         if (simpleActionBar != null) {
@@ -1134,7 +1149,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 Theme.key_listSelector, Theme.key_windowBackgroundWhite);
         // glass pills over the list, as the header's buttons
         final BaseFragmentSimpleGlass glass = getBaseSimpleGlass();
-        final BlurredBackgroundColorProvider tabsGlassColors = BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider);
+        final BlurredBackgroundColorProvider tabsGlassColors = BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider);
         historyTabs.setBlurredBackground(glass.factory.create(historyTabs)
                 .setColorProvider(tabsGlassColors)
                 .setRadius(dp(20)));
@@ -2244,11 +2259,26 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
     private static void showChoiceSheet(Context context, Theme.ResourcesProvider resourcesProvider,
                                         CharSequence firstText, Runnable first, CharSequence secondText, Runnable second) {
+        showChoiceSheet(context, resourcesProvider, null, firstText, first, secondText, second);
+    }
+
+    private static void showChoiceSheet(Context context, Theme.ResourcesProvider resourcesProvider,
+                                        CharSequence warningText,
+                                        CharSequence firstText, Runnable first, CharSequence secondText, Runnable second) {
         if (context == null) return;
         final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, resourcesProvider);
         final LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(dp(16), dp(16), dp(16), dp(16) + AndroidUtilities.navigationBarHeight);
+        if (warningText != null) {
+            final TextView warning = new TextView(context);
+            warning.setText(warningText);
+            warning.setTextColor(0xFFE53935);
+            warning.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            warning.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
+            warning.setGravity(Gravity.CENTER);
+            layout.addView(warning, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 16));
+        }
         final ButtonWithCounterView firstButton = new ButtonWithCounterView(context, resourcesProvider).setRound();
         firstButton.setText(firstText);
         layout.addView(firstButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 0, 0, 12));
@@ -2273,6 +2303,43 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             update();
             updateHistory(true);
         });
+    }
+
+    /**
+     * Huanghun: with the wallet force-shown, a brand-new account enters
+     * with no chain balance and an empty local ledger, and the card
+     * balance never loads. Take the user straight to the official/local
+     * top-up choice with a red notice. Any existing balance (chain or
+     * local) or prior local activity means normal display, no prompt.
+     * Checked once per entry; a not-yet-ready wallet gets a short grace
+     * period so a slow-loading funded account is not prompted, while a
+     * new account that never becomes ready still is.
+     */
+    private void maybePromptEmptyBalance(boolean graceExpired) {
+        if (emptyBalancePromptDone || fragmentView == null || getContext() == null) return;
+        final long localBalance = WalletLocalLedger.getBalance(currentAccount);
+        if (localBalance > 0 || !WalletLocalLedger.entries(currentAccount).isEmpty()) {
+            emptyBalancePromptDone = true;
+            return;
+        }
+        final GramWallet wallet = GramWallet.getInstance(currentAccount);
+        if (wallet.isReady()) {
+            emptyBalancePromptDone = true;
+            if (WalletLocalLedger.mergedBalance(currentAccount, wallet.getBalance()) > 0) return;
+        } else if (!graceExpired) {
+            return;
+        } else {
+            emptyBalancePromptDone = true;
+        }
+        showChoiceSheet(getContext(), getResourceProvider(),
+                "新号无余额他不会加载出来请添加余额",
+                LocaleController.getString(R.string.WalletOfficialTopUp),
+                () -> openWalletQRAlert(getContext(), currentAccount, getResourceProvider()),
+                LocaleController.getString(R.string.WalletLocalTopUp),
+                () -> showLocalTopUpSheet(getContext(), currentAccount, getResourceProvider(), () -> {
+                    update();
+                    updateHistory(true);
+                }));
     }
 
     /**
@@ -3992,6 +4059,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         if (!TextUtils.isEmpty(address)) {
             card.setCardNumber(formatAddress(address.toUpperCase()));
         }
+        maybePromptEmptyBalance(false);
     }
 
     private HashSet<Runnable> updateRunnables = new HashSet<>();
@@ -4354,6 +4422,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         GramWallet.getInstance(currentAccount).invalidateState();
         if (nftsList != null && GramWallet.getInstance(currentAccount).isReady()) nftsList.invalidate();
         update();
+        // New accounts never become ready; prompt after a short grace
+        // period if still empty (funded accounts load and skip this).
+        AndroidUtilities.runOnUIThread(() -> maybePromptEmptyBalance(true), 2500);
         if (listView != null) {
             updateHistory(true);
         }
