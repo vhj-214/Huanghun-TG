@@ -1116,6 +1116,15 @@ public class Theme {
             if (!(ornamentScale > 0f) || Float.isNaN(ornamentScale) || Float.isInfinite(ornamentScale)) {
                 ornamentScale = 1f;
             }
+            // Huanghun: keep each ornament inside the reserved side zone of
+            // the bubble so the whole skin (panel + decorations) is visible
+            // in-bounds instead of clipped outside the cell.
+            float leftOrnamentWidth = Math.max(0f, template[6] - template[4]);
+            float rightOrnamentWidth = Math.max(0f, template[10] - template[8]);
+            float maxSideWidth = Math.max(leftOrnamentWidth, rightOrnamentWidth);
+            if (maxSideWidth > 0f) {
+                ornamentScale = Math.min(ornamentScale, dp(34) / maxSideWidth);
+            }
 
             Bitmap leftCleanOrnament = getHuanghunBubbleChatOrnament(false);
             Bitmap rightCleanOrnament = getHuanghunBubbleChatOrnament(true);
@@ -1274,7 +1283,7 @@ public class Theme {
             final float edgeOverlap = dp(2);
             // The right-hand decoration stays inside the bubble's right edge. Outgoing bubbles
             // are right-aligned, so placing it outside the body would clip it at the screen edge.
-            final float destinationLeft = anchorRight ? bodyRight - ornamentWidth + edgeOverlap : bodyLeft - ornamentWidth + edgeOverlap;
+            final float destinationLeft = anchorRight ? bodyRight - ornamentWidth - dp(1) : bodyLeft + dp(1); // Huanghun: inside bounds, outside was clipped
             // The scale above already limits the whole decoration to this live body height.
             // Center it in that final measured body so neither a hat nor a pendant can be clipped
             // at the ChatMessageCell's top or bottom on compact one-line messages.
@@ -1283,10 +1292,14 @@ public class Theme {
         }
 
         private void drawHuanghunBubbleChatOrnament(Canvas canvas, Bitmap ornament, float bodyLeft, float bodyRight, float bodyTop, float bodyBottom, float scale, boolean rightSide) {
+            // Huanghun: cap to the reserved side zone, whole ornament in-bounds.
+            if (ornament.getWidth() * scale > dp(34)) {
+                scale = dp(34) / (float) ornament.getWidth();
+            }
             final float ornamentWidth = ornament.getWidth() * scale;
             final float ornamentHeight = ornament.getHeight() * scale;
             final float edgeOverlap = dp(2);
-            final float destinationLeft = rightSide ? bodyRight - ornamentWidth + edgeOverlap : bodyLeft - ornamentWidth + edgeOverlap;
+            final float destinationLeft = rightSide ? bodyRight - ornamentWidth - dp(1) : bodyLeft + dp(1); // Huanghun: inside bounds
             final float destinationTop = bodyTop + ((bodyBottom - bodyTop) - ornamentHeight) * 0.5f;
             huanghunBubbleSkinSourceRect.set(0, 0, ornament.getWidth(), ornament.getHeight());
             huanghunBubbleSkinRect.set(destinationLeft, destinationTop, destinationLeft + ornamentWidth, destinationTop + ornamentHeight);

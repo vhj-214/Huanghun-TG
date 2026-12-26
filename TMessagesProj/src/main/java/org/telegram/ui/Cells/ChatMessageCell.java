@@ -7858,7 +7858,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                 } else {
                     int huanghunBubblePadding = messageObject.isOutOwner()
-                            && HuanghunBubbleStyleHelper.isCustomStyle(messageObject.messageOwner.huanghunBubbleStyle) ? dp(22) : 0;
+                            && HuanghunBubbleStyleHelper.isCustomStyle(messageObject.messageOwner.huanghunBubbleStyle) ? dp(52) : 0; // Huanghun: side ornament zones inside bubble
                     if (useHuanghunBubble005Composition) {
                         int textAndTimeWidth = messageObject.textWidth;
                         if (!hasNewLineForTime) {
@@ -16831,6 +16831,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     + Theme.getHuanghunBubble005TextLeftOffset(backgroundWidth);
         } else if (currentMessageObject.isOutOwner()) {
             textX = (parent ? (int) (backgroundDrawableLeft + transitionParams.deltaLeft) : getCurrentBackgroundLeft()) + dp(11) + getExtraTextX();
+            // Huanghun: custom skin ornament occupies the left zone inside
+            // the bubble; shift text right so it sits on the panel.
+            if (currentMessageObject.messageOwner != null
+                    && HuanghunBubbleStyleHelper.isCustomStyle(currentMessageObject.messageOwner.huanghunBubbleStyle)) {
+                textX += dp(30);
+            }
         } else {
             textX = (parent ? (int) (backgroundDrawableLeft + transitionParams.deltaLeft) : getCurrentBackgroundLeft()) + (currentMessageObject.type == MessageObject.TYPE_EMOJIS ? 0 : dp(!mediaBackground && drawPinnedBottom ? 11 : 17)) + getExtraTextX();
         }
