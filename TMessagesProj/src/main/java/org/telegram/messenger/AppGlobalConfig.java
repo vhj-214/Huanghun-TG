@@ -164,11 +164,6 @@ public class AppGlobalConfig {
     // AppGlobalConfig), so server config for these limits/switches is parsed
     // and persisted instead of dropped. Legacy MessagesController parsing of
     // the same keys is unchanged.
-            "content://(\\d+@)?com\\.whatsapp\\.provider\\.media/export_chat/",
-            "content://(\\d+@)?com\\.whatsapp\\.w4b\\.provider\\.media/export_chat/",
-            "content://jp\\.naver\\.line\\.android\\.line\\.common\\.FileProvider/export-chat/",
-            ".*WhatsApp.*\\.txt$",
-            ".*WhatsApp.*\\.zip$"))
     public final ConfigInt quickReplyMessagesLimit = ofInt("quick_reply_messages_limit", 20, 1, Integer.MAX_VALUE);
     public final ConfigBoolean downloadImprovementKillswitch = ofBooleanReset("android_download_improvement_killswitch", false);
     public final ConfigBoolean pkpassPreviewDisabled = ofBoolean("pkpass_preview_disabled", false);
