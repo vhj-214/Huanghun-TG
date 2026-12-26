@@ -7829,7 +7829,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         && !messageObject.isForwarded() && !messageObject.isRepostPreview
                         && !messageObject.isSponsored()
                         && !messageObject.shouldDrawReactions()
-                        && currentPosition == null
+                        // Huanghun: no currentPosition==null gate — grouped
+                        // consecutive messages carry a position, and gating
+                        // on it dropped the full artwork from the first
+                        // message as soon as a second one was sent.
                         && (currentChat == null || !ChatObject.isChannel(currentChat));
                 translateBotMessageText(messageObject);
                 giveawayMessageCell.setMessageContent(messageObject, getParentWidth(), forwardedNameWidth);
@@ -20899,8 +20902,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             final boolean useHuanghunBubble005Composition = this.useHuanghunBubble005Composition
                     && huanghunBubbleStyle == 5 && currentMessageObject.type == MessageObject.TYPE_TEXT
                     && !mediaBackground && !forceMediaByGroup;
+            // Huanghun: custom skin stays on grouped/pinned-bottom rows too;
+            // otherwise the first of consecutive messages loses its bubble
+            // when the next one arrives.
             final boolean useHuanghunBubbleStyle = HuanghunBubbleStyleHelper.isCustomStyle(huanghunBubbleStyle)
-                    && !mediaBackground && !forceMediaByGroup && (!drawPinnedBottom || useHuanghunBubble005Composition);
+                    && !mediaBackground && !forceMediaByGroup;
             if (transitionParams.changePinnedBottomProgress >= 1 && !mediaBackground && !drawPinnedBottom && !forceMediaByGroup) {
                 currentBackgroundDrawable = useHuanghunBubbleStyle ? getHuanghunBubbleDrawable(false, false, huanghunBubbleStyle) : (Theme.MessageDrawable) getThemedDrawable(Theme.key_drawable_msgOut);
                 currentBackgroundSelectedDrawable = useHuanghunBubbleStyle ? getHuanghunBubbleDrawable(false, true, huanghunBubbleStyle) : (Theme.MessageDrawable) getThemedDrawable(Theme.key_drawable_msgOutSelected);
