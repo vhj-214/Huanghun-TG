@@ -81,9 +81,11 @@ public class LiteMode {
         FLAG_CALLS_ANIMATIONS |
         FLAG_AUTOPLAY_VIDEOS |
         FLAG_AUTOPLAY_GIFS |
-        FLAG_PARTICLES |
-        FLAG_LIQUID_GLASS
-    ); // 524287 — Huanghun: liquid glass is a headline feature, on by default on capable devices
+        FLAG_PARTICLES
+    ); // 262143 — Huanghun: FLAG_LIQUID_GLASS stays opt-in. Forcing it on by
+    // default (v7/v8) activated the global capture/RenderNode glass pipeline
+    // on first frame and crashed cold start on the user's device; News glass
+    // is decoupled from this flag instead (see NewsActivity.applyFeedGlass).
     public static int PRESET_POWER_SAVER = 0;
 
     private static int BATTERY_LOW = 10;
@@ -335,18 +337,18 @@ public class LiteMode {
 
         int prevValue = value;
         value = preferences.getInt("lite_mode6", defaultValue);
-        // Huanghun one-time default: installs that never had the liquid-glass
-        // flag (it was absent from every preset and stripped by the lite_mode5
-        // migration) get it on once, so glass surfaces (News list included)
-        // are not opaque white while the header blur still looks glassy.
-        // The marker makes an explicit later toggle-off stick.
+        // Huanghun rollback of the v7/v8 forced default: that migration
+        // (liquid_glass_default_v1) turned FLAG_LIQUID_GLASS on for installs
+        // that never opted in, activating the global glass capture pipeline
+        // at cold start and crashing on open. Clear the forced flag once so
+        // startup returns to the v6 state; an explicit later toggle in
+        // settings still works. News transparency no longer needs this flag.
         try {
-            if (!preferences.contains("liquid_glass_default_v1")) {
-                if (SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW) {
-                    value |= FLAG_LIQUID_GLASS;
-                }
+            if (preferences.contains("liquid_glass_default_v1")
+                    && !preferences.contains("liquid_glass_default_v2")) {
+                value &= ~FLAG_LIQUID_GLASS;
                 preferences.edit()
-                    .putBoolean("liquid_glass_default_v1", true)
+                    .putBoolean("liquid_glass_default_v2", true)
                     .putInt("lite_mode6", value)
                     .apply();
             }

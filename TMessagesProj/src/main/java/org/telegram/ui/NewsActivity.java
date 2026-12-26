@@ -459,7 +459,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      */
     private void applyFeedGlass(UniversalRecyclerView list) {
         if (list == null || list.adapter == null) return;
-        boolean liquid = org.telegram.messenger.LiteMode.isLiquidGlassEnabled();
+        // Huanghun: News glass is decoupled from LiteMode.FLAG_LIQUID_GLASS.
+        // That flag gates the global capture/RenderNode pipeline whose forced
+        // default-on crashed cold start (v7/v8); the feed only needs
+        // transparent rows over the wallpaper root plus the wash below, which
+        // is pure Canvas and cannot crash startup. Always on for News.
+        boolean liquid = true;
         list.adapter.setApplyBackground(!liquid);
         list.setBackgroundColor(Color.TRANSPARENT);
         int rowBackground = liquid ? Color.TRANSPARENT : getThemedColor(Theme.key_windowBackgroundWhite);
@@ -4167,7 +4172,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             // section glass lays over the wallpaper (white 0x20 / black 0x26),
             // full-bleed under the transparent rows so text stays readable
             // while the wallpaper shows through the whole feed.
-            if (org.telegram.messenger.LiteMode.isLiquidGlassEnabled()) {
+            if (true) { // News glass wash: see applyFeedGlass decoupling note
                 boolean dark = Theme.isCurrentThemeDark();
                 glassWashPaint.setColor(dark ? Color.BLACK : Color.WHITE);
                 glassWashPaint.setAlpha(dark ? 0x26 : 0x20);
@@ -4696,7 +4701,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // Liquid glass: the same transparent provider the chat list's folder
         // tabs use, so the pill shows wallpaper/feed through it instead of a
         // near-opaque white card. Non-liquid keeps the denser official tint.
-        if (org.telegram.messenger.LiteMode.isLiquidGlassEnabled()) {
+        if (true) { // News header glass decoupled from the global flag, see applyFeedGlass
             return BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider);
         }
         return new org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder(resourceProvider)
