@@ -91,7 +91,7 @@ class ApkArtifactContractTest(unittest.TestCase):
         self.assertLess(names.index('Resolve build target'), build_index)
         build = self.steps[build_index]
         self.assertNotIn('env', build)
-        self.assertEqual(build['run'], './gradlew :TMessagesProj:assembleStaging --no-daemon --parallel --build-cache')
+        self.assertEqual(build['run'], './gradlew :TMessagesProj:assembleStaging -x :TMessagesProj:uploadCrashlyticsMappingFileStaging --no-daemon --parallel --build-cache')
 
 
 if __name__ == '__main__':
