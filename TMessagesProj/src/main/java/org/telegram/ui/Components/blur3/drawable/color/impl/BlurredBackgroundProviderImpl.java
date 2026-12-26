@@ -116,6 +116,24 @@ public class BlurredBackgroundProviderImpl {
         return mainNavigationTransparentGlass(resourcesProvider);
     }
 
+    /**
+     * Extra-light transparent glass for page headers that sit over a
+     * wallpaper (News, Wallet): no fill, only a faint white tint, so the
+     * wallpaper shows through instead of a deep tinted block. Independent
+     * of the global liquid-glass flag.
+     */
+    public static BlurredBackgroundProvider lightHeaderGlass(Theme.ResourcesProvider resourcesProvider) {
+        return new BlurredBackgroundProviderBuilder(resourcesProvider)
+            .setBackgroundColor((r, isDark) -> 0x00000000)
+            .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(0xFFFFFFFF, isDark ? 0.08f : 0.05f))
+            .setStrokeColorTop(0x40FFFFFF, 0x2EFFFFFF)
+            .setStrokeColorBottom(0x1A000000, 0x1AFFFFFF)
+            .setShadowColor(0, 0)
+            .setShadowLayer(0, 0, 0)
+            .setStrokeWidth(dpf2(0.6f), dpf2(0.6f))
+            .build();
+    }
+
     /** Full-width home/archive/forward header uses the same transparent glass as search and tabs. */
     public static BlurredBackgroundProvider mainDialogsHeaderGlass(Theme.ResourcesProvider resourcesProvider) {
         return mainNavigationTransparentGlass(resourcesProvider);

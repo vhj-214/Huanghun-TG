@@ -340,7 +340,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                     new int[]{wash, Color.TRANSPARENT}));
             simpleActionBar.setBackground(null);
             simpleActionBar.setButtonsGlassColorProvider(
-                    BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider));
+                    BlurredBackgroundProviderImpl.lightHeaderGlass(resourceProvider));
         }
         // the card scrolls under the glass header; the balance flying out of it into the header is drawn by the header
         if (simpleActionBar != null) {
@@ -1149,7 +1149,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 Theme.key_listSelector, Theme.key_windowBackgroundWhite);
         // glass pills over the list, as the header's buttons
         final BaseFragmentSimpleGlass glass = getBaseSimpleGlass();
-        final BlurredBackgroundColorProvider tabsGlassColors = BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider);
+        final BlurredBackgroundColorProvider tabsGlassColors = BlurredBackgroundProviderImpl.lightHeaderGlass(resourceProvider);
         historyTabs.setBlurredBackground(glass.factory.create(historyTabs)
                 .setColorProvider(tabsGlassColors)
                 .setRadius(dp(20)));

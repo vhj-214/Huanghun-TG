@@ -637,9 +637,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                     fadeHeight = getHeight();
                     int alpha = Color.alpha(color);
                     fadePaint.setShader(new LinearGradient(0, Math.max(0, getHeight() - dp(60)), 0, getHeight(), new int[] {
-                        ColorUtils.setAlphaComponent(color, 0xE8 * alpha / 285),
-                        ColorUtils.setAlphaComponent(color, 0xB0 * alpha / 285),
-                        ColorUtils.setAlphaComponent(color, 0x60 * alpha / 285),
+                        ColorUtils.setAlphaComponent(color, 0x40 * alpha / 285),
+                        ColorUtils.setAlphaComponent(color, 0x28 * alpha / 285),
+                        ColorUtils.setAlphaComponent(color, 0x10 * alpha / 285),
                         ColorUtils.setAlphaComponent(color, 0),
                     }, null, Shader.TileMode.CLAMP));
                 }
@@ -4673,7 +4673,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     /** As far under the header's buttons as the chat list's pill is under its header row. */
     private int getSearchFieldTop() {
-        return getHeaderHeight() - dp(9);
+        return getHeaderHeight() + dp(4);
     }
 
     /** Distance the page's list has scrolled from its top, up to the pill's height. */
@@ -4700,7 +4700,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // (see applyFeedGlass): the same transparent provider the chat
         // list's folder tabs use, so the pill shows wallpaper/feed through
         // it instead of a near-opaque white card.
-        return BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider);
+        return BlurredBackgroundProviderImpl.lightHeaderGlass(resourceProvider);
     }
 
     private void updateSearchField() {
@@ -4785,6 +4785,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             .setRadius(dp(18))
             .setPadding(dp(6.666f)));
         view.setPadding(0, dp(7), 0, dp(7));
+        // Huanghun: without this the selected pill falls back to
+        // key_actionBarDefault (deep theme block); use the light glass
+        // palette so the selected state stays readable but translucent.
+        view.setColors(Theme.key_listSelector,
+                Theme.key_windowBackgroundWhiteBlackText,
+                Theme.key_windowBackgroundWhiteGrayText2,
+                Theme.key_listSelector, Theme.key_windowBackgroundWhite);
         view.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
             @Override public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {
                 if (pager != null) pager.scrollToPosition(tab.id);
