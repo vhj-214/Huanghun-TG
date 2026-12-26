@@ -15292,6 +15292,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null || fragmentView == null || actionBar == null) {
             return;
         }
+        try {
+            blur3_InvalidateBlurInternal();
+        } catch (Throwable e) {
+            // Glass capture runs inside dispatchDraw on the startup path;
+            // a capture failure must degrade to no blur this frame, not
+            // crash the app on open (SettingsActivity guards the same call).
+            FileLog.e(e);
+        }
+    }
+
+    private void blur3_InvalidateBlurInternal() {
 
         // Insets and theme callbacks can arrive before the fragment receives its
         // first non-zero layout. Do not create/record RenderNodes with 0-sized

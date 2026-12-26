@@ -429,12 +429,19 @@ public class DownscaleScrollableNoiseSuppressor {
             if (c == null) {
                 continue;
             }
-            c.save();
-            c.translate(-position.left, -position.top);
+            try {
+                c.save();
+                c.translate(-position.left, -position.top);
 
-            capture.capture(c, tmpRectF);
-            c.restore();
-            endRecordingRect();
+                capture.capture(c, tmpRectF);
+                c.restore();
+            } finally {
+                // If capture throws, recordingPos must still clear and the
+                // RenderNode must end recording; otherwise every later frame
+                // rethrows IllegalStateException in beginRecordingRect and
+                // the app crashes on open, every open.
+                endRecordingRect();
+            }
 
             updatedCount++;
         }

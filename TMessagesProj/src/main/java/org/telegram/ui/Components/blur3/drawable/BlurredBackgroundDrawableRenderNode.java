@@ -61,11 +61,17 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     @Override
     public void setLiquidGlassEffectAllowed() {
-        try {
-            liquidGlassEffect = new LiquidGlassEffect(renderNodeFill);
-        } catch (Throwable error) {
-            disableLiquidGlassEffect(error);
-        }
+        // Emergency degradation (2026-12-26 startup crash): with the liquid
+        // glass flag previously off, the AGSL RuntimeShader was constructed
+        // but stripped before recording, so it never executed on GPU. The
+        // default-on migration made every surface (bottom tabs, folder tabs,
+        // search, each dialog row) execute it on the first frame, and the
+        // app crashed on open on the user's device — a native RenderThread
+        // failure there cannot be caught in Java. Keep the liquid-glass
+        // material via the software cross-version pass
+        // (drawCrossVersionLiquidGlassRect) and do not create the shader
+        // until a crash log proves the GPU path is safe on that device.
+        liquidGlassEffect = null;
     }
 
     private void disableLiquidGlassEffect(Throwable error) {
