@@ -587,6 +587,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 return state.refreshLayout;
             }
             @Override public void bindView(View view, int position, int viewType) {
+                applyFeedGlass(feeds[position].list);
                 feeds[position].list.adapter.update(false);
                 if (!feeds[position].loaded) {
                     if (!feeds[position].cacheLoaded) loadFeedCache(position);
@@ -1960,6 +1961,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     @Override public void onResume() {
         super.onResume();
+        // Glass/wallpaper may have changed while News was off-screen (settings
+        // toggle, theme switch): re-apply so rows cannot stay opaque white.
+        updateNewsWallpaper();
         if (parentLayout == null || !parentLayout.isInPreviewMode()) hidePreviewBlur();
         checkFontSize();
         if (wasSelected && pager != null) {

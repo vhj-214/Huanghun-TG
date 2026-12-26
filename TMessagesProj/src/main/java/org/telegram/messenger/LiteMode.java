@@ -81,8 +81,9 @@ public class LiteMode {
         FLAG_CALLS_ANIMATIONS |
         FLAG_AUTOPLAY_VIDEOS |
         FLAG_AUTOPLAY_GIFS |
-        FLAG_PARTICLES
-    ); // 262143
+        FLAG_PARTICLES |
+        FLAG_LIQUID_GLASS
+    ); // 524287 — Huanghun: liquid glass is a headline feature, on by default on capable devices
     public static int PRESET_POWER_SAVER = 0;
 
     private static int BATTERY_LOW = 10;
@@ -268,7 +269,8 @@ public class LiteMode {
         if (!preferences.contains("lite_mode6")) {
             if (preferences.contains("lite_mode5")) {
                 defaultValue = preferences.getInt("lite_mode5", defaultValue);
-                defaultValue &=~ FLAG_LIQUID_GLASS;
+                // Huanghun: do not strip liquid glass on migration — that silently
+                // turned the whole glass UI opaque-white (News list) after upgrade.
                 preferences.edit().putInt("lite_mode6", defaultValue).apply();
             } else if (preferences.contains("lite_mode4")) {
                 defaultValue = preferences.getInt("lite_mode4", defaultValue);
@@ -333,6 +335,20 @@ public class LiteMode {
 
         int prevValue = value;
         value = preferences.getInt("lite_mode6", defaultValue);
+        // Huanghun one-time default: installs that never had the liquid-glass
+        // flag (it was absent from every preset and stripped by the lite_mode5
+        // migration) get it on once, so glass surfaces (News list included)
+        // are not opaque white while the header blur still looks glassy.
+        // The marker makes an explicit later toggle-off stick.
+        if (!preferences.contains("liquid_glass_default_v1")) {
+            if (SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW) {
+                value |= FLAG_LIQUID_GLASS;
+            }
+            preferences.edit()
+                .putBoolean("liquid_glass_default_v1", true)
+                .putInt("lite_mode6", value)
+                .apply();
+        }
         if (loaded) {
             onFlagsUpdate(prevValue, value);
         }
