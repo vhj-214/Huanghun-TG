@@ -5,6 +5,9 @@ import android.content.SharedPreferences;
 
 import org.telegram.tgnet.TLRPC;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Huanghun local Premium gift badge.
  *
@@ -15,10 +18,15 @@ import org.telegram.tgnet.TLRPC;
  * surface that reads the official flag (chat title, profile, dialog list,
  * member lists) shows the badge immediately and after restarts. The
  * recipient's real account is untouched and nothing is sent to the server.
+ *
+ * Entries are cached in memory after the first load: apply() runs on the
+ * putUser hot path (dialog lists, group members, updates), so it must not
+ * touch SharedPreferences per user.
  */
 public final class LocalGiftedPremium {
 
     private static final String PREFS = "huanghun_local_gifted_premium";
+    private static HashMap<String, Long> cache;
 
     private LocalGiftedPremium() {}
 
@@ -36,14 +44,34 @@ public final class LocalGiftedPremium {
         return uid + "_" + recipientId;
     }
 
+    private static HashMap<String, Long> cache() {
+        if (cache == null) {
+            cache = new HashMap<>();
+            SharedPreferences prefs = prefs();
+            if (prefs != null) {
+                for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+                    if (entry.getValue() instanceof Long) {
+                        cache.put(entry.getKey(), (Long) entry.getValue());
+                    }
+                }
+            }
+        }
+        return cache;
+    }
+
     /** Records (or extends) the local badge for {@code months} from now. */
     public static synchronized void gift(int account, long recipientId, int months) {
-        SharedPreferences prefs = prefs();
-        if (prefs == null || recipientId <= 0 || months <= 0) return;
+        if (recipientId <= 0 || months <= 0) return;
+        String key = key(account, recipientId);
         long now = System.currentTimeMillis() / 1000L;
-        long until = Math.max(prefs.getLong(key(account, recipientId), 0), now)
+        Long existing = cache().get(key);
+        long until = Math.max(existing != null ? existing : 0, now)
                 + months * 30L * 24 * 3600;
-        prefs.edit().putLong(key(account, recipientId), until).commit();
+        cache.put(key, until);
+        SharedPreferences prefs = prefs();
+        if (prefs != null) {
+            prefs.edit().putLong(key, until).apply();
+        }
         TLRPC.User user = MessagesController.getInstance(account).getUser(recipientId);
         if (user != null) {
             user.premium = true;
@@ -54,9 +82,9 @@ public final class LocalGiftedPremium {
     }
 
     public static synchronized boolean isGifted(int account, long recipientId) {
-        SharedPreferences prefs = prefs();
-        if (prefs == null || recipientId <= 0) return false;
-        return prefs.getLong(key(account, recipientId), 0) > System.currentTimeMillis() / 1000L;
+        if (recipientId <= 0) return false;
+        Long until = cache().get(key(account, recipientId));
+        return until != null && until > System.currentTimeMillis() / 1000L;
     }
 
     /** Stamps the badge onto a user object being put into MessagesController. */

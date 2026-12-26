@@ -377,6 +377,15 @@ public class Theme {
         // stretched with fixed caps, so the bubble keeps the artwork's own frame and glow for a two
         // character message as well as for a twenty line one, while the middle stays clean.
         private static final SparseArray<Bitmap> huanghunBubbleBodyCache = new SparseArray<>();
+        // Cap the static bubble bitmap caches: browsing all 85 styles would
+        // otherwise pin ~46MB of bitmaps for the process lifetime (OOM risk
+        // on low-memory devices). Evicted bitmaps are left to GC, never
+        // recycled, because a visible cell may still be drawing one.
+        private static void trimBubbleBitmapCache(SparseArray<Bitmap> cache) {
+            if (cache.size() >= 16) {
+                cache.clear();
+            }
+        }
         // Fixed cap width of that panel asset and its corner radius, in source pixels of the asset.
         private static final int[] huanghunBubbleStripCaps = new int[]{
                 0,2,27,4,25,2,43,2,55,68,2,19,2,69,3,2,36,49,60,2,2,33,71,39,38,2,19,2,49,53,18,2,76,49,78,2,2,8,2,41,2,50,2,
@@ -921,6 +930,7 @@ public class Theme {
                     }
                     bitmap = editable;
                 }
+                trimBubbleBitmapCache(huanghunBubbleSkinCache);
                 huanghunBubbleSkinCache.put(huanghunBubbleStyle, bitmap);
             }
             return bitmap;
@@ -1001,6 +1011,7 @@ public class Theme {
             options.inScaled = false;
             Bitmap bitmap = BitmapFactory.decodeResource(context.getResources(), resourceId, options);
             if (bitmap != null) {
+                trimBubbleBitmapCache(huanghunBubbleChatOrnamentCache);
                 huanghunBubbleChatOrnamentCache.put(cacheKey, bitmap);
             }
             return bitmap;
@@ -1206,6 +1217,7 @@ public class Theme {
             options.inScaled = false;
             Bitmap bitmap = BitmapFactory.decodeResource(context.getResources(), resourceId, options);
             if (bitmap != null) {
+                trimBubbleBitmapCache(huanghunBubbleBodyCache);
                 huanghunBubbleBodyCache.put(style, bitmap);
             }
             return bitmap;

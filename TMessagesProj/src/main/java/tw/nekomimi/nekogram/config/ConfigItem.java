@@ -44,24 +44,31 @@ public class ConfigItem {
 
     // Read config
 
+    // Defensive reads: a corrupted/imported config value of the wrong type
+    // must fall back to the default instead of crashing hot paths.
     public boolean Bool() {
-        return (boolean) value;
+        return value instanceof Boolean ? (Boolean) value
+                : defaultValue instanceof Boolean && (Boolean) defaultValue;
     }
 
     public int Int() {
-        return (int) value;
+        return value instanceof Number ? ((Number) value).intValue()
+                : defaultValue instanceof Number ? ((Number) defaultValue).intValue() : 0;
     }
 
     public Long Long() {
-        return (Long) value;
+        return value instanceof Number ? ((Number) value).longValue()
+                : defaultValue instanceof Number ? ((Number) defaultValue).longValue() : 0L;
     }
 
     public Float Float() {
-        return (Float) value;
+        return value instanceof Number ? ((Number) value).floatValue()
+                : defaultValue instanceof Number ? ((Number) defaultValue).floatValue() : 0f;
     }
 
     public String String() {
-        return value.toString();
+        return value != null ? value.toString()
+                : defaultValue != null ? defaultValue.toString() : "";
     }
 
     public HashSet<Integer> SetInt() {

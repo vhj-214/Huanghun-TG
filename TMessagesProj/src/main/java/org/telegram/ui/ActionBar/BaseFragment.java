@@ -440,6 +440,7 @@ public abstract class BaseFragment {
     }
 
     public void clearViews() {
+        glassEngine.clear();
         setSettingsWallpaperViewport(null);
         setSettingsWallpaperObserverRegistered(false);
         if (fragmentView != null) {

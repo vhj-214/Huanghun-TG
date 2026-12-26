@@ -181,6 +181,7 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
         final float sB = boundProps.boundsWithPadding.bottom + offsetY;
 
         c = renderNodeFill.beginRecording();
+        try {
         c.save();
         c.translate(-sL, -sT);
         if (liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33) {
@@ -217,10 +218,14 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
                     boundProps.radii[0]);
         }
         c.restore();
-        renderNodeFill.endRecording();
-
+        } finally {
+            // A draw failure must not leave the node in recording state:
+            // every later frame would re-throw and crash the page.
+            renderNodeFill.endRecording();
+        }
 
         c = renderNode.beginRecording();
+        try {
         if (Color.alpha(backgroundColor) == 255) {
             c.drawColor(backgroundColor);
         } else {
@@ -245,7 +250,9 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
                     boundProps.boundsWithPadding.height(), boundProps.radii,
                     boundProps.strokeWidthBottom, false, paintStrokeBottom);
         }
-        renderNode.endRecording();
+        } finally {
+            renderNode.endRecording();
+        }
     }
 
     @Override
@@ -271,11 +278,21 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
             return;
         }
 
-        if (!renderNode.hasDisplayList()) {
-            source.dispatchOnDrawablesRelativePositionChange();
-            updateDisplayList();
-        } else if (renderNodeInvalidated) {
-            updateDisplayList();
+        try {
+            if (!renderNode.hasDisplayList()) {
+                source.dispatchOnDrawablesRelativePositionChange();
+                updateDisplayList();
+            } else if (renderNodeInvalidated) {
+                updateDisplayList();
+            }
+        } catch (Throwable error) {
+            // Glass capture must never crash drawing: degrade to the plain
+            // source for this frame and retry on the next invalidation.
+            org.telegram.messenger.FileLog.e(error);
+            renderNodeInvalidated = false;
+            drawSource(canvas, source);
+            drawRimOverlay(canvas);
+            return;
         }
         renderNodeInvalidated = false;
 

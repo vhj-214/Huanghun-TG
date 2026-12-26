@@ -36,15 +36,15 @@ import tw.nekomimi.nekogram.NekoConfig;
 public final class NewsLocalFeed {
 
     /** Channels aggregated at most, most recently active first. */
-    public static final int MAX_CHANNELS = 150;
+    public static final int MAX_CHANNELS = 60;
     /** Channels searched at most, most recently active first. */
-    public static final int MAX_SEARCH_CHANNELS = 60;
+    public static final int MAX_SEARCH_CHANNELS = 40;
     /** Posts fetched per channel and round. */
     public static final int PER_CHANNEL = 5;
     /** Matches fetched per channel for a search. */
     public static final int SEARCH_PER_CHANNEL = 5;
     /** History/search requests in flight at most. */
-    public static final int MAX_CONCURRENT = 8;
+    public static final int MAX_CONCURRENT = 6;
 
     private NewsLocalFeed() {
     }

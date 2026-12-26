@@ -349,9 +349,17 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private long lastLocalDialogRetry;
+    // [NEWS-LOCAL] Latched once the server answers PREMIUM_ACCOUNT_REQUIRED.
+    // Local display logic can set user.premium=true (local Premium / local
+    // gift), so isPremium() must not clear the fallback afterwards: that
+    // combination looped request -> refusal -> fallback -> request forever.
+    private boolean premiumRefusedByServer;
 
     /** [NEWS-LOCAL] Whether this page is served by the local aggregate instead of feed.getForYou/feed.getFeed. */
     private boolean useLocalFeed(FeedState state) {
+        if (premiumRefusedByServer) {
+            return true;
+        }
         if (getUserConfig().isPremium()) {
             state.localFallback = false;
             return false;
@@ -1290,6 +1298,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 // [NEWS-LOCAL] the server feed is Premium-only and this account
                 // is not: every page falls back to the local aggregate, this
                 // load retries locally instead of showing the refusal
+                premiumRefusedByServer = true;
                 for (FeedState feed : feeds) feed.localFallback = true;
                 FileLog.e("News feed refused (PREMIUM_ACCOUNT_REQUIRED): local aggregate fallback");
                 loadFeed(page, refresh);
@@ -1488,7 +1497,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
         final int emittedBeforeRound = emittedRows;
         ArrayList<NewsLocalFeed.Channel> channels = state.localChannels != null ? state.localChannels : new ArrayList<>();
-        fetchLocalRound(page, channels, new HashMap<>(state.localOffsets), page == SEARCH ? query : null, state, round -> {
+        fetchLocalRound(page, channels, new HashMap<>(state.localOffsets), page == SEARCH ? query : null, state, generation, round -> {
             if (destroyed || generation != state.localGeneration) return;
             boolean success = round.channelsTried == 0 || round.channelsFailed < round.channelsTried || !round.messages.isEmpty();
             if (!success) {
@@ -1620,7 +1629,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * except collecting the channels (done by the caller) and the callback.
      */
     private void fetchLocalRound(int page, ArrayList<NewsLocalFeed.Channel> channels, HashMap<Long, Integer> offsets,
-                                 String query, FeedState state, Utilities.Callback<LocalRound> callback) {
+                                 String query, FeedState state, int generation, Utilities.Callback<LocalRound> callback) {
         final LocalRound round = new LocalRound();
         final boolean search = query != null;
         final int perChannel = search ? NewsLocalFeed.SEARCH_PER_CHANNEL : NewsLocalFeed.PER_CHANNEL;
@@ -1647,6 +1656,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             offsetMap.put(work.channel.dialogId, work.offset);
         }
         getMessagesStorage().getNewsLocalMessages(dialogIds, offsetMap, perChannel + 5, cachedMap -> {
+            // A newer load (or page destruction) superseded this round while
+            // the storage query ran: do not start up to 150 network requests
+            // for a stale generation.
+            if (destroyed || generation != state.localGeneration) {
+                AndroidUtilities.runOnUIThread(() -> callback.run(round));
+                return;
+            }
             // Storage queue thread: decide per channel whether the cache is enough.
             final ArrayList<LocalChannelWork> network = new ArrayList<>();
             for (LocalChannelWork work : works) {
@@ -1711,6 +1727,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             }, 20000);
 
             startNext[0] = () -> {
+                if (destroyed || generation != state.localGeneration) return;
                 while (true) {
                     LocalChannelWork work;
                     synchronized (round) {
@@ -1857,7 +1874,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         state.openRefreshInFlight = true;
         final int generation = state.localGeneration;
         ArrayList<NewsLocalFeed.Channel> channels = NewsLocalFeed.collectChannels(currentAccount, page);
-        fetchLocalRound(page, channels, new HashMap<>(), null, state, round -> {
+        fetchLocalRound(page, channels, new HashMap<>(), null, state, generation, round -> {
             state.openRefreshInFlight = false;
             if (destroyed || generation != state.localGeneration) return;
             if (state.loading && state.refreshing) return;

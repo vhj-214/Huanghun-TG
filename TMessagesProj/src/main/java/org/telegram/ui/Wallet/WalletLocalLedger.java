@@ -43,6 +43,15 @@ public final class WalletLocalLedger {
     private static final String PREFS = "huanghun_wallet_local";
     public static final String LOCAL_ID_PREFIX = "local:";
 
+    // In-memory caches: entries()/mergedBalance() are called from wallet,
+    // settings and gift surfaces on the main thread; re-parsing up to 200
+    // JSON entries and re-reading prefs per call is avoidable jank. The
+    // caches are keyed by uid and refreshed on every commit.
+    private static long cachedUid;
+    private static long cachedBalance;
+    private static boolean balanceCached;
+    private static ArrayList<Entry> cachedEntries;
+
     private WalletLocalLedger() {}
 
     public static final String KIND_TOP_UP = "top_up";
@@ -89,10 +98,16 @@ public final class WalletLocalLedger {
      * chain + signed is always the one merged number every screen shows.
      */
     public static synchronized long getSignedBalance(int account) {
-        SharedPreferences prefs = prefs();
         long uid = uid(account);
-        if (prefs == null || uid == 0) return 0;
-        return prefs.getLong(uid + "_balance", 0);
+        if (uid == 0) return 0;
+        if (balanceCached && cachedUid == uid) return cachedBalance;
+        SharedPreferences prefs = prefs();
+        if (prefs == null) return 0;
+        cachedUid = uid;
+        cachedBalance = prefs.getLong(uid + "_balance", 0);
+        balanceCached = true;
+        cachedEntries = null;
+        return cachedBalance;
     }
 
     /** Chain + local: the balance every purchase / gift / funds check must read. */
@@ -216,17 +231,31 @@ public final class WalletLocalLedger {
             } catch (Throwable ignored) {
             }
         }
-        return prefs.edit()
+        boolean ok = prefs.edit()
                 .putLong(uid + "_balance", newBalance)
                 .putString(uid + "_entries", array.toString())
                 .commit();
+        if (ok) {
+            cachedUid = uid;
+            cachedBalance = newBalance;
+            balanceCached = true;
+            cachedEntries = entries;
+        }
+        return ok;
     }
 
     public static synchronized ArrayList<Entry> entries(int account) {
-        SharedPreferences prefs = prefs();
         long uid = uid(account);
-        if (prefs == null || uid == 0) return new ArrayList<>();
-        return readEntries(prefs, uid);
+        if (uid == 0) return new ArrayList<>();
+        if (cachedEntries != null && cachedUid == uid) {
+            return new ArrayList<>(cachedEntries);
+        }
+        SharedPreferences prefs = prefs();
+        if (prefs == null) return new ArrayList<>();
+        ArrayList<Entry> entries = readEntries(prefs, uid);
+        cachedUid = uid;
+        cachedEntries = entries;
+        return new ArrayList<>(entries);
     }
 
     private static ArrayList<Entry> readEntries(SharedPreferences prefs, long uid) {

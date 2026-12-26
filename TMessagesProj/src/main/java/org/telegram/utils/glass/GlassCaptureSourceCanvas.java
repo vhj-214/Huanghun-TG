@@ -464,6 +464,29 @@ public class GlassCaptureSourceCanvas {
         }
 
         public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {
+            try {
+                captureInternal(capture, frostedFiltered, rootWidth, rootHeight);
+            } catch (Throwable error) {
+                // Never leave a node mid-recording: the next frame would
+                // re-throw inside draw and crash the page. Degrade to the
+                // previous display list for this frame.
+                org.telegram.messenger.FileLog.e(error);
+                endQuietly(renderNode);
+                endQuietly(renderNodeGlass);
+                endQuietly(renderNodeGlassFrosted);
+                endQuietly(renderNodeFiltered);
+                endQuietly(renderNodeFrostedFiltered);
+            }
+        }
+
+        private static void endQuietly(android.graphics.RenderNode node) {
+            try {
+                node.endRecording();
+            } catch (Throwable ignored) {
+            }
+        }
+
+        private void captureInternal(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {
             final int padding = blurPadding(glassRadius, glassDownsample)
                     + blurPadding(frostedGlassRadius, frostedGlassDownsample)
                     + normalizationDownsample / 2 + 1;

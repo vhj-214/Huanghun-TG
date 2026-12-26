@@ -75,7 +75,18 @@ public class GlassEngine {
     }
 
     public void registerDrawable(@NonNull View view, @NonNull GlassDrawable drawable) {
+        // Re-registering the same drawable (view recreation) must not stack
+        // duplicate states that are walked on every frame forever.
+        unregisterDrawable(drawable);
         viewPositionStates.add(new ViewPositionState(view, drawable));
+    }
+
+    /** Drops every registered drawable and the root listener (view teardown). */
+    public void clear() {
+        viewPositionStates.clear();
+        externalCapturePosition.setEmpty();
+        externalCapturePositionInvalidated = true;
+        setRoot(null);
     }
 
     /** A glass that goes away before the screen, e.g. of a bulletin: its area is not captured any more. */

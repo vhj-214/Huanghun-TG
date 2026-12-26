@@ -82,7 +82,16 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
             blurredImpl = overlayImpl;
             overlayOnlyImpl = overlayImpl;
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            blurredImpl = new ImplSdk33();
+            Impl impl33;
+            try {
+                // RuntimeShader creation can fail on some GPUs/drivers;
+                // never let glass construction crash the page.
+                impl33 = new ImplSdk33();
+            } catch (Throwable error) {
+                org.telegram.messenger.FileLog.e(error);
+                impl33 = new ImplSdk31();
+            }
+            blurredImpl = impl33;
             overlayOnlyImpl = new ImplOverlayOnly();
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             blurredImpl = new ImplSdk31();
@@ -250,7 +259,17 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
 
         boundsRelativeRoot.set(bounds);
         boundsRelativeRoot.offset(getSourceOffsetX(), getSourceOffsetY());
-        impl.buildDisplayList(bounds, boundsRelativeRoot);
+        try {
+            impl.buildDisplayList(bounds, boundsRelativeRoot);
+        } catch (Throwable error) {
+            // A recording failure must not crash drawing or leave the node
+            // mid-recording for every later frame.
+            org.telegram.messenger.FileLog.e(error);
+            try {
+                impl.discard();
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private LinearGradient createGradient(@Nullable GlassFadeRangeParams range, float axisLength,
