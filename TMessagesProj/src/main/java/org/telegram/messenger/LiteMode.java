@@ -340,14 +340,20 @@ public class LiteMode {
         // migration) get it on once, so glass surfaces (News list included)
         // are not opaque white while the header blur still looks glassy.
         // The marker makes an explicit later toggle-off stick.
-        if (!preferences.contains("liquid_glass_default_v1")) {
-            if (SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW) {
-                value |= FLAG_LIQUID_GLASS;
+        try {
+            if (!preferences.contains("liquid_glass_default_v1")) {
+                if (SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW) {
+                    value |= FLAG_LIQUID_GLASS;
+                }
+                preferences.edit()
+                    .putBoolean("liquid_glass_default_v1", true)
+                    .putInt("lite_mode6", value)
+                    .apply();
             }
-            preferences.edit()
-                .putBoolean("liquid_glass_default_v1", true)
-                .putInt("lite_mode6", value)
-                .apply();
+        } catch (Throwable ignored) {
+            // loadPreference runs on the startup path (Theme/UI queries);
+            // a migration failure must not crash first launch. It retries
+            // on the next load because the marker was not written.
         }
         if (loaded) {
             onFlagsUpdate(prevValue, value);

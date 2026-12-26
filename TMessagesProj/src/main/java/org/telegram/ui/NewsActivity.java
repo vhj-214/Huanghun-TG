@@ -458,7 +458,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * glass wash for readability. Glass off: official opaque rows restored.
      */
     private void applyFeedGlass(UniversalRecyclerView list) {
-        if (list == null) return;
+        if (list == null || list.adapter == null) return;
         boolean liquid = org.telegram.messenger.LiteMode.isLiquidGlassEnabled();
         list.adapter.setApplyBackground(!liquid);
         list.setBackgroundColor(Color.TRANSPARENT);

@@ -1838,15 +1838,15 @@ public class MessagesController extends BaseController implements NotificationCe
         checkResetLangpack = safePreferenceInt(mainPreferences, "checkResetLangpack", 0);
         smallQueueMaxActiveOperations = safePreferenceInt(mainPreferences, "smallQueueMaxActiveOperations", 5);
         largeQueueMaxActiveOperations = safePreferenceInt(mainPreferences, "largeQueueMaxActiveOperations", 2);
-        stealthModeFuture = safePreferenceInt(mainPreferences, "stories_stealth_future_period", 25 * 60);
+        stealthModeFuture = (int) safePreferenceLong(mainPreferences, "stories_stealth_future_period", 25 * 60);
         storiesChangelogUserId = safePreferenceLong(mainPreferences, "stories_changelog_user_id", 777000);
         giveawayAddPeersMax = safePreferenceLong(mainPreferences, "giveaway_add_peers_max", 10);
         giveawayCountriesMax = safePreferenceLong(mainPreferences, "giveaway_countries_max", 10);
         giveawayBoostsPerPremium = safePreferenceLong(mainPreferences, "giveaway_boosts_per_premium", 4);
         boostsPerSentGift = safePreferenceLong(mainPreferences, "boosts_per_sent_gift", 3);
         giveawayPeriodMax = safePreferenceLong(mainPreferences, "giveaway_period_max", 7);
-        stealthModePast = safePreferenceInt(mainPreferences, "stories_stealth_past_period", 5 * 60);
-        stealthModeCooldown = safePreferenceInt(mainPreferences, "stories_stealth_cooldown_period", 60 * 60);
+        stealthModePast = (int) safePreferenceLong(mainPreferences, "stories_stealth_past_period", 5 * 60);
+        stealthModeCooldown = (int) safePreferenceLong(mainPreferences, "stories_stealth_cooldown_period", 60 * 60);
         boolean isTest = ConnectionsManager.native_isTestBackend(currentAccount) != 0;
         chatlistInvitesLimitDefault = safePreferenceInt(mainPreferences, "chatlistInvitesLimitDefault", 3);
         storyExpiringLimitDefault = safePreferenceInt(mainPreferences, "storyExpiringLimitDefault", 50);
@@ -2960,21 +2960,21 @@ public class MessagesController extends BaseController implements NotificationCe
                 case "stories_stealth_future_period": {
                     if (value.value instanceof TLRPC.TL_jsonNumber) {
                         stealthModeFuture = (int) ((TLRPC.TL_jsonNumber) value.value).value;
-                        editor.putInt("stories_stealth_future_period", stealthModeFuture);
+                        editor.putLong("stories_stealth_future_period", stealthModeFuture);
                     }
                     break;
                 }
                 case "stories_stealth_past_period": {
                     if (value.value instanceof TLRPC.TL_jsonNumber) {
                         stealthModePast = (int) ((TLRPC.TL_jsonNumber) value.value).value;
-                        editor.putInt("stories_stealth_past_period", stealthModePast);
+                        editor.putLong("stories_stealth_past_period", stealthModePast);
                     }
                     break;
                 }
                 case "stories_stealth_cooldown_period": {
                     if (value.value instanceof TLRPC.TL_jsonNumber) {
                         stealthModeCooldown = (int) ((TLRPC.TL_jsonNumber) value.value).value;
-                        editor.putInt("stories_stealth_cooldown_period", stealthModeCooldown);
+                        editor.putLong("stories_stealth_cooldown_period", stealthModeCooldown);
                     }
                     break;
                 }

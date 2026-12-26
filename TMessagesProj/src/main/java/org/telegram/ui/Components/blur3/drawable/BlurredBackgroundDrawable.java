@@ -893,7 +893,11 @@ public abstract class BlurredBackgroundDrawable extends GlassDrawable {
 
     protected final void drawCrossVersionLiquidGlassRect(Canvas canvas,
             float left, float top, float right, float bottom, float radius) {
-        if (!isLiquidGlassEffectAllowedByOwner() || !LiteMode.isLiquidGlassEnabled() || alpha == 0) {
+        if (!isLiquidGlassEffectAllowedByOwner() || !LiteMode.isLiquidGlassEnabled() || alpha == 0
+                || right <= left || bottom <= top) {
+            // LinearGradient throws IllegalArgumentException when its two
+            // points coincide; a zero-size surface during first layout
+            // must not crash the draw pass.
             return;
         }
         final boolean dark = Theme.isCurrentThemeDark();

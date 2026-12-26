@@ -347,7 +347,13 @@ public class AppGlobalConfig {
             }
 
             present.add(value.key);
-            changed |= configHandler.apply(editor, value.value);
+            try {
+                changed |= configHandler.apply(editor, value.value);
+            } catch (Throwable e) {
+                // A single malformed/mistyped server value must never take
+                // down startup config application for every other key.
+                FileLog.e(e);
+            }
         }
 
         // Official AbsentPolicy.RESET_TO_DEFAULT: a key the server stops sending goes back to
@@ -355,7 +361,11 @@ public class AppGlobalConfig {
         // must close the wallet again). Keys not marked reset keep their last value, as before.
         for (java.util.Map.Entry<String, ConfigInternal> entry : map.entrySet()) {
             if (!present.contains(entry.getKey())) {
-                changed |= entry.getValue().applyAbsent(editor);
+                try {
+                    changed |= entry.getValue().applyAbsent(editor);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
             }
         }
 
@@ -366,7 +376,10 @@ public class AppGlobalConfig {
         for (ConfigInternal configHandler : map.values()) {
             try {
                 configHandler.load(preferences);
-            } catch (ClassCastException e) {
+            } catch (Throwable e) {
+                // Stored type may disagree with the registered type (legacy
+                // writers, older builds): keep the default, never crash
+                // MessagesController construction at startup.
                 FileLog.e(e);
             }
         }
