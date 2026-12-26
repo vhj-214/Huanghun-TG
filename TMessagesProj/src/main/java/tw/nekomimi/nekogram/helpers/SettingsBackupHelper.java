@@ -587,7 +587,7 @@ public final class SettingsBackupHelper {
             accountPartial |= restoreVideoLibrary(getJsonObjectOrNull(data, "videoLibrary"), HUANGHUN_BUILTIN_VIDEO_LIBRARY_PREFS, "videos_" + slot, "huanghun_builtin_videos");
             accountPartial |= restoreVideoLibrary(getJsonObjectOrNull(data, "callVideoLibrary"), HUANGHUN_CALL_VIDEO_LIBRARY_PREFS, "call_videos_" + slot, "huanghun_call_virtual_videos");
             accountPartial |= restoreSpecialAttention(getJsonObjectOrNull(data, "specialAttention"), userId);
-            accountPartial |= restoreExtraPreferences(getJsonObjectOrNull(data, "extraPreferences"), slot, userId);
+            accountPartial |= restoreExtraPreferences(getJsonObjectOrNull(data, "extraPreferences"), slot, Long.parseLong(userId));
             if (accountPartial) partial++;
             restored++;
         }
@@ -659,7 +659,7 @@ public final class SettingsBackupHelper {
             restoreVideoLibrary(getJsonObjectOrNull(data, "callVideoLibrary"),
                     HUANGHUN_CALL_VIDEO_LIBRARY_PREFS, "call_videos_" + slot, "huanghun_call_virtual_videos");
             restoreSpecialAttention(getJsonObjectOrNull(data, "specialAttention"), userId);
-            restoreExtraPreferences(getJsonObjectOrNull(data, "extraPreferences"), slot, userId);
+            restoreExtraPreferences(getJsonObjectOrNull(data, "extraPreferences"), slot, uid);
             prefs.edit().remove(key).commit();
             HuanghunSignInScheduler.schedule(slot);
             return true;
