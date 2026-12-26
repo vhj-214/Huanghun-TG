@@ -412,6 +412,9 @@ public class ApplicationLoader extends Application {
                     SimBindController.onAppForeground(); // official 13.4.6 ApplicationLoader:355
                     AndroidUtilities.runOnUIThread(() -> {
                         tw.nekomimi.nekogram.helpers.SettingsBackupHelper.restoreAllPendingAccounts();
+                        // Huanghun cloud: pull the newest backup for the
+                        // selected account (multi-device membership sync).
+                        tw.nekomimi.nekogram.helpers.CloudSettingsHelper.getInstance().onAppForeground();
                         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
                             tw.nekomimi.nekogram.helpers.HuanghunSignInHelper.executeDueTasks(account);
                         }

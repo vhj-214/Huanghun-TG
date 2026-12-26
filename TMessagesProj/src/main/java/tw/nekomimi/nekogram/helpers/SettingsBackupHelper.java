@@ -22,6 +22,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.PushListenerController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
@@ -67,6 +68,35 @@ public final class SettingsBackupHelper {
     private static final String PENDING_KEY_PREFIX = "account_";
     private static final int MAX_PENDING_ACCOUNTS = 100;
     private static final int MAX_PENDING_ENTRY_CHARS = 1_000_000;
+    // Whole preference files that hold Huanghun plugin feature data and
+    // therefore belong in every backup. Pet / video / camera files are
+    // deliberately absent (huanghun_pets, the video libraries and the
+    // dynamic-video-wallpaper files never leave the device), as are the
+    // cloud transport's own settings (nekocloud: server address, device
+    // registration flags) and one-time bootstrap markers.
+    private static final String[] GLOBAL_EXTRA_PREFS = {
+            "nekox_config",
+            "bing_translator_config",
+            "microsoft_translator_config",
+            "nekoemojis",
+            "nekorecentdialogs",
+            "huanghun_glass_tuning",
+            "huanghun_local_gifts",
+            "huanghun_local_gifted_premium",
+            "huanghun_wallet_local",
+            "gram_wallet"
+    };
+    // nkmrcfg keys that embed the account slot ("<prefix><slot>_...").
+    // They are backed up per Telegram account (see extraPreferences) and
+    // remapped to whatever slot that account occupies on restore, so
+    // they are excluded from the global nkmrcfg dump.
+    private static final String[] SLOT_KEY_PREFIXES = {
+            "huanghun_comeback_",
+            "localMessageText_",
+            "localMessageDate_",
+            "localMessageReaction_",
+            "localProfileBio_"
+    };
     private static final long PENDING_TTL_MS = 180L * 24 * 60 * 60 * 1000;
 
     public static String backupSettingsJson(boolean isCloud, int indentSpaces) throws JSONException {
@@ -85,7 +115,7 @@ public final class SettingsBackupHelper {
         userconfig.add("passcodeType");
         userconfig.add("autoLockIn");
         userconfig.add("useFingerprint");
-        spToJSON("userconfing", global, userconfig::contains, isCloud);
+        spToJSON("userconfing", global, userconfig::contains, includeApiKeys, isCloud);
 
         ArrayList<String> mainconfig = new ArrayList<>();
         mainconfig.add("saveToGallery");
@@ -143,15 +173,24 @@ public final class SettingsBackupHelper {
         mainconfig.add("autoNightLastSunCheckDay");
         mainconfig.add("lang_code");
         mainconfig.add("web_restricted_domains2");
-        spToJSON("mainconfig", global, mainconfig::contains);
-        if (!isCloud) spToJSON("themeconfig", global, null);
-        spToJSON("nkmrcfg", global, null, includeApiKeys);
+        spToJSON("mainconfig", global, key -> mainconfig.contains(key) || key.startsWith("huanghun_"), includeApiKeys, isCloud);
+        if (!isCloud) spToJSON("themeconfig", global, null, includeApiKeys, false);
+        spToJSON("nkmrcfg", global, key -> !isSlotKey(key) && !key.startsWith("localProfileAvatar_"),
+                includeApiKeys, isCloud);
+        for (String extraPrefs : GLOBAL_EXTRA_PREFS) {
+            spToJSON(extraPrefs, global, null, includeApiKeys, isCloud);
+        }
+        // Per-account passcode keys travel in extraPreferences (slot
+        // remapped); only the global lock settings stay here.
+        spToJSON("nekopasscode", global, key -> key.equals("settingsHash")
+                || key.equals("hideSettings")
+                || key.endsWith(String.valueOf(Integer.MAX_VALUE)), includeApiKeys, isCloud);
         backup.put("globalPreferences", global);
-        backup.put("accountsByTelegramId", buildAccountBackups(includeApiKeys));
+        backup.put("accountsByTelegramId", buildAccountBackups(includeApiKeys, isCloud));
         return backup.toString(indentSpaces);
     }
 
-    private static JSONObject buildAccountBackups(boolean includeApiKeys) throws JSONException {
+    private static JSONObject buildAccountBackups(boolean includeApiKeys, boolean isCloud) throws JSONException {
         JSONObject accounts = new JSONObject();
         Set<String> seenUserIds = new HashSet<>();
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
@@ -178,6 +217,15 @@ public final class SettingsBackupHelper {
             if (!specialAttention.has("filter")) specialAttention.put("filter", HuanghunSpecialAttentionHelper.FILTER_ALL);
             accountData.put("specialAttention", specialAttention);
 
+            accountData.put("extraPreferences", buildExtraPreferences(account, userId, includeApiKeys, isCloud));
+
+            // Video libraries are device-local media selections. They are
+            // kept in local file exports only; a cloud backup never
+            // contains pet / video / camera data.
+            if (isCloud) {
+                accounts.put(id, accountData);
+                continue;
+            }
             SharedPreferences videoPrefs = ApplicationLoader.applicationContext.getSharedPreferences(HUANGHUN_BUILTIN_VIDEO_LIBRARY_PREFS, Activity.MODE_PRIVATE);
             JSONObject videos = new JSONObject();
             copyPreference(videoPrefs, "videos_" + account, videos, "paths", includeApiKeys);
@@ -195,14 +243,114 @@ public final class SettingsBackupHelper {
     }
 
     private static JSONObject preferencesToJson(String preferencesName, Function<String, Boolean> filter, boolean includeApiKeys) throws JSONException {
+        return preferencesToJson(preferencesName, filter, includeApiKeys, false);
+    }
+
+    private static JSONObject preferencesToJson(String preferencesName, Function<String, Boolean> filter, boolean includeApiKeys, boolean isCloud) throws JSONException {
         JSONObject container = new JSONObject();
-        spToJSON(preferencesName, container, filter, includeApiKeys);
-        return container.optJSONObject(preferencesName);
+        spToJSON(preferencesName, container, filter, includeApiKeys, isCloud);
+        JSONObject result = container.optJSONObject(preferencesName);
+        return result == null ? new JSONObject() : result;
+    }
+
+    /**
+     * Per-account feature data that lives outside the global preference
+     * files: the blocking zone (keyed by uid), the privacy folder and
+     * wallet top-ups (keyed by slot), plus slot-keyed nkmrcfg entries
+     * (comeback automation, local message overrides/reactions, local
+     * bio overrides) with the slot stripped out of every key.
+     */
+    private static JSONObject buildExtraPreferences(int account, long userId, boolean includeApiKeys, boolean isCloud) throws JSONException {
+        JSONObject extra = new JSONObject();
+        extra.put("block", preferencesToJson("huanghun_block_" + userId, null, includeApiKeys, isCloud));
+        extra.put("privacyFolder", preferencesToJson("huanghun_privacy_folder_" + account, null, includeApiKeys, isCloud));
+        extra.put("gramWalletTopups", preferencesToJson("gram_wallet_topups" + account, null, includeApiKeys, isCloud));
+        JSONObject passcode = new JSONObject();
+        SharedPreferences passcodePrefs = ApplicationLoader.applicationContext
+                .getSharedPreferences("nekopasscode", Activity.MODE_PRIVATE);
+        for (String base : new String[]{"passcodeHash", "passcodeSalt", "allowPanic", "hide"}) {
+            copyPreference(passcodePrefs, base + account, passcode, base, includeApiKeys);
+        }
+        extra.put("passcode", passcode);
+
+        JSONObject slotKeys = new JSONObject();
+        SharedPreferences nkmrcfg = ApplicationLoader.applicationContext
+                .getSharedPreferences("nkmrcfg", Activity.MODE_PRIVATE);
+        for (Map.Entry<String, ?> entry : nkmrcfg.getAll().entrySet()) {
+            String key = entry.getKey();
+            String stripped = stripSlotKey(key, account);
+            if (stripped == null) continue;
+            if (isCloud && isExcludedCloudKey(stripped)) continue;
+            if (!includeApiKeys && isApiKeyName(stripped)) continue;
+            putTypedValue(slotKeys, stripped, entry.getValue());
+        }
+        extra.put("nkmrcfgSlotKeys", slotKeys);
+        return extra;
+    }
+
+    private static boolean isSlotKey(String key) {
+        for (String prefix : SLOT_KEY_PREFIXES) {
+            if (key.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
+    /** "huanghun_comeback_2_enabled" for slot 2 -&gt; "huanghun_comeback_enabled". */
+    private static String stripSlotKey(String key, int account) {
+        for (String prefix : SLOT_KEY_PREFIXES) {
+            String slotPrefix = prefix + account + "_";
+            if (key.startsWith(slotPrefix)) {
+                return prefix + key.substring(slotPrefix.length());
+            }
+        }
+        return null;
+    }
+
+    /** Inverse of {@link #stripSlotKey} for the restore target slot. */
+    private static String unstripSlotKey(String key, int account) {
+        for (String prefix : SLOT_KEY_PREFIXES) {
+            if (key.startsWith(prefix)) {
+                return prefix + account + "_" + key.substring(prefix.length());
+            }
+        }
+        return null;
+    }
+
+    private static boolean isApiKeyName(String key) {
+        return key.endsWith("Key") || key.contains("Token") || key.contains("AccountID")
+                || key.equals("custom_app_hash");
+    }
+
+    /**
+     * Pet / video / camera data never enters a cloud backup. This mirrors
+     * the server's snapshot stripping exactly (case-insensitive substring
+     * match) so the live key area and both snapshot generations agree.
+     */
+    static boolean isExcludedCloudKey(String key) {
+        String lower = key.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("pet") || lower.contains("video") || lower.contains("camera");
+    }
+
+    private static void putTypedValue(JSONObject destination, String key, Object value) throws JSONException {
+        if (value instanceof Long) {
+            destination.put(key + "_long", value);
+        } else if (value instanceof Float) {
+            destination.put(key + "_float", value);
+        } else if (value instanceof Boolean || value instanceof Integer || value instanceof String) {
+            destination.put(key, value);
+        } else if (value instanceof Set) {
+            // String sets (e.g. emoji packs) travel as a JSON array string.
+            org.json.JSONArray array = new org.json.JSONArray();
+            for (Object item : (Set<?>) value) {
+                if (item instanceof String) array.put(item);
+            }
+            destination.put(key + "_stringset", array.toString());
+        }
     }
 
     private static void copyPreference(SharedPreferences source, String sourceKey, JSONObject destination, String destinationKey, boolean includeApiKeys) throws JSONException {
         if (!source.contains(sourceKey)) return;
-        if (!includeApiKeys && (sourceKey.endsWith("Key") || sourceKey.contains("Token") || sourceKey.contains("AccountID"))) return;
+        if (!includeApiKeys && isApiKeyName(sourceKey)) return;
         Object value = source.getAll().get(sourceKey);
         if (value instanceof Long) {
             destination.put(destinationKey + "_long", value);
@@ -213,11 +361,7 @@ public final class SettingsBackupHelper {
         }
     }
 
-    private static void spToJSON(String sp, JSONObject object, Function<String, Boolean> filter) throws JSONException {
-        spToJSON(sp, object, filter, true);
-    }
-
-    private static void spToJSON(String sp, JSONObject object, Function<String, Boolean> filter, boolean includeApiKeys) throws JSONException {
+    private static void spToJSON(String sp, JSONObject object, Function<String, Boolean> filter, boolean includeApiKeys, boolean isCloud) throws JSONException {
         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences(sp, Activity.MODE_PRIVATE);
         JSONObject jsonConfig = new JSONObject();
         for (Map.Entry<String, ?> entry : preferences.getAll().entrySet()) {
@@ -225,18 +369,16 @@ public final class SettingsBackupHelper {
             if ("nkmrcfg".equals(sp) && isDeviceSpecificPushKey(key)) {
                 continue;
             }
-            if (!includeApiKeys && (key.endsWith("Key") || key.contains("Token") || key.contains("AccountID"))) {
+            if (!includeApiKeys && isApiKeyName(key)) {
+                continue;
+            }
+            if (isCloud && isExcludedCloudKey(key)) {
                 continue;
             }
             if (filter != null && !filter.apply(key)) {
                 continue;
             }
-            if (entry.getValue() instanceof Long) {
-                key = key + "_long";
-            } else if (entry.getValue() instanceof Float) {
-                key = key + "_float";
-            }
-            jsonConfig.put(key, entry.getValue());
+            putTypedValue(jsonConfig, key, entry.getValue());
         }
         object.put(sp, jsonConfig);
     }
@@ -302,14 +444,76 @@ public final class SettingsBackupHelper {
                 LocalPeerColorHelper.KEY_PREFIX,
                 LocalProfileGiftHelper.KEY_PREFIX,
                 LocalPremiumStatusHelper.KEY_PREFIX,
-                BookmarksHelper.KEY_PREFIX
+                BookmarksHelper.KEY_PREFIX,
+                // Per-Telegram-account local balances and feature data
+                // keyed by uid inside nkmrcfg. Without these the cloud
+                // restore silently dropped Stars/Gram balances.
+                "HuanghunLocalStars",
+                "HuanghunLocalGram",
+                "huanghun_comeback_",
+                "localMessageText_",
+                "localMessageDate_",
+                "localMessageReaction_",
+                "localProfileBio_"
         };
 
         importGlobalPreferences(backup.getAsJsonObject("globalPreferences"), configTypes, preservePrefixes);
         String report = importAccountPreferences(backup.getAsJsonObject("accountsByTelegramId"));
         PushListenerController.reconcilePushRegistration();
         HuanghunSignInScheduler.scheduleAll();
+        reloadFeatureCaches();
         return report;
+    }
+
+    /**
+     * Preference files were written directly, bypassing every in-memory
+     * cache. Reload the config items and the local Premium / gift /
+     * peer-color / wallet caches and tell balance and gift surfaces to
+     * redraw, so restored membership data applies immediately.
+     */
+    public static void reloadFeatureCaches() {
+        try {
+            NekoConfig.loadConfig(true);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        try {
+            NaConfig.INSTANCE.loadConfig(true);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        try {
+            org.telegram.ui.Wallet.WalletLocalLedger.invalidateCache();
+        } catch (Throwable ignored) {
+        }
+        try {
+            org.telegram.messenger.LocalGiftedPremium.invalidateCache();
+        } catch (Throwable ignored) {
+        }
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            UserConfig config = UserConfig.getInstance(account);
+            if (!config.isClientActivated() || config.getClientUserId() <= 0) continue;
+            long uid = config.getClientUserId();
+            try {
+                LocalPremiumStatusHelper.initForUser(uid, true);
+            } catch (Throwable ignored) {
+            }
+            try {
+                LocalPeerColorHelper.initForUser(uid, true);
+            } catch (Throwable ignored) {
+            }
+            try {
+                LocalProfileGiftHelper.reloadForUser(uid);
+            } catch (Throwable ignored) {
+            }
+            NotificationCenter.getInstance(account)
+                    .postNotificationName(NotificationCenter.starBalanceUpdated);
+            NotificationCenter.getInstance(account)
+                    .postNotificationName(NotificationCenter.starUserGiftsLoaded, uid, null);
+            NotificationCenter.getInstance(account)
+                    .postNotificationName(NotificationCenter.updateInterfaces,
+                            org.telegram.messenger.MessagesController.UPDATE_MASK_STATUS);
+        }
     }
 
     @SuppressLint("ApplySharedPref")
@@ -383,12 +587,13 @@ public final class SettingsBackupHelper {
             accountPartial |= restoreVideoLibrary(getJsonObjectOrNull(data, "videoLibrary"), HUANGHUN_BUILTIN_VIDEO_LIBRARY_PREFS, "videos_" + slot, "huanghun_builtin_videos");
             accountPartial |= restoreVideoLibrary(getJsonObjectOrNull(data, "callVideoLibrary"), HUANGHUN_CALL_VIDEO_LIBRARY_PREFS, "call_videos_" + slot, "huanghun_call_virtual_videos");
             accountPartial |= restoreSpecialAttention(getJsonObjectOrNull(data, "specialAttention"), userId);
+            accountPartial |= restoreExtraPreferences(getJsonObjectOrNull(data, "extraPreferences"), slot, userId);
             if (accountPartial) partial++;
             restored++;
         }
         return "按 Telegram 账号 ID 恢复了 " + restored + " 个账号的设置，未登录已暂存 " + pending
                 + " 个（登录对应账号后自动恢复），无效或超限账号 " + skipped
-                + " 个，存在被跳过字段（包括本机不存在的视频路径）的账号 " + partial + " 个。视频文件本体不在设置备份中。";
+                + " 个，存在被跳过字段的账号 " + partial + " 个。宠物/视频/相机数据不进入云备份，视频文件本体不在设置备份中。";
     }
 
     private static SharedPreferences pendingPrefs() {
@@ -398,7 +603,7 @@ public final class SettingsBackupHelper {
 
     private static boolean stashPendingAccount(String userId, JsonObject data) {
         JsonObject safe = new JsonObject();
-        for (String section : new String[]{"signIn", "specialAttention", "videoLibrary", "callVideoLibrary"}) {
+        for (String section : new String[]{"signIn", "specialAttention", "videoLibrary", "callVideoLibrary", "extraPreferences"}) {
             JsonObject value = getJsonObjectOrNull(data, section);
             if (value != null) safe.add(section, value.deepCopy());
         }
@@ -454,6 +659,7 @@ public final class SettingsBackupHelper {
             restoreVideoLibrary(getJsonObjectOrNull(data, "callVideoLibrary"),
                     HUANGHUN_CALL_VIDEO_LIBRARY_PREFS, "call_videos_" + slot, "huanghun_call_virtual_videos");
             restoreSpecialAttention(getJsonObjectOrNull(data, "specialAttention"), userId);
+            restoreExtraPreferences(getJsonObjectOrNull(data, "extraPreferences"), slot, userId);
             prefs.edit().remove(key).commit();
             HuanghunSignInScheduler.schedule(slot);
             return true;
@@ -471,8 +677,77 @@ public final class SettingsBackupHelper {
         }
     }
 
+    /**
+     * Restores the per-account sections built by
+     * {@link #buildExtraPreferences}. The target slot is the slot this
+     * Telegram account occupies on this device, which may differ from
+     * the slot it had on the device that made the backup; uid-keyed
+     * data (blocking zone) needs no remapping. Nothing here can land on
+     * a different Telegram account: the caller only invokes this for a
+     * slot whose client user id equals the backup section's uid.
+     */
+    private static boolean restoreExtraPreferences(JsonObject extra, int slot, long userId) {
+        if (extra == null) return false;
+        boolean partial = false;
+        partial |= restorePreferenceSection(getJsonObjectOrNull(extra, "block"),
+                "huanghun_block_" + userId);
+        partial |= restorePreferenceSection(getJsonObjectOrNull(extra, "privacyFolder"),
+                "huanghun_privacy_folder_" + slot);
+        partial |= restorePreferenceSection(getJsonObjectOrNull(extra, "gramWalletTopups"),
+                "gram_wallet_topups" + slot);
+        JsonObject passcode = getJsonObjectOrNull(extra, "passcode");
+        if (passcode != null) {
+            SharedPreferences.Editor editor = ApplicationLoader.applicationContext
+                    .getSharedPreferences("nekopasscode", Activity.MODE_PRIVATE).edit();
+            for (Map.Entry<String, JsonElement> entry : passcode.entrySet()) {
+                if (!entry.getValue().isJsonPrimitive()) {
+                    partial = true;
+                    continue;
+                }
+                putJsonPreference(editor, entry.getKey() + slot,
+                        entry.getValue().getAsJsonPrimitive());
+            }
+            editor.commit();
+        }
+        JsonObject slotKeys = getJsonObjectOrNull(extra, "nkmrcfgSlotKeys");
+        if (slotKeys != null) {
+            SharedPreferences.Editor editor = ApplicationLoader.applicationContext
+                    .getSharedPreferences("nkmrcfg", Activity.MODE_PRIVATE).edit();
+            for (Map.Entry<String, JsonElement> entry : slotKeys.entrySet()) {
+                if (!entry.getValue().isJsonPrimitive()) {
+                    partial = true;
+                    continue;
+                }
+                String restoredKey = unstripSlotKey(entry.getKey(), slot);
+                if (restoredKey == null) {
+                    partial = true;
+                    continue;
+                }
+                putJsonPreference(editor, restoredKey, entry.getValue().getAsJsonPrimitive());
+            }
+            editor.commit();
+        }
+        return partial;
+    }
+
+    private static boolean restorePreferenceSection(JsonObject section, String preferencesName) {
+        if (section == null) return false;
+        boolean partial = false;
+        SharedPreferences.Editor editor = ApplicationLoader.applicationContext
+                .getSharedPreferences(preferencesName, Activity.MODE_PRIVATE).edit();
+        for (Map.Entry<String, JsonElement> entry : section.entrySet()) {
+            if (!entry.getValue().isJsonPrimitive()) {
+                partial = true;
+                continue;
+            }
+            putJsonPreference(editor, entry.getKey(), entry.getValue().getAsJsonPrimitive());
+        }
+        editor.commit();
+        return partial;
+    }
+
     private static boolean restoreSignIn(JsonObject signIn, int slot) {
-        if (signIn == null) return true;
+        if (signIn == null) return false;
         SharedPreferences.Editor editor = ApplicationLoader.applicationContext
                 .getSharedPreferences(HUANGHUN_SIGN_IN_PREFS, Activity.MODE_PRIVATE).edit();
         boolean changed = false;
@@ -504,7 +779,9 @@ public final class SettingsBackupHelper {
     }
 
     private static boolean restoreVideoLibrary(JsonObject section, String preferencesName, String key, String directoryName) {
-        if (section == null) return true;
+        // Cloud backups exclude video data entirely; an absent section
+        // is expected there, not a partial restore.
+        if (section == null) return false;
         JsonElement paths = section.get("paths");
         if (paths == null || !paths.isJsonPrimitive() || !paths.getAsJsonPrimitive().isString()) return true;
         String raw = paths.getAsString();
@@ -543,7 +820,7 @@ public final class SettingsBackupHelper {
     }
 
     private static boolean restoreSpecialAttention(JsonObject section, String userId) {
-        if (section == null) return true;
+        if (section == null) return false;
         SharedPreferences.Editor editor = ApplicationLoader.applicationContext
                 .getSharedPreferences("huanghun_special_attention_" + userId, Activity.MODE_PRIVATE).edit();
         boolean partial = false;
@@ -656,7 +933,18 @@ public final class SettingsBackupHelper {
     }
 
     private static void putJsonPreference(SharedPreferences.Editor editor, String key, JsonPrimitive value) {
-        if (value.isBoolean()) {
+        if (key.endsWith("_stringset") && value.isString()) {
+            try {
+                org.json.JSONArray array = new org.json.JSONArray(value.getAsString());
+                HashSet<String> set = new HashSet<>();
+                for (int i = 0; i < array.length(); i++) {
+                    set.add(array.optString(i));
+                }
+                editor.putStringSet(StringsKt.substringBeforeLast(key, "_stringset", key), set);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        } else if (value.isBoolean()) {
             editor.putBoolean(key, value.getAsBoolean());
         } else if (value.isNumber()) {
             boolean isLong = false;

@@ -1309,6 +1309,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             AndroidUtilities.runOnUIThread(() -> com.Huanghun.HuanghunChannelPrompt.ensureChannelsJoined(account), 350L);
         }
         updateCurrentConnectionState(currentAccount);
+        // Huanghun cloud: this account's newest backup (membership,
+        // gifts, balances) applies live after a switch.
+        tw.nekomimi.nekogram.helpers.CloudSettingsHelper.getInstance().onAccountSwitched(account);
 
         switchingAccount = false;
     }

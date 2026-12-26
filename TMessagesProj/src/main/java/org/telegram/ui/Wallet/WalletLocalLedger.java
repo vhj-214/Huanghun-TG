@@ -54,6 +54,14 @@ public final class WalletLocalLedger {
 
     private WalletLocalLedger() {}
 
+    /** Drops the in-memory caches after a cloud restore rewrote the prefs. */
+    public static synchronized void invalidateCache() {
+        balanceCached = false;
+        cachedEntries = null;
+        cachedUid = 0;
+        cachedBalance = 0;
+    }
+
     public static final String KIND_TOP_UP = "top_up";
     public static final String KIND_SEND = "send";
     public static final String KIND_PURCHASE = "purchase";

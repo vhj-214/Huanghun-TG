@@ -7,16 +7,20 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.util.Base64;
-import android.util.SparseArray;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
@@ -24,6 +28,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -35,25 +40,57 @@ import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.TextViewSwitcher;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
+import org.telegram.ui.Wallet.WalletLocalLedger;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
+import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.utils.GsonUtil;
+import xyz.nextalone.nagram.helper.LocalGramHelper;
+import xyz.nextalone.nagram.helper.LocalProfileGiftData;
+import xyz.nextalone.nagram.helper.LocalProfileGiftHelper;
+import xyz.nextalone.nagram.helper.LocalStarsHelper;
 
+/**
+ * Huanghun cloud backup: settings, membership and feature data.
+ *
+ * <p>The backup payload is unchanged from the old Bot Cloud era
+ * ({@code neko_settings*} keys, gzip+Base64, 3000-char shards); only the
+ * transport moved to the user's own server (see
+ * {@link CloudStorageHelper}). The server keeps the latest and the
+ * previous generation per Telegram account, and restoring asks which
+ * one to use, labelled with its backup time.
+ *
+ * <p>Auto sync is on by default: any Huanghun plugin setting change
+ * (every preference file that feeds the backup is listened to) schedules
+ * a debounced upload, so a burst of changes becomes one backup. The
+ * same trigger republishes the account's public display state
+ * (Premium / gifts / Stars / Gram / wallet) that other Huanghun users
+ * see read-only on the profile.
+ *
+ * <p>Opening the app or switching account pulls the newest backup for
+ * that account when another device uploaded something newer, applying
+ * membership data live (no restart). Private backups are isolated per
+ * Telegram uid on the server and restored per uid locally, so accounts
+ * never mix; a backup section for an account that is not logged in is
+ * stashed and applied when that exact account logs in.
+ */
 public class CloudSettingsHelper {
-    public static final SharedPreferences.OnSharedPreferenceChangeListener listener = (preferences, key) -> CloudSettingsHelper.getInstance().doAutoSync();
-    private static final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekocloud", Context.MODE_PRIVATE);
-    private final SparseArray<Long> cloudSyncedDate = new SparseArray<>();
-    private final Handler handler = new Handler();
-    private long localSyncedDate = preferences.getLong("updated_at", -1);
-    private boolean autoSync = preferences.getBoolean("auto_sync", false);
+    public static final SharedPreferences.OnSharedPreferenceChangeListener listener =
+            (preferences, key) -> CloudSettingsHelper.getInstance().onPreferenceChanged(key);
+
+    private static final SharedPreferences preferences =
+            ApplicationLoader.applicationContext.getSharedPreferences("nekocloud", Context.MODE_PRIVATE);
 
     private static final String SETTINGS_CHUNKS_COUNT_KEY = "neko_settings";
     private static final String SETTINGS_CHUNK_KEY_PREFIX = "neko_settings_";
@@ -62,220 +99,397 @@ public class CloudSettingsHelper {
     private static final String SETTINGS_ENCODING_GZIP_BASE64_V1 = "gzip_base64_v1";
     private static final int MAX_CHUNK_CHARS = 3000;
     private static final int RESTORE_BATCH_SIZE = 50;
+    private static final long AUTO_SYNC_DEBOUNCE_MS = 2500L;
+    private static final long PULL_THROTTLE_MS = 30_000L;
 
-    private final Runnable cloudSyncRunnable = () -> CloudSettingsHelper.getInstance().syncToCloud((success, error) -> {
-        if (!success) {
-            var global = BulletinFactory.global();
-            if (error == null) {
-                global.createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigSyncFailed)).show();
-            } else {
-                global.createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigSyncFailed), error).show();
+    // Every preference file whose contents feed the backup. A change in
+    // any of them is a Huanghun plugin setting change and schedules an
+    // auto backup. Pet / video / camera files are absent on purpose:
+    // their data never enters the backup, so changing them must not
+    // trigger one either.
+    private static final String[] LISTENED_PREFS = {
+            "nkmrcfg", "mainconfig", "userconfing", "nekox_config",
+            "nekopasscode", "bing_translator_config", "microsoft_translator_config",
+            "nekoemojis", "nekorecentdialogs", "huanghun_glass_tuning",
+            "huanghun_local_gifts", "huanghun_local_gifted_premium",
+            "huanghun_wallet_local", "gram_wallet", "huanghun_sign_in"
+    };
+    private static final HashSet<String> listenedNames = new HashSet<>();
+    private static final ArrayList<SharedPreferences> listenedPrefs = new ArrayList<>();
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    // Auto sync defaults to on; only an explicit opt-out turns it off.
+    private boolean autoSync = preferences.getBoolean("auto_sync", true);
+    private boolean syncInProgress;
+    private boolean syncQueued;
+    private int suppressAutoSyncCount;
+    private long lastLocalChangeAt;
+    private long lastPullCheckAt;
+    private long cloudUpdatedAt;
+
+    private final Runnable cloudSyncRunnable = () -> {
+        syncQueued = false;
+        syncToCloud(UserConfig.selectedAccount, (success, error) -> {
+            if (!success) {
+                // Auto sync failures stay silent (server offline, new
+                // device awaiting a registration code, ...); the next
+                // change or app open retries. Manual sync still reports.
+                FileLog.e("Huanghun cloud auto sync failed: " + error);
             }
-        }
-    });
+        });
+    };
 
     public static CloudSettingsHelper getInstance() {
         return InstanceHolder.instance;
     }
 
-    private static String formatDateUntil(long date) {
-        try {
-            Calendar rightNow = Calendar.getInstance();
-            int year = rightNow.get(Calendar.YEAR);
-            rightNow.setTimeInMillis(date);
-            int dateYear = rightNow.get(Calendar.YEAR);
+    // ------------------------------------------------------------------
+    // Auto-sync triggers
+    // ------------------------------------------------------------------
 
-            if (year == dateYear) {
-                return LocaleController.getInstance().getFormatterBannedUntilThisYear().format(new Date(date));
-            } else {
-                return LocaleController.getInstance().getFormatterBannedUntil().format(new Date(date));
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-        return "LOC_ERR";
-    }
-
-    public void showDialog(BaseFragment parentFragment) {
-        if (parentFragment == null) {
+    /**
+     * Registers the change listener on every backed-up preference file,
+     * including the per-account ones for currently logged-in accounts.
+     * Idempotent; call again after login / account switch so new
+     * accounts' files are covered too.
+     */
+    public static synchronized void registerAutoSyncListeners() {
+        if (ApplicationLoader.applicationContext == null) {
             return;
         }
-
-        Context context = parentFragment.getParentActivity();
-        Theme.ResourcesProvider resourcesProvider = parentFragment.getResourceProvider();
-        int selectedAccount = UserConfig.selectedAccount;
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
-        builder.setTitle(getString(R.string.CloudConfig));
-        builder.setMessage(AndroidUtilities.replaceTags(getString(R.string.CloudConfigDesc)));
-        builder.setTopImage(R.drawable.cloud, Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
-
-        TextViewSwitcher syncedDate = new TextViewSwitcher(context);
-        syncedDate.setFactory(() -> {
-            TextView tv = new TextView(context);
-            tv.setTypeface(AndroidUtilities.regular());
-            tv.setGravity(Gravity.START);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            tv.setTextColor(Theme.getColor(Theme.key_dialogTextGray3, resourcesProvider));
-            return tv;
-        });
-        syncedDate.setInAnimation(context, R.anim.alpha_in);
-        syncedDate.setOutAnimation(context, R.anim.alpha_out);
-        syncedDate.setText(formatSyncedDate(), false);
-
-        ButtonWithCounterView restoreButton = new ButtonWithCounterView(context, false, resourcesProvider).setRound();
-        restoreButton.setText(getString(R.string.CloudConfigRestore), false);
-        restoreButton.setEnabled(false);
-        restoreButton.setClickable(false);
-
-        var storageHelper = getCloudStorageHelper();
-        storageHelper.getItem(SETTINGS_UPDATED_AT_KEY, (res, error) -> {
-            if (error == null && AndroidUtilities.isNumeric(res)) {
-                cloudSyncedDate.put(selectedAccount, Long.parseLong(res));
-                restoreButton.setEnabled(true);
-                restoreButton.setClickable(true);
-            } else {
-                cloudSyncedDate.put(selectedAccount, -1L);
-                restoreButton.setEnabled(false);
-                restoreButton.setClickable(false);
+        for (String name : LISTENED_PREFS) {
+            listenTo(name);
+        }
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            UserConfig config = UserConfig.getInstance(account);
+            if (!config.isClientActivated() || config.getClientUserId() <= 0) {
+                continue;
             }
-            syncedDate.setText(formatSyncedDate());
-        });
+            long uid = config.getClientUserId();
+            listenTo("huanghun_special_attention_" + uid);
+            listenTo("huanghun_block_" + uid);
+            listenTo("huanghun_privacy_folder_" + account);
+            listenTo("gram_wallet_topups" + account);
+        }
+    }
 
-        LinearLayout linearLayout = new LinearLayout(context);
-        linearLayout.setOrientation(LinearLayout.VERTICAL);
+    private static void listenTo(String name) {
+        if (!listenedNames.add(name)) {
+            return;
+        }
+        SharedPreferences prefs = ApplicationLoader.applicationContext
+                .getSharedPreferences(name, Context.MODE_PRIVATE);
+        // SharedPreferences keeps listeners weakly; keep a strong
+        // reference to the preferences objects themselves.
+        listenedPrefs.add(prefs);
+        prefs.registerOnSharedPreferenceChangeListener(listener);
+    }
 
-        ButtonWithCounterView buttonTextView = new ButtonWithCounterView(context, true, resourcesProvider).setRound();
-        buttonTextView.setText(getString(R.string.CloudConfigSync), false);
-        linearLayout.addView(buttonTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 0));
-        buttonTextView.setOnClickListener(view -> {
-            syncedDate.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.CloudConfigSyncing)));
-            syncToCloud((success, error) -> {
-                syncedDate.setText(formatSyncedDate());
-                if (!success) {
-                    if (error == null) {
-                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigSyncFailed)).show();
-                    } else {
-                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigSyncFailed), error).show();
-                    }
-                }
-                boolean hasCloudData = cloudSyncedDate.get(selectedAccount, 0L) > 0;
-                restoreButton.setEnabled(hasCloudData);
-                restoreButton.setClickable(hasCloudData);
-            });
-        });
-
-        linearLayout.addView(restoreButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, 0));
-        restoreButton.setOnClickListener(view -> {
-            if (!restoreButton.isEnabled()) return;
-            syncedDate.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.CloudConfigSyncing)));
-            restoreFromCloud((success, error) -> {
-                syncedDate.setText(formatSyncedDate());
-                if (!success) {
-                    if (error == null) {
-                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigRestoreFailed)).show();
-                    } else {
-                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigRestoreFailed), error).show();
-                    }
-                } else {
-                    AlertDialog restart = new AlertDialog(context, 0);
-                    restart.setTitle(getString(R.string.NagramX));
-                    restart.setMessage((error == null ? "" : error + "\n\n") + getString(R.string.RestartAppToTakeEffect));
-                    restart.setPositiveButton(getString(R.string.OK), (__, ___) -> AppRestartHelper.triggerRebirth(context, new Intent(context, LaunchActivity.class)));
-                    restart.show();
-                }
-            });
-        });
-
-        ButtonWithCounterView deleteButton = new ButtonWithCounterView(context, false, resourcesProvider).setRound();
-        deleteButton.setText(getString(R.string.DeleteCloudBackup), false);
-        deleteButton.setTextColor(Theme.getColor(Theme.key_dialogTextRed));
-        linearLayout.addView(deleteButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, 0));
-        deleteButton.setOnClickListener(view -> {
-            syncedDate.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.CloudConfigSyncing)));
-            deleteCloudBackup((success, error) -> {
-                syncedDate.setText(formatSyncedDate());
-                if (!success) {
-                    if (error == null) {
-                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.info, getString(R.string.CloudConfigNoBackupToDelete)).show();
-                    } else {
-                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.DeleteCloudBackupFailed), error).show();
-                    }
-                } else {
-                    BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.done, getString(R.string.DeleteCloudBackupSuccess)).show();
-                    restoreButton.setEnabled(false);
-                    restoreButton.setClickable(false);
-                }
-            });
-        });
-
-        MiniCheckBoxCell autoSyncCheck = new MiniCheckBoxCell(context, 8, resourcesProvider);
-        autoSyncCheck.setTextAndValueAndCheck(getString(R.string.CloudConfigAutoSync), getString(R.string.CloudConfigAutoSyncDesc), autoSync);
-        autoSyncCheck.setOnClickListener(view13 -> {
-            autoSync = !autoSync;
-            preferences.edit().putBoolean("auto_sync", autoSync).apply();
-            autoSyncCheck.setChecked(autoSync);
-        });
-        linearLayout.addView(autoSyncCheck, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 8, 8, 8, 0));
-
-        linearLayout.addView(syncedDate, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 8, 16, 0));
-
-        builder.setView(linearLayout);
-        parentFragment.showDialog(builder.create());
+    private void onPreferenceChanged(String key) {
+        if (suppressAutoSyncCount > 0) {
+            return;
+        }
+        if (key != null && SettingsBackupHelper.isExcludedCloudKey(key)) {
+            return;
+        }
+        lastLocalChangeAt = System.currentTimeMillis();
+        doAutoSync();
     }
 
     public void doAutoSync() {
         if (!autoSync) {
             return;
         }
+        // Debounce: every new change pushes the upload back, so a burst
+        // of setting changes merges into a single backup.
         handler.removeCallbacks(cloudSyncRunnable);
-        handler.postDelayed(cloudSyncRunnable, 1200);
+        handler.postDelayed(cloudSyncRunnable, AUTO_SYNC_DEBOUNCE_MS);
     }
 
-    private void syncToCloud(Utilities.Callback2<Boolean, String> callback) {
+    /** Runs {@code action} without its preference writes re-triggering auto sync. */
+    private void withAutoSyncSuppressed(Runnable action) {
+        suppressAutoSyncCount++;
         try {
-            String settingsJson = SettingsBackupHelper.backupSettingsJson(true, 0);
-            String payload = gzipBase64Encode(settingsJson);
-            int numChunks = (int) Math.ceil((double) payload.length() / MAX_CHUNK_CHARS);
-            syncChunk(payload, 0, numChunks, MAX_CHUNK_CHARS, callback);
-        } catch (Exception error) {
-            callback.run(false, error.toString());
+            action.run();
+        } finally {
+            // Preference listeners fire asynchronously on some Android
+            // versions; release the suppression a little later.
+            handler.postDelayed(() -> suppressAutoSyncCount--, 1500L);
         }
     }
 
-    private void syncChunk(String setting, int index, int numChunks, int chunkSize, Utilities.Callback2<Boolean, String> callback) {
-        if (index >= numChunks) {
-            getCloudStorageHelper().setItem(SETTINGS_CHUNKS_COUNT_KEY, String.valueOf(numChunks), (res, error) -> {
-                if (error == null) {
-                    localSyncedDate = System.currentTimeMillis();
-                    cloudSyncedDate.put(UserConfig.selectedAccount, localSyncedDate);
-                    getCloudStorageHelper().setItem(SETTINGS_UPDATED_AT_KEY, String.valueOf(localSyncedDate), null);
-                    getCloudStorageHelper().setItem(SETTINGS_ENCODING_KEY, SETTINGS_ENCODING_GZIP_BASE64_V1, null);
-                    preferences.edit().putLong("updated_at", localSyncedDate).apply();
-                    callback.run(true, null);
-                } else {
-                    callback.run(false, error);
-                }
-            });
+    // ------------------------------------------------------------------
+    // App open / account switch: pull newest, then publish own state
+    // ------------------------------------------------------------------
+
+    public void onAppForeground() {
+        registerAutoSyncListeners();
+        pullLatestIfNewer(UserConfig.selectedAccount);
+    }
+
+    public void onAccountSwitched(int account) {
+        registerAutoSyncListeners();
+        lastPullCheckAt = 0L;
+        pullLatestIfNewer(account);
+    }
+
+    /**
+     * Multi-device convergence for one account: if another device
+     * uploaded a newer backup, download and apply it live. Unsynced
+     * local changes win instead (they are uploaded, not overwritten).
+     */
+    public void pullLatestIfNewer(int account) {
+        long now = System.currentTimeMillis();
+        if (now - lastPullCheckAt < PULL_THROTTLE_MS) {
             return;
         }
-
-        int startIndex = index * chunkSize;
-        int endIndex = Math.min(startIndex + chunkSize, setting.length());
-        String chunk = setting.substring(startIndex, endIndex);
-        String storageKey = SETTINGS_CHUNK_KEY_PREFIX + index;
-
-        getCloudStorageHelper().setItem(storageKey, chunk, (res, error) -> {
-            if (error != null) {
-                callback.run(false, error);
+        lastPullCheckAt = now;
+        CloudStorageHelper storage = CloudStorageHelper.getInstance(account);
+        long uid = storage.getUid();
+        if (uid <= 0) {
+            return;
+        }
+        storage.getItem(SETTINGS_UPDATED_AT_KEY, (res, error) -> {
+            if (error != null || !AndroidUtilities.isNumeric(res)) {
+                // No cloud backup yet (or server unreachable): publish
+                // the public state at least, and seed a first backup
+                // when auto sync is on.
+                publishPublicState(account);
+                if (error == null && autoSync) {
+                    doAutoSync();
+                }
+                return;
+            }
+            long cloudAt = Long.parseLong(res);
+            cloudUpdatedAt = cloudAt;
+            long knownAt = preferences.getLong("cloud_updated_at_" + uid, 0L);
+            long uploadedAt = preferences.getLong("synced_at_" + uid, 0L);
+            // Last write wins: unsynced local changes newer than the
+            // cloud copy are uploaded, never overwritten by a pull.
+            boolean localDirty = lastLocalChangeAt > uploadedAt
+                    && lastLocalChangeAt > cloudAt;
+            if (cloudAt > knownAt && cloudAt > uploadedAt && !localDirty) {
+                restoreFromCloud(account, (success, restoreError) -> {
+                    if (success) {
+                        preferences.edit()
+                                .putLong("cloud_updated_at_" + uid, cloudAt)
+                                .putLong("synced_at_" + uid, cloudAt)
+                                .apply();
+                        publishPublicState(account);
+                    } else {
+                        FileLog.e("Huanghun cloud pull failed: " + restoreError);
+                    }
+                });
             } else {
-                syncChunk(setting, index + 1, numChunks, chunkSize, callback);
+                if (localDirty && autoSync) {
+                    doAutoSync();
+                }
+                publishPublicState(account);
             }
         });
     }
 
-    private void restoreFromCloud(Utilities.Callback2<Boolean, String> callback) {
-        getCloudStorageHelper().getItems(new String[]{SETTINGS_CHUNKS_COUNT_KEY, SETTINGS_ENCODING_KEY}, (meta, metaError) -> {
+    // ------------------------------------------------------------------
+    // Upload
+    // ------------------------------------------------------------------
+
+    private void syncToCloud(int account, Utilities.Callback2<Boolean, String> callback) {
+        if (syncInProgress) {
+            syncQueued = true;
+            if (callback != null) {
+                callback.run(true, null);
+            }
+            return;
+        }
+        syncInProgress = true;
+        try {
+            String settingsJson = SettingsBackupHelper.backupSettingsJson(true, 0);
+            String payload = gzipBase64Encode(settingsJson);
+            int numChunks = (int) Math.ceil((double) payload.length() / MAX_CHUNK_CHARS);
+            syncChunk(account, payload, 0, numChunks, (success, error) -> {
+                syncInProgress = false;
+                if (success) {
+                    publishPublicState(account);
+                }
+                if (callback != null) {
+                    callback.run(success, error);
+                }
+                if (syncQueued) {
+                    syncQueued = false;
+                    doAutoSync();
+                }
+            });
+        } catch (Exception error) {
+            syncInProgress = false;
+            if (callback != null) {
+                callback.run(false, error.toString());
+            }
+        }
+    }
+
+    private void syncChunk(int account, String setting, int index, int numChunks,
+                           Utilities.Callback2<Boolean, String> callback) {
+        CloudStorageHelper storage = CloudStorageHelper.getInstance(account);
+        if (index >= numChunks) {
+            storage.setItem(SETTINGS_CHUNKS_COUNT_KEY, String.valueOf(numChunks), (res, error) -> {
+                if (error != null) {
+                    callback.run(false, error);
+                    return;
+                }
+                long updatedAt = System.currentTimeMillis();
+                // updated_at then encoding, in this order: the server
+                // snapshots the completed set into latest/previous when
+                // the encoding key lands.
+                storage.setItem(SETTINGS_UPDATED_AT_KEY, String.valueOf(updatedAt), (res2, error2) -> {
+                    if (error2 != null) {
+                        callback.run(false, error2);
+                        return;
+                    }
+                    storage.setItem(SETTINGS_ENCODING_KEY, SETTINGS_ENCODING_GZIP_BASE64_V1, (res3, error3) -> {
+                        if (error3 != null) {
+                            callback.run(false, error3);
+                            return;
+                        }
+                        long uid = storage.getUid();
+                        cloudUpdatedAt = updatedAt;
+                        preferences.edit()
+                                .putLong("updated_at", updatedAt)
+                                .putLong("synced_at_" + uid, updatedAt)
+                                .putLong("cloud_updated_at_" + uid, updatedAt)
+                                .apply();
+                        callback.run(true, null);
+                    });
+                });
+            });
+            return;
+        }
+
+        int startIndex = index * MAX_CHUNK_CHARS;
+        int endIndex = Math.min(startIndex + MAX_CHUNK_CHARS, setting.length());
+        String chunk = setting.substring(startIndex, endIndex);
+        storage.setItem(SETTINGS_CHUNK_KEY_PREFIX + index, chunk, (res, error) -> {
+            if (error != null) {
+                callback.run(false, error);
+            } else {
+                syncChunk(account, setting, index + 1, numChunks, callback);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Public display state (own account)
+    // ------------------------------------------------------------------
+
+    /**
+     * Publishes this account's local Premium / gifts / Stars / Gram /
+     * wallet display data. Other Huanghun clients read it read-only;
+     * it grants nothing on Telegram's side.
+     */
+    public void publishPublicState(int account) {
+        CloudStorageHelper storage = CloudStorageHelper.getInstance(account);
+        long uid = storage.getUid();
+        if (uid <= 0) {
+            return;
+        }
+        try {
+            JSONObject state = new JSONObject();
+            JSONObject premium = new JSONObject();
+            boolean localPremium = NekoConfig.localPremium.Bool();
+            premium.put("active", localPremium);
+            Long emojiUntil = null;
+            TLRPC.User self = UserConfig.getInstance(account).getCurrentUser();
+            if (self == null) {
+                // Publishing is a whole-state replace; never wipe the
+                // published gifts because the user object is not loaded.
+                return;
+            }
+            {
+
+                ArrayList<LocalProfileGiftData> gifts =
+                        LocalProfileGiftHelper.getMountedGiftData(self);
+                JSONArray giftArray = new JSONArray();
+                for (LocalProfileGiftData gift : gifts) {
+                    if (giftArray.length() >= 100) {
+                        break;
+                    }
+                    giftArray.put(publicGiftJson(gift));
+                }
+                state.put("gifts", giftArray);
+            }
+            // Emoji-status expiry doubles as the displayed Premium expiry
+            // when the user set one; otherwise Premium has no end date.
+            String emojiJson = ApplicationLoader.applicationContext
+                    .getSharedPreferences("nkmrcfg", Context.MODE_PRIVATE)
+                    .getString("useLocalEmojiStatusData_" + uid, null);
+            if (!TextUtils.isEmpty(emojiJson)) {
+                try {
+                    long untilSec = new JSONObject(emojiJson).optLong("until", 0L);
+                    if (untilSec > 0) {
+                        emojiUntil = untilSec * 1000L;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            premium.put("until", emojiUntil == null ? JSONObject.NULL : emojiUntil);
+            state.put("premium", premium);
+            state.put("stars", Math.max(0L, LocalStarsHelper.getBalance(account)));
+            state.put("gram", Math.max(0L, LocalGramHelper.getBalance(account)));
+            // Local wallet ledger part, in TON units. The on-chain part
+            // is the official wallet balance and is not republished.
+            double wallet = WalletLocalLedger.getSignedBalance(account)
+                    / (double) WalletLocalLedger.NANOS_PER_TON;
+            state.put("walletBalance", Math.max(0.0, wallet));
+            storage.putPublicState(state, (res, error) -> {
+                if (error != null) {
+                    FileLog.e("Huanghun public state publish failed: " + error);
+                }
+            });
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static JSONObject publicGiftJson(LocalProfileGiftData gift) throws Exception {
+        JSONObject item = new JSONObject();
+        item.put("collectibleId", gift.getCollectibleId());
+        item.put("documentId", gift.getDocumentId());
+        item.put("title", truncate(gift.getTitle()));
+        item.put("slug", truncate(gift.getSlug()));
+        item.put("patternDocumentId", gift.getPatternDocumentId());
+        // Unsigned: the server rejects negative gift numbers.
+        item.put("centerColor", gift.getCenterColor() & 0xFFFFFFFFL);
+        item.put("edgeColor", gift.getEdgeColor() & 0xFFFFFFFFL);
+        item.put("patternColor", gift.getPatternColor() & 0xFFFFFFFFL);
+        item.put("textColor", gift.getTextColor() & 0xFFFFFFFFL);
+        item.put("localStyle", gift.getLocalStyle());
+        item.put("senderName", truncate(gift.getSenderName()));
+        item.put("catalogGiftId", gift.getCatalogGiftId());
+        item.put("giftNum", gift.getGiftNum());
+        item.put("modelName", truncate(gift.getModelName()));
+        item.put("patternName", truncate(gift.getPatternName()));
+        item.put("backdropName", truncate(gift.getBackdropName()));
+        item.put("valueAmount", Math.max(0L, gift.getValueAmount()));
+        item.put("valueCurrency", truncate(gift.getValueCurrency()));
+        item.put("valueUsdAmount", Math.max(0L, gift.getValueUsdAmount()));
+        item.put("availabilityIssued", Math.max(0, gift.getAvailabilityIssued()));
+        item.put("availabilityTotal", Math.max(0, gift.getAvailabilityTotal()));
+        return item;
+    }
+
+    private static String truncate(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() > 256 ? value.substring(0, 256) : value;
+    }
+
+    // ------------------------------------------------------------------
+    // Restore
+    // ------------------------------------------------------------------
+
+    private void restoreFromCloud(int account, Utilities.Callback2<Boolean, String> callback) {
+        CloudStorageHelper storage = CloudStorageHelper.getInstance(account);
+        storage.getItems(new String[]{SETTINGS_CHUNKS_COUNT_KEY, SETTINGS_ENCODING_KEY}, (meta, metaError) -> {
             if (metaError != null || meta == null) {
                 callback.run(false, metaError);
                 return;
@@ -285,33 +499,37 @@ public class CloudSettingsHelper {
                 callback.run(false, null);
                 return;
             }
-            int numChunks = 0;
+            int numChunks;
             try {
-                if (countStr != null) {
-                    numChunks = Integer.parseInt(countStr);
-                }
+                numChunks = Integer.parseInt(countStr);
             } catch (Exception e) {
                 FileLog.e(e);
                 callback.run(false, e.getLocalizedMessage());
                 return;
             }
             String encoding = meta.get(SETTINGS_ENCODING_KEY);
-            fetchChunksFromCloud(numChunks, 0, new StringBuilder(), (payload, chunksError) -> {
+            fetchChunksFromCloud(account, numChunks, 0, new StringBuilder(), (payload, chunksError) -> {
                 if (chunksError != null) {
                     callback.run(false, chunksError);
                     return;
                 }
                 try {
-                    String json;
-                    if (SETTINGS_ENCODING_GZIP_BASE64_V1.equals(encoding)) {
-                        json = gzipBase64Decode(payload);
-                    } else {
-                        json = payload;
+                    String json = SETTINGS_ENCODING_GZIP_BASE64_V1.equals(encoding)
+                            ? gzipBase64Decode(payload) : payload;
+                    String[] report = new String[1];
+                    Exception[] importError = new Exception[1];
+                    withAutoSyncSuppressed(() -> {
+                        try {
+                            report[0] = SettingsBackupHelper.importSettings(GsonUtil.toJsonObject(json));
+                        } catch (Exception e) {
+                            importError[0] = e;
+                        }
+                    });
+                    if (importError[0] != null) {
+                        throw importError[0];
                     }
-                    String importReport = SettingsBackupHelper.importSettings(GsonUtil.toJsonObject(json));
-                    localSyncedDate = System.currentTimeMillis();
-                    preferences.edit().putLong("updated_at", localSyncedDate).apply();
-                    callback.run(true, importReport);
+                    preferences.edit().putLong("updated_at", System.currentTimeMillis()).apply();
+                    callback.run(true, report[0]);
                 } catch (Exception e) {
                     FileLog.e(e);
                     callback.run(false, e.getLocalizedMessage());
@@ -320,7 +538,8 @@ public class CloudSettingsHelper {
         });
     }
 
-    private void fetchChunksFromCloud(int numChunks, int offset, StringBuilder sb, Utilities.Callback2<String, String> callback) {
+    private void fetchChunksFromCloud(int account, int numChunks, int offset, StringBuilder sb,
+                                      Utilities.Callback2<String, String> callback) {
         if (offset >= numChunks) {
             callback.run(sb.toString(), null);
             return;
@@ -330,7 +549,7 @@ public class CloudSettingsHelper {
         for (int i = offset; i < end; i++) {
             keys[i - offset] = SETTINGS_CHUNK_KEY_PREFIX + i;
         }
-        getCloudStorageHelper().getItems(keys, (res, error) -> {
+        CloudStorageHelper.getInstance(account).getItems(keys, (res, error) -> {
             if (error != null || res == null) {
                 callback.run(null, error);
                 return;
@@ -343,7 +562,46 @@ public class CloudSettingsHelper {
                 }
                 sb.append(chunk);
             }
-            fetchChunksFromCloud(numChunks, end, sb, callback);
+            fetchChunksFromCloud(account, numChunks, end, sb, callback);
+        });
+    }
+
+    private void deleteCloudBackup(int account, Utilities.Callback2<Boolean, String> callback) {
+        CloudStorageHelper storage = CloudStorageHelper.getInstance(account);
+        storage.getKeys((keys, error) -> {
+            if (error != null) {
+                callback.run(false, error);
+                return;
+            }
+            if (keys == null || keys.length == 0) {
+                callback.run(false, null);
+                return;
+            }
+            ArrayList<String> nekoKeys = new ArrayList<>();
+            for (String key : keys) {
+                if (key.startsWith("neko_settings")) {
+                    nekoKeys.add(key);
+                }
+            }
+            if (nekoKeys.isEmpty()) {
+                callback.run(false, null);
+                return;
+            }
+            storage.removeItems(nekoKeys.toArray(new String[0]), (res, removeError) -> {
+                if (removeError == null) {
+                    // Deleting every neko_settings* key also clears both
+                    // snapshot generations on the server.
+                    cloudUpdatedAt = 0L;
+                    long uid = storage.getUid();
+                    preferences.edit()
+                            .remove("cloud_updated_at_" + uid)
+                            .remove("synced_at_" + uid)
+                            .apply();
+                    callback.run(true, null);
+                } else {
+                    callback.run(false, removeError);
+                }
+            });
         });
     }
 
@@ -370,46 +628,293 @@ public class CloudSettingsHelper {
         return new String(baos.toByteArray(), StandardCharsets.UTF_8);
     }
 
-    private void deleteCloudBackup(Utilities.Callback2<Boolean, String> callback) {
-        getCloudStorageHelper().getKeys((keys, error) -> {
-            if (error != null) {
-                callback.run(false, error);
-                return;
-            }
-            if (keys == null || keys.length == 0) {
-                callback.run(false, null);
-                return;
-            }
+    // ------------------------------------------------------------------
+    // Dialog
+    // ------------------------------------------------------------------
 
-            ArrayList<String> nekoKeys = new ArrayList<>();
-            for (String key : keys) {
-                if (key.startsWith("neko_settings")) {
-                    nekoKeys.add(key);
+    private static String formatDateUntil(long date) {
+        try {
+            Calendar rightNow = Calendar.getInstance();
+            int year = rightNow.get(Calendar.YEAR);
+            rightNow.setTimeInMillis(date);
+            int dateYear = rightNow.get(Calendar.YEAR);
+            if (year == dateYear) {
+                return LocaleController.getInstance().getFormatterBannedUntilThisYear().format(new Date(date));
+            } else {
+                return LocaleController.getInstance().getFormatterBannedUntil().format(new Date(date));
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return "LOC_ERR";
+    }
+
+    private static String formatBackupTime(long dateMs) {
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(new Date(dateMs));
+    }
+
+    public void showDialog(BaseFragment parentFragment) {
+        if (parentFragment == null) {
+            return;
+        }
+        Context context = parentFragment.getParentActivity();
+        Theme.ResourcesProvider resourcesProvider = parentFragment.getResourceProvider();
+        int selectedAccount = UserConfig.selectedAccount;
+        CloudStorageHelper storage = CloudStorageHelper.getInstance(selectedAccount);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
+        builder.setTitle(getString(R.string.CloudConfig));
+        builder.setMessage(AndroidUtilities.replaceTags(getString(R.string.CloudConfigDesc)));
+        builder.setTopImage(R.drawable.cloud, Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
+
+        TextViewSwitcher syncedDate = new TextViewSwitcher(context);
+        syncedDate.setFactory(() -> {
+            TextView tv = new TextView(context);
+            tv.setTypeface(AndroidUtilities.regular());
+            tv.setGravity(Gravity.START);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            tv.setTextColor(Theme.getColor(Theme.key_dialogTextGray3, resourcesProvider));
+            return tv;
+        });
+        syncedDate.setInAnimation(context, R.anim.alpha_in);
+        syncedDate.setOutAnimation(context, R.anim.alpha_out);
+        syncedDate.setText(formatSyncedDate(selectedAccount), false);
+
+        ButtonWithCounterView restoreButton = new ButtonWithCounterView(context, false, resourcesProvider).setRound();
+        restoreButton.setText(getString(R.string.CloudConfigRestore), false);
+        restoreButton.setEnabled(false);
+        restoreButton.setClickable(false);
+
+        storage.getItem(SETTINGS_UPDATED_AT_KEY, (res, error) -> {
+            boolean hasCloudData = error == null && AndroidUtilities.isNumeric(res);
+            if (hasCloudData) {
+                cloudUpdatedAt = Long.parseLong(res);
+            }
+            restoreButton.setEnabled(hasCloudData);
+            restoreButton.setClickable(hasCloudData);
+            syncedDate.setText(formatSyncedDate(selectedAccount));
+        });
+
+        LinearLayout linearLayout = new LinearLayout(context);
+        linearLayout.setOrientation(LinearLayout.VERTICAL);
+
+        ButtonWithCounterView buttonTextView = new ButtonWithCounterView(context, true, resourcesProvider).setRound();
+        buttonTextView.setText(getString(R.string.CloudConfigSync), false);
+        linearLayout.addView(buttonTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 0));
+        buttonTextView.setOnClickListener(view -> {
+            syncedDate.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.CloudConfigSyncing)));
+            syncToCloud(selectedAccount, (success, error) -> {
+                syncedDate.setText(formatSyncedDate(selectedAccount));
+                if (!success) {
+                    if (error == null) {
+                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigSyncFailed)).show();
+                    } else {
+                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigSyncFailed), error).show();
+                    }
                 }
-            }
+                boolean hasCloudData = cloudUpdatedAt > 0;
+                restoreButton.setEnabled(hasCloudData);
+                restoreButton.setClickable(hasCloudData);
+            });
+        });
 
-            if (nekoKeys.isEmpty()) {
-                callback.run(false, null);
-                return;
-            }
+        linearLayout.addView(restoreButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, 0));
+        restoreButton.setOnClickListener(view -> {
+            if (!restoreButton.isEnabled()) return;
+            showRestoreChoice(parentFragment, selectedAccount, syncedDate, restoreButton);
+        });
 
-            getCloudStorageHelper().removeItems(nekoKeys.toArray(new String[0]), (res_, error_) -> {
-                if (error_ == null) {
-                    cloudSyncedDate.put(UserConfig.selectedAccount, -1L);
-                    callback.run(true, null);
+        ButtonWithCounterView deleteButton = new ButtonWithCounterView(context, false, resourcesProvider).setRound();
+        deleteButton.setText(getString(R.string.DeleteCloudBackup), false);
+        deleteButton.setTextColor(Theme.getColor(Theme.key_dialogTextRed));
+        linearLayout.addView(deleteButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, 0));
+        deleteButton.setOnClickListener(view -> {
+            syncedDate.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.CloudConfigSyncing)));
+            deleteCloudBackup(selectedAccount, (success, error) -> {
+                syncedDate.setText(formatSyncedDate(selectedAccount));
+                if (!success) {
+                    if (error == null) {
+                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.info, getString(R.string.CloudConfigNoBackupToDelete)).show();
+                    } else {
+                        BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.DeleteCloudBackupFailed), error).show();
+                    }
                 } else {
-                    callback.run(false, error_);
+                    BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.done, getString(R.string.DeleteCloudBackupSuccess)).show();
+                    restoreButton.setEnabled(false);
+                    restoreButton.setClickable(false);
                 }
             });
         });
+
+        MiniCheckBoxCell autoSyncCheck = new MiniCheckBoxCell(context, 8, resourcesProvider);
+        autoSyncCheck.setTextAndValueAndCheck(getString(R.string.CloudConfigAutoSync), getString(R.string.CloudConfigAutoSyncDesc), autoSync);
+        autoSyncCheck.setOnClickListener(view13 -> {
+            autoSync = !autoSync;
+            preferences.edit().putBoolean("auto_sync", autoSync).apply();
+            autoSyncCheck.setChecked(autoSync);
+            if (autoSync) {
+                doAutoSync();
+            }
+        });
+        linearLayout.addView(autoSyncCheck, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 8, 8, 8, 0));
+
+        TextView serverRow = makeInfoRow(context, resourcesProvider,
+                "服务器地址：" + CloudStorageHelper.getServerUrl() + "（点按修改）");
+        serverRow.setOnClickListener(view -> showServerUrlDialog(parentFragment, serverRow));
+        linearLayout.addView(serverRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 8, 16, 0));
+
+        TextView enrollmentRow = makeInfoRow(context, resourcesProvider,
+                CloudStorageHelper.hasEnrollmentCode()
+                        ? "注册码：已填写，注册成功后自动清除（点按修改）"
+                        : "注册码：新设备添加本账号时填写（点按填写）");
+        enrollmentRow.setOnClickListener(view -> showEnrollmentCodeDialog(parentFragment, enrollmentRow));
+        linearLayout.addView(enrollmentRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 4, 16, 0));
+
+        linearLayout.addView(syncedDate, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 8, 16, 0));
+
+        builder.setView(linearLayout);
+        parentFragment.showDialog(builder.create());
     }
 
-    private CloudStorageHelper getCloudStorageHelper() {
-        return CloudStorageHelper.getInstance(UserConfig.selectedAccount);
+    private TextView makeInfoRow(Context context, Theme.ResourcesProvider resourcesProvider, String text) {
+        TextView row = new TextView(context);
+        row.setTypeface(AndroidUtilities.regular());
+        row.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        row.setTextColor(Theme.getColor(Theme.key_dialogTextGray3, resourcesProvider));
+        row.setText(text);
+        row.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4));
+        return row;
     }
 
-    private String formatSyncedDate() {
-        return LocaleController.formatString(R.string.CloudConfigSyncDate, localSyncedDate > 0 ? formatDateUntil(localSyncedDate) : getString(R.string.CloudConfigSyncDateNever), cloudSyncedDate.get(UserConfig.selectedAccount, 0L) > 0 ? formatDateUntil(cloudSyncedDate.get(UserConfig.selectedAccount, 0L)) : getString(R.string.CloudConfigSyncDateNever));
+    /** Latest vs previous generation, each labelled with its backup time. */
+    private void showRestoreChoice(BaseFragment parentFragment, int account,
+                                   TextViewSwitcher syncedDate, ButtonWithCounterView restoreButton) {
+        Context context = parentFragment.getParentActivity();
+        Theme.ResourcesProvider resourcesProvider = parentFragment.getResourceProvider();
+        syncedDate.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.CloudConfigSyncing)));
+        CloudStorageHelper.getInstance(account).getStorageBackups((backups, error) -> {
+            if (error != null || backups == null || backups.length() == 0) {
+                // No snapshot list (e.g. backup predates snapshots):
+                // restore the live key area directly.
+                doRestore(parentFragment, account, null, syncedDate);
+                return;
+            }
+            syncedDate.setText(formatSyncedDate(account));
+            CharSequence[] items = new CharSequence[Math.min(2, backups.length())];
+            String[] backupIds = new String[items.length];
+            for (int i = 0; i < items.length; i++) {
+                JSONObject backup = backups.optJSONObject(i);
+                backupIds[i] = backup == null ? null : backup.optString("backup_id");
+                long updatedAtMs = backup == null ? 0L : backup.optLong("updated_at_ms", 0L);
+                String label = i == 0 ? "最新备份" : "上一次备份";
+                items[i] = updatedAtMs > 0
+                        ? label + " · " + formatBackupTime(updatedAtMs)
+                        : label;
+            }
+            AlertDialog.Builder choice = new AlertDialog.Builder(context, resourcesProvider);
+            choice.setTitle(getString(R.string.CloudConfigRestore));
+            choice.setItems(items, (dialog, which) -> {
+                dialog.dismiss();
+                doRestore(parentFragment, account, backupIds[which], syncedDate);
+            });
+            choice.setNegativeButton(getString(R.string.Cancel), null);
+            parentFragment.showDialog(choice.create());
+        });
+    }
+
+    private void doRestore(BaseFragment parentFragment, int account, String backupId,
+                           TextViewSwitcher syncedDate) {
+        Context context = parentFragment.getParentActivity();
+        Theme.ResourcesProvider resourcesProvider = parentFragment.getResourceProvider();
+        syncedDate.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.CloudConfigSyncing)));
+        Utilities.Callback2<Boolean, String> onRestored = (success, error) -> {
+            syncedDate.setText(formatSyncedDate(account));
+            if (!success) {
+                if (error == null) {
+                    BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigRestoreFailed)).show();
+                } else {
+                    BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigRestoreFailed), error).show();
+                }
+            } else {
+                AlertDialog restart = new AlertDialog(context, 0);
+                restart.setTitle("黄昏插件-设置");
+                restart.setMessage((error == null ? "" : error + "\n\n") + getString(R.string.RestartAppToTakeEffect));
+                restart.setPositiveButton(getString(R.string.OK), (__, ___) -> AppRestartHelper.triggerRebirth(context, new Intent(context, LaunchActivity.class)));
+                restart.show();
+            }
+        };
+        if (backupId == null) {
+            restoreFromCloud(account, onRestored);
+        } else {
+            // Write the chosen generation back to the live key area on
+            // the server first, then read it through the normal path.
+            CloudStorageHelper.getInstance(account).restoreStorageBackup(backupId, (res, error) -> {
+                if (error != null) {
+                    onRestored.run(false, error);
+                } else {
+                    restoreFromCloud(account, onRestored);
+                }
+            });
+        }
+    }
+
+    private void showServerUrlDialog(BaseFragment parentFragment, TextView serverRow) {
+        Context context = parentFragment.getParentActivity();
+        EditText editText = new EditText(context);
+        editText.setSingleLine(true);
+        editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        editText.setText(CloudStorageHelper.getServerUrl());
+        editText.setSelection(editText.getText().length());
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, parentFragment.getResourceProvider());
+        builder.setTitle("黄昏云备份服务器地址");
+        builder.setMessage("默认是你的 Solare Singapore04 服务器。改地址后本设备会在新服务器上重新注册。");
+        builder.setView(editText);
+        builder.setPositiveButton(getString(R.string.OK), (dialog, which) -> {
+            String normalized = CloudStorageHelper.setServerUrl(editText.getText().toString());
+            if (normalized == null) {
+                BulletinFactory.of(Bulletin.BulletinWindow.make(context), parentFragment.getResourceProvider())
+                        .createSimpleBulletin(R.raw.error, "服务器地址无效，需以 http:// 或 https:// 开头").show();
+            } else {
+                serverRow.setText("服务器地址：" + normalized + "（点按修改）");
+                lastPullCheckAt = 0L;
+                pullLatestIfNewer(UserConfig.selectedAccount);
+            }
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        parentFragment.showDialog(builder.create());
+    }
+
+    private void showEnrollmentCodeDialog(BaseFragment parentFragment, TextView enrollmentRow) {
+        Context context = parentFragment.getParentActivity();
+        EditText editText = new EditText(context);
+        editText.setSingleLine(true);
+        editText.setHint("一次性注册码");
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, parentFragment.getResourceProvider());
+        builder.setTitle("设备注册码");
+        builder.setMessage("账号已在其他设备注册时，新设备需要一次性注册码才能加入同一账号的云备份。填写后点同步或等自动同步即可，注册成功后自动清除。");
+        builder.setView(editText);
+        builder.setPositiveButton(getString(R.string.OK), (dialog, which) -> {
+            CloudStorageHelper.setEnrollmentCode(editText.getText().toString());
+            enrollmentRow.setText(CloudStorageHelper.hasEnrollmentCode()
+                    ? "注册码：已填写，注册成功后自动清除（点按修改）"
+                    : "注册码：新设备添加本账号时填写（点按填写）");
+            if (CloudStorageHelper.hasEnrollmentCode()) {
+                doAutoSync();
+            }
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        parentFragment.showDialog(builder.create());
+    }
+
+    private String formatSyncedDate(int account) {
+        long uid = CloudStorageHelper.getInstance(account).getUid();
+        long localAt = uid > 0 ? preferences.getLong("synced_at_" + uid, 0L) : 0L;
+        if (localAt <= 0) {
+            localAt = preferences.getLong("updated_at", -1L);
+        }
+        return LocaleController.formatString(R.string.CloudConfigSyncDate,
+                localAt > 0 ? formatDateUntil(localAt) : getString(R.string.CloudConfigSyncDateNever),
+                cloudUpdatedAt > 0 ? formatDateUntil(cloudUpdatedAt) : getString(R.string.CloudConfigSyncDateNever));
     }
 
     private static final class InstanceHolder {

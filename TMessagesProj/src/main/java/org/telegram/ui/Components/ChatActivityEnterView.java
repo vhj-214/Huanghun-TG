@@ -4306,10 +4306,21 @@ public class ChatActivityEnterView extends FrameLayout implements
             ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             attachButton.setImageResource(R.drawable.msg_input_attach2);
             ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-            messageEditTextContainer.addView(attachButton, appleStyle
-                ? LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT,
-                    -org.telegram.ui.Components.chat.ChatInputViewsContainer.APPLE_CAPSULE_INSET, 0, 0, 0)
-                : LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
+            // Apple: the attach circle must live in textFieldContainer, not inside the
+            // capsule-inset messageEditTextContainer. With a -52dp margin inside the
+            // inset container it drew at the left edge (clipChildren=false) but touch
+            // hit-testing is clipped by the intermediate parent's bounds, so taps on
+            // the circle never reached the button. As a direct child at x=0 the
+            // visual position is identical and clicks dispatch normally.
+            if (appleStyle) {
+                textFieldContainer.addView(attachButton,
+                    LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 0));
+            } else {
+                messageEditTextContainer.addView(attachButton,
+                    LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
+            }
+            attachButton.setClickable(true);
+            attachButton.setFocusable(true);
             attachButton.setOnClickListener(v -> {
                 if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
                     return;

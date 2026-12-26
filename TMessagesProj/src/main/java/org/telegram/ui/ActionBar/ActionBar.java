@@ -2385,6 +2385,26 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private final Rect appleAvatarViewRect = new Rect();
     private int appleLeftSegmentRight;
     private int appleSegmentTouchKind; // 1 = back capsule, 2 = avatar circle
+    // layoutAppleSegments runs from dispatchDraw (every frame), onLayout
+    // and touch interception. Its inputs change rarely, so the computed
+    // bounds are cached behind a signature of those inputs; a hit skips
+    // the menu scan, the title measureText calls and the setBounds churn.
+    private long appleCachedSignature;
+    private boolean appleLayoutCached;
+    private boolean appleCachedHasMenuSegment;
+    private float appleCachedMenuShift;
+    private int applePillWidthCount = -1;
+    private int applePillWidth;
+    private int applePillTextCount = -1;
+    private int applePillTextWidth = -1;
+    private CharSequence applePillText;
+
+    private static long appleMix(long seed, long value) {
+        long z = seed + value + 0x9E3779B97F4A7C15L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
 
     private ChatAvatarContainer findChatAvatarContainer() {
         if (chatAvatarContainer != null) {
@@ -2420,10 +2440,76 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (count <= 0) {
             return 0;
         }
+        if (count == applePillWidthCount) {
+            return applePillWidth;
+        }
         appleUnreadTextPaint.setTypeface(AndroidUtilities.bold());
         appleUnreadTextPaint.setTextSize(dp(14));
         final int textWidth = (int) Math.ceil(appleUnreadTextPaint.measureText(Integer.toString(count)));
-        return Math.min(dp(76), Math.max(dp(30), textWidth + dp(18)));
+        applePillWidthCount = count;
+        applePillWidth = Math.min(dp(76), Math.max(dp(30), textWidth + dp(18)));
+        return applePillWidth;
+    }
+
+    /** Signature of everything layoutAppleSegments reads; cheap field reads only. */
+    private long appleLayoutSignature(ChatAvatarContainer container, int t, int b) {
+        long sig = getWidth();
+        sig = appleMix(sig, t);
+        sig = appleMix(sig, b);
+        sig = appleMix(sig, appleUnreadCount());
+        sig = appleMix(sig, backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE ? 1 : 0);
+        sig = appleMix(sig, container.getLeft());
+        sig = appleMix(sig, Math.round(container.getTranslationX()));
+        sig = appleMix(sig, container.getTop());
+        sig = appleMix(sig, Math.round(container.getTranslationY()));
+        final View avatar = container.avatarImageView;
+        sig = appleMix(sig, avatar != null && avatar.getVisibility() == View.VISIBLE ? 1 : 0);
+        if (avatar != null) {
+            sig = appleMix(sig, avatar.getLeft());
+            sig = appleMix(sig, avatar.getTop());
+            sig = appleMix(sig, avatar.getWidth());
+            sig = appleMix(sig, avatar.getHeight());
+        }
+        final SimpleTextView title = container.getTitleTextView();
+        sig = appleMix(sig, title != null && title.getVisibility() == View.VISIBLE ? 1 : 0);
+        if (title != null) {
+            sig = appleMix(sig, title.getLeft());
+            sig = appleMix(sig, title.getWidth());
+            sig = appleMix(sig, title.getMeasuredWidth());
+            CharSequence text = title.getText();
+            sig = appleMix(sig, System.identityHashCode(text));
+            sig = appleMix(sig, text != null ? text.length() : 0);
+        }
+        final View subtitle = container.getSubtitleTextView();
+        sig = appleMix(sig, subtitle != null && subtitle.getVisibility() == View.VISIBLE ? 1 : 0);
+        if (subtitle != null) {
+            sig = appleMix(sig, System.identityHashCode(subtitle));
+            sig = appleMix(sig, subtitle.getMeasuredWidth());
+            if (subtitle instanceof SimpleTextView simpleSubtitle) {
+                CharSequence text = simpleSubtitle.getText();
+                sig = appleMix(sig, System.identityHashCode(text));
+                sig = appleMix(sig, text != null ? text.length() : 0);
+            }
+        }
+        sig = appleMix(sig, menu != null && menu.getVisibility() == View.VISIBLE ? 1 : 0);
+        if (menu != null) {
+            sig = appleMix(sig, menu.getLeft());
+            sig = appleMix(sig, menu.getChildCount());
+            for (int i = 0, n = menu.getChildCount(); i < n; i++) {
+                final View item = menu.getChildAt(i);
+                if (item instanceof ActionBarMenuItem) {
+                    sig = appleMix(sig, item.getVisibility());
+                    sig = appleMix(sig, item.getLeft());
+                    sig = appleMix(sig, item.getWidth());
+                    sig = appleMix(sig, Float.floatToIntBits(item.getAlpha()));
+                }
+            }
+        }
+        sig = appleMix(sig, System.identityHashCode(glassDrawable));
+        sig = appleMix(sig, System.identityHashCode(glassDrawableBack));
+        sig = appleMix(sig, System.identityHashCode(glassDrawableMenu));
+        sig = appleMix(sig, System.identityHashCode(glassDrawableAvatar));
+        return sig;
     }
 
     /**
@@ -2435,11 +2521,25 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private boolean layoutAppleSegments(int t, int b, boolean applyMenuShift) {
         final ChatAvatarContainer container = findChatAvatarContainer();
         if (!isAppleThreeSegment(container)) {
+            appleLayoutCached = false;
             if (appleMenuShifted && menu != null) {
                 menu.setTranslationX(-dp(10));
                 appleMenuShifted = false;
             }
             return false;
+        }
+        final long signature = appleLayoutSignature(container, t, b);
+        if (appleLayoutCached && signature == appleCachedSignature) {
+            // Bounds/rects from the last computation are still exact; only
+            // the menu shift may still need applying (touch path computes
+            // without applying).
+            if (applyMenuShift && appleCachedHasMenuSegment && menu != null) {
+                if (menu.getTranslationX() != appleCachedMenuShift) {
+                    menu.setTranslationX(appleCachedMenuShift);
+                }
+                appleMenuShifted = true;
+            }
+            return true;
         }
         final int p = dp(6);
         final int s = dp(46);
@@ -2516,11 +2616,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int pillVisibleLeft = pillVisibleRight - pillVisibleWidth;
                 glassDrawableMenu.setBounds(pillVisibleLeft - p, t, pillVisibleRight + p, b);
                 glassDrawableMenu.setAlpha(255);
+                final int desiredItemsRight = pillVisibleRight - (pillVisibleWidth - itemsWidth) / 2;
+                appleCachedMenuShift = desiredItemsRight - (menu.getLeft() + itemsRight);
                 if (applyMenuShift) {
-                    final int desiredItemsRight = pillVisibleRight - (pillVisibleWidth - itemsWidth) / 2;
-                    final float shift = desiredItemsRight - (menu.getLeft() + itemsRight);
-                    if (menu.getTranslationX() != shift) {
-                        menu.setTranslationX(shift);
+                    if (menu.getTranslationX() != appleCachedMenuShift) {
+                        menu.setTranslationX(appleCachedMenuShift);
                     }
                     appleMenuShifted = true;
                 }
@@ -2549,6 +2649,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 Math.min(centerVisibleLeft, rightVisibleLeft - gap - centerVisibleWidth));
             glassDrawable.setBounds(centerVisibleLeft - p, t, centerVisibleLeft + centerVisibleWidth + p, b);
         }
+        appleCachedSignature = signature;
+        appleCachedHasMenuSegment = hasMenuSegment;
+        appleLayoutCached = true;
         return true;
     }
 
@@ -2566,8 +2669,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         appleUnreadTextPaint.setTextSize(dp(14));
         appleUnreadTextPaint.setColor(0xFFFFFFFF);
         appleUnreadTextPaint.setTextAlign(Paint.Align.CENTER);
-        final CharSequence text = TextUtils.ellipsize(Integer.toString(appleUnreadCount()),
-            appleUnreadTextPaint, Math.max(dp(12), appleUnreadPillRect.width() - dp(12)), TextUtils.TruncateAt.END);
+        final int pillTextWidth = Math.max(dp(12), (int) appleUnreadPillRect.width() - dp(12));
+        if (applePillText == null || applePillTextCount != appleUnreadCount()
+                || applePillTextWidth != pillTextWidth) {
+            applePillTextCount = appleUnreadCount();
+            applePillTextWidth = pillTextWidth;
+            applePillText = TextUtils.ellipsize(Integer.toString(applePillTextCount),
+                appleUnreadTextPaint, pillTextWidth, TextUtils.TruncateAt.END);
+        }
+        final CharSequence text = applePillText;
         final Paint.FontMetrics fm = appleUnreadTextPaint.getFontMetrics();
         final float baseline = appleUnreadPillRect.centerY() - (fm.ascent + fm.descent) / 2f;
         canvas.drawText(text, 0, text.length(), appleUnreadPillRect.centerX(), baseline, appleUnreadTextPaint);

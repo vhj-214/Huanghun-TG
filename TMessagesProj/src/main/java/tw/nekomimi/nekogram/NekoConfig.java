@@ -393,9 +393,11 @@ public class NekoConfig {
                 huanghunTypefaceIndexShiftV2.setConfigBool(true);
             }
             if (!configLoaded)
-                getPreferences().registerOnSharedPreferenceChangeListener(CloudSettingsHelper.listener);
-            for (int a = 1; a <= 5; a++) {
-                datacenterInfos.add(new DatacenterInfo(a));
+                CloudSettingsHelper.registerAutoSyncListeners();
+            if (datacenterInfos.isEmpty()) {
+                for (int a = 1; a <= 5; a++) {
+                    datacenterInfos.add(new DatacenterInfo(a));
+                }
             }
             configLoaded = true;
         }

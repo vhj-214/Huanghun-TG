@@ -155,7 +155,8 @@ public final class HuanghunBlockHelper {
     }
 
     private static final class State {
-        boolean masterEnabled = true;
+        // Read on hot paths without synchronized(state); written under it.
+        volatile boolean masterEnabled = true;
         int disposition = DISPOSITION_BOX;
         int matchMode = MATCH_CONTAINS;
         String excludeWords = "";
@@ -168,11 +169,101 @@ public final class HuanghunBlockHelper {
         final ArrayList<Record> records = new ArrayList<>();
         // dialogId -> [hiddenUnreadCount, maxHiddenMessageId]
         final Map<Long, long[]> unreadOffsets = new HashMap<>();
-        long version = 1;
+        volatile long version = 1;
+        // Finer-grained epochs so one incoming hit does not invalidate every
+        // cached verdict/score: settingsVersion changes only on user-driven
+        // saves, listVersion only when a black/white/hidden list actually
+        // changes, and dialogRecordRevisions only for the dialog whose
+        // records changed.
+        volatile long settingsVersion = 1;
+        volatile long listVersion = 1;
+        final Map<Long, Long> dialogRecordRevisions = new ConcurrentHashMap<>();
+        // Compiled word lists, keyed by source-string identity: a category's
+        // words string object is only replaced when the user edits it, so an
+        // identity hit means the compiled form is still exact. Parsing and
+        // normalizing ~45 words per category per message/dialog was the v14
+        // hot path; this makes it a one-time cost per edit.
+        final CompiledWords[] categoryWordsCache = new CompiledWords[CATEGORIES.size()];
+        final String[] categoryWordsSource = new String[CATEGORIES.size()];
+        CompiledWords excludeWordsCache;
+        String excludeWordsSource;
+        volatile MatchSnapshot matchSnapshot;
+    }
+
+    /** Pre-parsed word list with lowercase/normalized forms computed once. */
+    private static final class CompiledWords {
+        final String[] words;
+        final String[] lower;
+        final String[] normalized;
+
+        CompiledWords(List<String> source) {
+            words = source.toArray(new String[0]);
+            lower = new String[words.length];
+            normalized = new String[words.length];
+            for (int i = 0; i < words.length; i++) {
+                lower[i] = words[i].toLowerCase(Locale.ROOT);
+                normalized[i] = normalizeForMatch(words[i]);
+            }
+        }
+    }
+
+    /** Immutable view of everything keyword matching needs, rebuilt per settings version. */
+    private static final class MatchSnapshot {
+        final long version;
+        final boolean whitelistContacts;
+        final int matchMode;
+        final int disposition;
+        final CompiledWords excludeWords;
+        final int[] categoryIndexes;      // enabled categories only
+        final CompiledWords[] categoryWords;
+        final int[] categoryDispositions;
+
+        MatchSnapshot(long version, boolean whitelistContacts, int matchMode, int disposition,
+                      CompiledWords excludeWords, int[] categoryIndexes,
+                      CompiledWords[] categoryWords, int[] categoryDispositions) {
+            this.version = version;
+            this.whitelistContacts = whitelistContacts;
+            this.matchMode = matchMode;
+            this.disposition = disposition;
+            this.excludeWords = excludeWords;
+            this.categoryIndexes = categoryIndexes;
+            this.categoryWords = categoryWords;
+            this.categoryDispositions = categoryDispositions;
+        }
     }
 
     private static final Map<String, State> STATES = new ConcurrentHashMap<>();
-    private static final Map<String, Boolean> VERDICT_CACHE = new ConcurrentHashMap<>();
+    // Verdict/score caches are keyed by a mixed long that includes the state
+    // version, so a settings/record save invalidates by key change alone;
+    // entries are trimmed by size instead of cleared wholesale (a clear on
+    // every incoming hit forced a full re-evaluation storm in sortDialogs).
+    private static final Map<Long, Boolean> VERDICT_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Long, DialogScore> DIALOG_SCORE_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Pattern> REGEX_CACHE = new ConcurrentHashMap<>();
+    private static final Set<String> REGEX_INVALID = ConcurrentHashMap.newKeySet();
+    private static volatile String customKeywordsSource;
+    private static volatile CompiledWords customKeywordsCache;
+
+    private static long mixKey(long seed, long value) {
+        long z = seed + value + 0x9E3779B97F4A7C15L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
+    private static void trimCache(Map<?, ?> cache, int maxSize) {
+        if (cache.size() <= maxSize) {
+            return;
+        }
+        // Drop roughly half; ConcurrentHashMap iteration tolerates removal.
+        int toRemove = cache.size() - maxSize / 2;
+        for (Object key : cache.keySet()) {
+            if (toRemove-- <= 0) {
+                break;
+            }
+            cache.remove(key);
+        }
+    }
 
     private HuanghunBlockHelper() {
     }
@@ -314,8 +405,16 @@ public final class HuanghunBlockHelper {
     }
 
     private static void save(int account, State state) {
+        // Epoch bumps alone invalidate verdict/score cache keys; do not
+        // clear the caches here (see VERDICT_CACHE declaration). This is
+        // the user-driven save path, so invalidate conservatively.
         state.version++;
-        VERDICT_CACHE.clear();
+        state.settingsVersion++;
+        state.listVersion++;
+        saveStateJson(account, state);
+    }
+
+    private static void saveStateJson(int account, State state) {
         try {
             JSONObject json = new JSONObject();
             json.put("masterEnabled", state.masterEnabled);
@@ -373,6 +472,27 @@ public final class HuanghunBlockHelper {
         } catch (Throwable error) {
             FileLog.e(error);
         }
+    }
+
+    private static long recordRevision(State state, long dialogId) {
+        Long revision = state.dialogRecordRevisions.get(dialogId);
+        return revision == null ? 0 : revision;
+    }
+
+    /**
+     * Save after an incoming-message hit: only that dialog's record
+     * revision moves (bumped by the caller when the record changes, plus
+     * listVersion if a list really changed), so the
+     * sortDialogs triggered by notifyChanged reuses cached scores/verdicts
+     * for every other dialog instead of recomputing all of them per hit.
+     * Caller must hold synchronized(state); serialization is shared with
+     * save() through the version bump being skipped here.
+     */
+    private static void saveAfterIncoming(int account, State state, boolean listsChanged) {
+        if (listsChanged) {
+            state.listVersion++;
+        }
+        saveStateJson(account, state);
     }
 
     public static void notifyChanged(int account) {
@@ -816,44 +936,162 @@ public final class HuanghunBlockHelper {
         return new ArrayList<>(words);
     }
 
-    private static String matchWord(String text, List<String> words, int mode) {
-        if (TextUtils.isEmpty(text) || words.isEmpty()) {
+    private static Pattern compiledRegex(String word) {
+        Pattern pattern = REGEX_CACHE.get(word);
+        if (pattern != null || REGEX_INVALID.contains(word)) {
+            return pattern;
+        }
+        try {
+            pattern = Pattern.compile(word, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        } catch (PatternSyntaxException ignored) {
+            // Invalid user regex never matches and never crashes rendering.
+            if (REGEX_INVALID.size() > 512) {
+                REGEX_INVALID.clear();
+            }
+            REGEX_INVALID.add(word);
             return null;
         }
-        String lowerText = text.toLowerCase(Locale.ROOT);
-        String trimmed = text.trim();
-        for (String word : words) {
-            if (TextUtils.isEmpty(word)) {
-                continue;
-            }
-            try {
-                switch (mode) {
-                    case MATCH_EXACT:
-                        if (trimmed.equalsIgnoreCase(word.trim())) {
-                            return word;
-                        }
-                        break;
-                    case MATCH_REGEX:
-                        if (Pattern.compile(word, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-                                .matcher(text).find()) {
-                            return word;
-                        }
-                        break;
-                    case MATCH_CONTAINS:
-                    default:
-                        // Normalized contains also catches separator evasions
-                        // (博 彩 / 博*彩 / 全角) without regex cost.
-                        if (lowerText.contains(word.toLowerCase(Locale.ROOT))
-                                || normalizeForMatch(text).contains(normalizeForMatch(word))) {
-                            return word;
-                        }
-                        break;
+        if (REGEX_CACHE.size() > 512) {
+            REGEX_CACHE.clear();
+        }
+        REGEX_CACHE.put(word, pattern);
+        return pattern;
+    }
+
+    /**
+     * Matches against a pre-compiled word list. The text is lowercased once
+     * and normalized at most once (lazily, only if the cheap lowercase
+     * contains misses for every word checked so far); previously the text
+     * was re-normalized and every word re-lowercased/re-normalized for each
+     * word, and regexes were recompiled per message.
+     */
+    private static String matchCompiled(String text, CompiledWords compiled, int mode) {
+        if (TextUtils.isEmpty(text) || compiled == null || compiled.words.length == 0) {
+            return null;
+        }
+        switch (mode) {
+            case MATCH_EXACT: {
+                String trimmed = text.trim();
+                for (String word : compiled.words) {
+                    if (!word.isEmpty() && trimmed.equalsIgnoreCase(word.trim())) {
+                        return word;
+                    }
                 }
-            } catch (PatternSyntaxException ignored) {
-                // Invalid user regex never matches and never crashes rendering.
+                return null;
+            }
+            case MATCH_REGEX: {
+                for (String word : compiled.words) {
+                    if (word.isEmpty()) {
+                        continue;
+                    }
+                    Pattern pattern = compiledRegex(word);
+                    if (pattern != null && pattern.matcher(text).find()) {
+                        return word;
+                    }
+                }
+                return null;
+            }
+            case MATCH_CONTAINS:
+            default: {
+                String lowerText = text.toLowerCase(Locale.ROOT);
+                String normalizedText = null;
+                for (int i = 0; i < compiled.words.length; i++) {
+                    if (compiled.words[i].isEmpty()) {
+                        continue;
+                    }
+                    // Normalized contains also catches separator evasions
+                    // (博 彩 / 博*彩 / 全角) without regex cost.
+                    if (lowerText.contains(compiled.lower[i])) {
+                        return compiled.words[i];
+                    }
+                    if (!compiled.normalized[i].isEmpty()) {
+                        if (normalizedText == null) {
+                            normalizedText = normalizeForMatch(text);
+                        }
+                        if (normalizedText.contains(compiled.normalized[i])) {
+                            return compiled.words[i];
+                        }
+                    }
+                }
+                return null;
             }
         }
-        return null;
+    }
+
+    /** Compiled words for one category; caller must hold synchronized(state). */
+    private static CompiledWords compiledCategoryWords(State state, int categoryIndex) {
+        Category category = CATEGORIES.get(categoryIndex);
+        CategoryState categoryState = categoryState(state, category.id);
+        String source = categoryState.words != null ? categoryState.words : category.defaultWords;
+        if (state.categoryWordsSource[categoryIndex] != source
+                || state.categoryWordsCache[categoryIndex] == null) {
+            state.categoryWordsCache[categoryIndex] = new CompiledWords(parseWordLines(source));
+            state.categoryWordsSource[categoryIndex] = source;
+        }
+        return state.categoryWordsCache[categoryIndex];
+    }
+
+    /** Compiled exclude words; caller must hold synchronized(state). */
+    private static CompiledWords compiledExcludeWords(State state) {
+        if (state.excludeWordsSource != state.excludeWords || state.excludeWordsCache == null) {
+            state.excludeWordsCache = TextUtils.isEmpty(state.excludeWords)
+                    ? new CompiledWords(Collections.emptyList())
+                    : new CompiledWords(parseWordLines(
+                            state.excludeWords.replace(',', '\n').replace('，', '\n')));
+            state.excludeWordsSource = state.excludeWords;
+        }
+        return state.excludeWordsCache;
+    }
+
+    /** Snapshot for matching, rebuilt only when the state version changes. */
+    private static MatchSnapshot matchSnapshot(State state) {
+        MatchSnapshot snapshot = state.matchSnapshot;
+        if (snapshot != null && snapshot.version == state.settingsVersion) {
+            return snapshot;
+        }
+        synchronized (state) {
+            snapshot = state.matchSnapshot;
+            if (snapshot != null && snapshot.version == state.settingsVersion) {
+                return snapshot;
+            }
+            ArrayList<Integer> indexes = new ArrayList<>();
+            ArrayList<CompiledWords> words = new ArrayList<>();
+            ArrayList<Integer> dispositions = new ArrayList<>();
+            for (int i = 0; i < CATEGORIES.size(); i++) {
+                CategoryState categoryState = categoryState(state, CATEGORIES.get(i).id);
+                if (!categoryState.enabled) {
+                    continue;
+                }
+                indexes.add(i);
+                words.add(compiledCategoryWords(state, i));
+                dispositions.add(categoryState.disposition >= 0
+                        ? categoryState.disposition : state.disposition);
+            }
+            int[] indexArray = new int[indexes.size()];
+            int[] dispositionArray = new int[dispositions.size()];
+            for (int i = 0; i < indexes.size(); i++) {
+                indexArray[i] = indexes.get(i);
+                dispositionArray[i] = dispositions.get(i);
+            }
+            snapshot = new MatchSnapshot(state.settingsVersion, state.whitelistContacts,
+                    state.matchMode, state.disposition, compiledExcludeWords(state),
+                    indexArray, words.toArray(new CompiledWords[0]), dispositionArray);
+            state.matchSnapshot = snapshot;
+            return snapshot;
+        }
+    }
+
+    /** Custom keywords, re-parsed only when the stored string actually changes. */
+    private static CompiledWords compiledCustomKeywords() {
+        String raw = NekoConfig.huanghunBlockedKeywords.String();
+        CompiledWords cached = customKeywordsCache;
+        if (cached != null && raw.equals(customKeywordsSource)) {
+            return cached;
+        }
+        cached = new CompiledWords(HuanghunExtensionHelper.getKeywords());
+        customKeywordsSource = raw;
+        customKeywordsCache = cached;
+        return cached;
     }
 
     /** Lowercase, fullwidth->halfwidth, drop whitespace/punctuation/symbols/emoji separators. */
@@ -888,13 +1126,13 @@ public final class HuanghunBlockHelper {
         return invalid;
     }
 
-    private static boolean isExcluded(State state, String text) {
-        if (TextUtils.isEmpty(text) || TextUtils.isEmpty(state.excludeWords)) {
+    private static boolean isExcluded(CompiledWords excludeWords, String text) {
+        if (TextUtils.isEmpty(text) || excludeWords == null || excludeWords.words.length == 0) {
             return false;
         }
         String lowerText = text.toLowerCase(Locale.ROOT);
-        for (String word : parseWordLines(state.excludeWords.replace(',', '\n').replace('，', '\n'))) {
-            if (lowerText.contains(word.toLowerCase(Locale.ROOT))) {
+        for (String lowerWord : excludeWords.lower) {
+            if (!lowerWord.isEmpty() && lowerText.contains(lowerWord)) {
                 return true;
             }
         }
@@ -936,10 +1174,11 @@ public final class HuanghunBlockHelper {
      * message does not hit, is excluded, or the sender is exempt.
      */
     public static Hit evaluateHit(int account, MessageObject message) {
-        if (!isMasterEnabled(account)) {
+        if (message == null || message.messageOwner == null || message.isOutOwner()) {
             return null;
         }
-        if (message == null || message.messageOwner == null || message.isOutOwner()) {
+        State state = state(account);
+        if (!state.masterEnabled) {
             return null;
         }
         long senderId = message.getFromChatId();
@@ -947,67 +1186,71 @@ public final class HuanghunBlockHelper {
         if (senderId == selfId) {
             return null;
         }
-        State state = state(account);
+        // Fast prechecks first: empty text and whitelist never reach matching.
+        String text = messageText(message);
+        if (TextUtils.isEmpty(text)) {
+            return null;
+        }
         synchronized (state) {
             if (senderId > 0 && state.whitelist.contains(senderId)) {
                 return null;
             }
-            if (state.whitelistContacts && isContact(account, senderId)) {
-                return null;
-            }
-            String text = messageText(message);
-            if (TextUtils.isEmpty(text) || isExcluded(state, text)) {
-                return null;
-            }
-            // Custom keywords: legacy switch gates them, now in every dialog kind
-            // (private, group, channel comments) for non-contact senders.
-            if (NekoConfig.huanghunBlockNonContacts.Bool()
-                    && (senderId < 0 || !isContact(account, senderId))) {
-                String keyword = matchWord(text,
-                        HuanghunExtensionHelper.getKeywords(), state.matchMode);
-                if (keyword != null) {
-                    Hit hit = new Hit();
-                    hit.categoryId = "";
-                    hit.categoryName = "自定义关键词";
-                    hit.keyword = keyword;
-                    hit.disposition = state.disposition;
-                    return hit;
-                }
-            }
-            for (Category category : CATEGORIES) {
-                CategoryState categoryState = categoryState(state, category.id);
-                if (!categoryState.enabled) {
-                    continue;
-                }
-                String words = categoryState.words != null ? categoryState.words : category.defaultWords;
-                // Category words always use contains matching; the global mode
-                // (exact/regex) applies to the custom keyword list.
-                String keyword = matchWord(text, parseWordLines(words), MATCH_CONTAINS);
-                if (keyword != null) {
-                    Hit hit = new Hit();
-                    hit.categoryId = category.id;
-                    hit.categoryName = category.name;
-                    hit.keyword = keyword;
-                    hit.disposition = categoryState.disposition >= 0
-                            ? categoryState.disposition : state.disposition;
-                    return hit;
-                }
-            }
+        }
+        // Matching runs outside synchronized(state) on an immutable snapshot:
+        // holding the lock for the whole scan serialized the UI thread
+        // against notification/storage threads evaluating other messages.
+        MatchSnapshot snapshot = matchSnapshot(state);
+        if (snapshot.whitelistContacts && isContact(account, senderId)) {
             return null;
         }
+        if (isExcluded(snapshot.excludeWords, text)) {
+            return null;
+        }
+        // Custom keywords: legacy switch gates them, now in every dialog kind
+        // (private, group, channel comments) for non-contact senders.
+        if (NekoConfig.huanghunBlockNonContacts.Bool()
+                && (senderId < 0 || !isContact(account, senderId))) {
+            String keyword = matchCompiled(text, compiledCustomKeywords(), snapshot.matchMode);
+            if (keyword != null) {
+                Hit hit = new Hit();
+                hit.categoryId = "";
+                hit.categoryName = "自定义关键词";
+                hit.keyword = keyword;
+                hit.disposition = snapshot.disposition;
+                return hit;
+            }
+        }
+        for (int i = 0; i < snapshot.categoryIndexes.length; i++) {
+            Category category = CATEGORIES.get(snapshot.categoryIndexes[i]);
+            // Category words always use contains matching; the global mode
+            // (exact/regex) applies to the custom keyword list.
+            String keyword = matchCompiled(text, snapshot.categoryWords[i], MATCH_CONTAINS);
+            if (keyword != null) {
+                Hit hit = new Hit();
+                hit.categoryId = category.id;
+                hit.categoryName = category.name;
+                hit.keyword = keyword;
+                hit.disposition = snapshot.categoryDispositions[i];
+                return hit;
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------ verdicts
 
     public static boolean isHiddenSender(int account, long senderId) {
-        if (!isMasterEnabled(account) || senderId == 0) {
+        if (senderId == 0) {
+            return false;
+        }
+        State state = state(account);
+        if (!state.masterEnabled) {
             return false;
         }
         long selfId = UserConfig.getInstance(account).getClientUserId();
         if (senderId == selfId) {
             return false;
         }
-        State state = state(account);
         synchronized (state) {
             if (senderId > 0 && state.whitelist.contains(senderId)) {
                 return false;
@@ -1026,20 +1269,33 @@ public final class HuanghunBlockHelper {
     }
 
     public static boolean isHiddenMessage(int account, MessageObject message) {
-        if (!isMasterEnabled(account)) {
+        if (message == null || message.messageOwner == null || message.isOutOwner()) {
             return false;
         }
-        if (message == null || message.messageOwner == null || message.isOutOwner()) {
+        State state = state(account);
+        if (!state.masterEnabled) {
             return false;
         }
         long senderId = message.getFromChatId();
         long dialogId = message.getDialogId();
-        State state = state(account);
-        String cacheKey = accountKey(account) + ':' + state.version + ':'
-                + dialogId + ':' + message.getId() + ':' + senderId + ':'
-                + messageText(message).hashCode() + ':'
-                + NekoConfig.huanghunBlockNonContacts.Bool() + ':'
-                + NekoConfig.huanghunBlockMutualGroupMessages.Bool();
+        String text = messageText(message);
+        // Long mixed key instead of an 8-part string concat per call: this
+        // runs per dialog-cell bind, per news post and per search result.
+        long cacheKey = System.identityHashCode(state);
+        cacheKey = mixKey(cacheKey, state.settingsVersion);
+        cacheKey = mixKey(cacheKey, state.listVersion);
+        cacheKey = mixKey(cacheKey, recordRevision(state, dialogId));
+        cacheKey = mixKey(cacheKey, dialogId);
+        cacheKey = mixKey(cacheKey, message.getId());
+        cacheKey = mixKey(cacheKey, senderId);
+        cacheKey = mixKey(cacheKey, text.hashCode());
+        cacheKey = mixKey(cacheKey, text.length());
+        cacheKey = mixKey(cacheKey, (NekoConfig.huanghunBlockNonContacts.Bool() ? 2 : 0)
+                | (NekoConfig.huanghunBlockMutualGroupMessages.Bool() ? 1 : 0));
+        if (NekoConfig.huanghunBlockNonContacts.Bool()) {
+            // Custom keywords live in NekoConfig, outside the state epochs.
+            cacheKey = mixKey(cacheKey, NekoConfig.huanghunBlockedKeywords.String().hashCode());
+        }
         Boolean cached = VERDICT_CACHE.get(cacheKey);
         if (cached != null) {
             return cached;
@@ -1055,9 +1311,8 @@ public final class HuanghunBlockHelper {
         }
         if (!hidden && NekoConfig.huanghunBlockMutualGroupMessages.Bool()
                 && isOfficiallyBlocked(account, senderId)) {
-            State current = state(account);
-            synchronized (current) {
-                hidden = !(senderId > 0 && current.whitelist.contains(senderId));
+            synchronized (state) {
+                hidden = !(senderId > 0 && state.whitelist.contains(senderId));
             }
         }
         if (!hidden && isHiddenDialog(account, dialogId)) {
@@ -1066,9 +1321,7 @@ public final class HuanghunBlockHelper {
         if (!hidden) {
             hidden = evaluateHit(account, message) != null;
         }
-        if (VERDICT_CACHE.size() > 8000) {
-            VERDICT_CACHE.clear();
-        }
+        trimCache(VERDICT_CACHE, 16000);
         VERDICT_CACHE.put(cacheKey, hidden);
         return hidden;
     }
@@ -1076,16 +1329,21 @@ public final class HuanghunBlockHelper {
     /**
      * Whole-dialog verdict. A group is never hidden merely because one member
      * is blacklisted or spammed once; see class doc for the conservative rule.
+     * Called per dialog in sortDialogs and per dialog-cell bind, so the
+     * category-score path behind it is cached (see dialogCategoryScore).
      */
     public static boolean isHiddenDialog(int account, long dialogId) {
-        if (!isMasterEnabled(account) || dialogId == 0) {
+        if (dialogId == 0) {
+            return false;
+        }
+        State state = state(account);
+        if (!state.masterEnabled) {
             return false;
         }
         long selfId = UserConfig.getInstance(account).getClientUserId();
         if (dialogId == selfId) {
             return false;
         }
-        State state = state(account);
         synchronized (state) {
             if (dialogId > 0) {
                 return state.blacklist.contains(dialogId) && !state.whitelist.contains(dialogId);
@@ -1128,6 +1386,14 @@ public final class HuanghunBlockHelper {
      * 50 threshold. One spammer in somebody else's group therefore only gets
      * that person hidden, never the group.
      */
+    /**
+     * Cached by (state, dialog, state version, title/username/about hash):
+     * sortDialogs and dialog-cell binding ask this for every group/channel
+     * on every update, and the uncached computation re-parsed every
+     * category word list, re-normalized title/about per category and
+     * re-scanned all records per category. The returned score is shared;
+     * callers must not mutate it.
+     */
     public static DialogScore dialogCategoryScore(int account, long dialogId) {
         DialogScore best = new DialogScore();
         if (dialogId >= 0) {
@@ -1153,54 +1419,93 @@ public final class HuanghunBlockHelper {
         } catch (Throwable ignored) {
         }
         State state = state(account);
+        long cacheKey = System.identityHashCode(state);
+        cacheKey = mixKey(cacheKey, dialogId);
+        cacheKey = mixKey(cacheKey, state.settingsVersion);
+        cacheKey = mixKey(cacheKey, recordRevision(state, dialogId));
+        cacheKey = mixKey(cacheKey, title.hashCode());
+        cacheKey = mixKey(cacheKey, username.hashCode());
+        cacheKey = mixKey(cacheKey, about.hashCode());
+        DialogScore cached = DIALOG_SCORE_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        // Normalize the dialog's own text once, not once per category.
+        String normalizedTitle = normalizeForMatch(title);
+        String normalizedUsername = normalizeForMatch(username);
+        String normalizedAbout = normalizeForMatch(about);
+        MatchSnapshot snapshot = matchSnapshot(state);
+        boolean excluded = isExcluded(snapshot.excludeWords, title + " " + about);
+        // Aggregate this dialog's records once, keyed by category name,
+        // instead of scanning all records once per category.
+        Map<String, int[]> recordHits = null; // name -> [ownerHits, memberHits]
+        Map<String, Set<Long>> recordSenders = null;
         synchronized (state) {
-            for (Category category : CATEGORIES) {
-                CategoryState categoryState = categoryState(state, category.id);
-                if (!categoryState.enabled) {
+            for (Record record : state.records) {
+                if (record.dialogId != dialogId) {
                     continue;
                 }
-                String wordsRaw = categoryState.words != null
-                        ? categoryState.words : category.defaultWords;
-                List<String> words = parseWordLines(wordsRaw);
-                if (isExcluded(state, title + " " + about)) {
-                    continue;
+                if (recordHits == null) {
+                    recordHits = new HashMap<>();
+                    recordSenders = new HashMap<>();
                 }
+                int[] hits = recordHits.get(record.categoryName);
+                if (hits == null) {
+                    hits = new int[2];
+                    recordHits.put(record.categoryName, hits);
+                }
+                if (record.senderId == dialogId) {
+                    // Channel posts / anonymous-admin posts: owner-directed.
+                    hits[0] += Math.max(1, record.hitCount);
+                } else if (record.senderId > 0) {
+                    hits[1] += Math.max(1, record.hitCount);
+                    Set<Long> senders = recordSenders.get(record.categoryName);
+                    if (senders == null) {
+                        senders = new HashSet<>();
+                        recordSenders.put(record.categoryName, senders);
+                    }
+                    senders.add(record.senderId);
+                }
+            }
+        }
+        if (!excluded) {
+            for (int i = 0; i < snapshot.categoryIndexes.length; i++) {
+                Category category = CATEGORIES.get(snapshot.categoryIndexes[i]);
+                CompiledWords compiled = snapshot.categoryWords[i];
                 DialogScore current = new DialogScore();
                 current.categoryName = category.name;
                 StringBuilder detail = new StringBuilder();
-                String lowerTitle = normalizeForMatch(title);
-                String lowerUsername = normalizeForMatch(username);
-                String lowerAbout = normalizeForMatch(about);
-                for (String word : words) {
-                    String lowerWord = normalizeForMatch(word);
-                    if (lowerTitle.contains(lowerWord)) {
-                        current.titleScore += 50;
-                        detail.append("群名命中「").append(word).append("」+50；");
-                    } else if (lowerUsername.contains(lowerWord)) {
-                        current.titleScore += 40;
-                        detail.append("用户名命中「").append(word).append("」+40；");
+                for (int w = 0; w < compiled.words.length; w++) {
+                    String normalizedWord = compiled.normalized[w];
+                    if (normalizedWord.isEmpty()) {
+                        continue;
                     }
-                    if (lowerAbout.contains(lowerWord)) {
+                    if (normalizedTitle.contains(normalizedWord)) {
+                        current.titleScore += 50;
+                        detail.append("群名命中「").append(compiled.words[w]).append("」+50；");
+                    } else if (normalizedUsername.contains(normalizedWord)) {
+                        current.titleScore += 40;
+                        detail.append("用户名命中「").append(compiled.words[w]).append("」+40；");
+                    }
+                    if (normalizedAbout.contains(normalizedWord)) {
                         current.aboutScore += 15;
-                        detail.append("简介命中「").append(word).append("」+15；");
+                        detail.append("简介命中「").append(compiled.words[w]).append("」+15；");
                     }
                 }
                 current.titleScore = Math.min(100, current.titleScore);
                 current.aboutScore = Math.min(60, current.aboutScore);
                 int ownerHits = 0;
                 int memberHits = 0;
-                Set<Long> memberSenders = new HashSet<>();
-                for (Record record : state.records) {
-                    if (record.dialogId != dialogId
-                            || !category.name.equals(record.categoryName)) {
-                        continue;
+                int memberSenderCount = 0;
+                if (recordHits != null) {
+                    int[] hits = recordHits.get(category.name);
+                    if (hits != null) {
+                        ownerHits = hits[0];
+                        memberHits = hits[1];
                     }
-                    if (record.senderId == dialogId) {
-                        // Channel posts / anonymous-admin posts: owner-directed.
-                        ownerHits += Math.max(1, record.hitCount);
-                    } else if (record.senderId > 0) {
-                        memberHits += Math.max(1, record.hitCount);
-                        memberSenders.add(record.senderId);
+                    Set<Long> senders = recordSenders.get(category.name);
+                    if (senders != null) {
+                        memberSenderCount = senders.size();
                     }
                 }
                 if (ownerHits >= 3) {
@@ -1208,10 +1513,10 @@ public final class HuanghunBlockHelper {
                     detail.append("群主/频道导向命中").append(ownerHits)
                             .append("次+").append(current.ownerScore).append("；");
                 }
-                if (memberSenders.size() >= GROUP_DISTINCT_SENDER_THRESHOLD && memberHits >= GROUP_MESSAGE_HIT_THRESHOLD) {
+                if (memberSenderCount >= GROUP_DISTINCT_SENDER_THRESHOLD && memberHits >= GROUP_MESSAGE_HIT_THRESHOLD) {
                     current.memberScore = Math.min(30,
-                            memberSenders.size() * 5 + Math.min(10, memberHits));
-                    detail.append("多成员命中").append(memberSenders.size()).append("人/")
+                            memberSenderCount * 5 + Math.min(10, memberHits));
+                    detail.append("多成员命中").append(memberSenderCount).append("人/")
                             .append(memberHits).append("次+").append(current.memberScore)
                             .append("（辅助分，单靠成员消息不整群隐藏）；");
                 } else if (memberHits > 0) {
@@ -1226,6 +1531,8 @@ public final class HuanghunBlockHelper {
                 }
             }
         }
+        trimCache(DIALOG_SCORE_CACHE, 8000);
+        DIALOG_SCORE_CACHE.put(cacheKey, best);
         return best;
     }
 
@@ -1341,13 +1648,18 @@ public final class HuanghunBlockHelper {
         }
         long senderId = message.getFromChatId();
         long dialogId = message.getDialogId();
-        Hit hit = evaluateHit(account, message);
+        // isHiddenMessage already runs evaluateHit on a cache miss and
+        // caches the verdict; evaluating first as well doubled the keyword
+        // scan for every incoming message. A non-hidden verdict implies no
+        // hit, so only hidden messages need the detailed Hit.
         boolean alreadyHidden = isHiddenMessage(account, message);
-        if (hit == null && !alreadyHidden) {
+        if (!alreadyHidden) {
             return false;
         }
+        Hit hit = evaluateHit(account, message);
         State state = state(account);
         boolean changed = false;
+        boolean listsChanged = false;
         boolean deleteMessage = false;
         boolean blockSender = false;
         synchronized (state) {
@@ -1410,7 +1722,9 @@ public final class HuanghunBlockHelper {
                         // Only a person is blacklisted. An anonymous-admin /
                         // channel sender (negative id) never hides the group.
                         if (senderId > 0 && !state.whitelist.contains(senderId)) {
-                            if (state.blacklist.add(senderId) || record.blockedAt == 0) {
+                            boolean added = state.blacklist.add(senderId);
+                            listsChanged |= added;
+                            if (added || record.blockedAt == 0) {
                                 record.blockedAt = now;
                             }
                         }
@@ -1423,11 +1737,15 @@ public final class HuanghunBlockHelper {
                     default:
                         break;
                 }
+                // The record above changed this dialog's score inputs;
+                // move its revision before scoring so the cached score is
+                // computed (and kept) under the fresh key.
+                state.dialogRecordRevisions.merge(dialogId, 1L, Long::sum);
                 // Conservative whole-group rule, evaluated with fresh evidence.
                 if (dialogId < 0 && !state.dialogWhitelist.contains(dialogId)
                         && !state.hiddenDialogs.contains(dialogId)
                         && autoCategoryDialog(account, dialogId, state) != null) {
-                    state.hiddenDialogs.add(dialogId);
+                    listsChanged |= state.hiddenDialogs.add(dialogId);
                     if (record.blockedAt == 0) {
                         record.blockedAt = now;
                     }
@@ -1435,7 +1753,7 @@ public final class HuanghunBlockHelper {
                 }
             }
             if (changed) {
-                save(account, state);
+                saveAfterIncoming(account, state, listsChanged);
             }
         }
         if (blockSender) {

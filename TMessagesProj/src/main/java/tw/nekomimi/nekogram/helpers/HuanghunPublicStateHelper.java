@@ -1,0 +1,280 @@
+package tw.nekomimi.nekogram.helpers;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.UserConfig;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
+
+/**
+ * Cross-account, read-only Huanghun display state.
+ *
+ * <p>Every Huanghun client publishes its own local Premium / gifts /
+ * Stars / Gram / wallet display data to the backup server
+ * ({@code PUT /v1/public-state}, see {@link CloudSettingsHelper}) and can
+ * read another Huanghun user's published state
+ * ({@code GET /v1/public-state/{uid}}) so their profile shows the same
+ * membership and gifts they see themselves. This is display data only:
+ * nothing here grants real Telegram Premium, gifts or balance, nothing
+ * is written to Telegram's servers, and official clients never see it.
+ *
+ * <p>Reads are cached (memory + disk) and throttled; the synchronous
+ * accessors used on hot paths (premium badge, gift wall) only ever read
+ * the cache and never touch the network. {@link #fetchIfStale} is the
+ * only entry point that may start a request, and it is called from
+ * profile screens, not from list rendering.
+ */
+public final class HuanghunPublicStateHelper {
+
+    private static final String PREFS = "huanghun_public_state_cache";
+    private static final long FETCH_THROTTLE_MS = 60_000L;
+
+    public static final class Gift {
+        public long collectibleId;
+        public long documentId;
+        public String title = "";
+        public String slug = "";
+        public long patternDocumentId;
+        public int centerColor;
+        public int edgeColor;
+        public int patternColor;
+        public int textColor;
+        public boolean localStyle = true;
+        public String senderName = "";
+        public long catalogGiftId;
+        public int giftNum;
+        public String modelName = "";
+        public String patternName = "";
+        public String backdropName = "";
+        public long valueAmount;
+        public String valueCurrency = "";
+        public long valueUsdAmount;
+        public int availabilityIssued;
+        public int availabilityTotal;
+        public long originalSenderId;
+        public long originalRecipientId;
+        public int originalDate;
+    }
+
+    public static final class State {
+        public boolean premiumActive;
+        public long premiumUntilMs;
+        public final ArrayList<Gift> gifts = new ArrayList<>();
+        public long stars;
+        public long gram;
+        public double walletBalance;
+        public long fetchedAtMs;
+    }
+
+    private static final HashMap<Long, State> CACHE = new HashMap<>();
+    private static final HashMap<Long, Long> LAST_FETCH_MS = new HashMap<>();
+    private static final HashSet<Long> IN_FLIGHT = new HashSet<>();
+    private static boolean diskLoaded;
+
+    private HuanghunPublicStateHelper() {
+    }
+
+    private static SharedPreferences prefs() {
+        return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static synchronized void ensureDiskLoaded() {
+        if (diskLoaded || ApplicationLoader.applicationContext == null) {
+            return;
+        }
+        diskLoaded = true;
+        try {
+            for (java.util.Map.Entry<String, ?> entry : prefs().getAll().entrySet()) {
+                if (!(entry.getValue() instanceof String)) {
+                    continue;
+                }
+                try {
+                    long uid = Long.parseLong(entry.getKey());
+                    State state = parse(new JSONObject((String) entry.getValue()));
+                    if (state != null) {
+                        CACHE.put(uid, state);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /** Cached state for a user, or null when never fetched. Never blocks. */
+    public static synchronized State getCached(long uid) {
+        if (uid <= 0) {
+            return null;
+        }
+        ensureDiskLoaded();
+        return CACHE.get(uid);
+    }
+
+    /** Display-only Premium flag for the badge paths. Cache only. */
+    public static boolean isPremiumActive(long uid) {
+        State state = getCached(uid);
+        return state != null && state.premiumActive
+                && (state.premiumUntilMs <= 0 || state.premiumUntilMs > System.currentTimeMillis());
+    }
+
+    public static ArrayList<Gift> getCachedGifts(long uid) {
+        State state = getCached(uid);
+        return state == null ? new ArrayList<>() : new ArrayList<>(state.gifts);
+    }
+
+    public static boolean hasCachedGifts(long uid) {
+        State state = getCached(uid);
+        return state != null && !state.gifts.isEmpty();
+    }
+
+    /** One-line Chinese summary for a profile subtitle, or null. */
+    public static String summaryText(long uid) {
+        State state = getCached(uid);
+        if (state == null) {
+            return null;
+        }
+        ArrayList<String> parts = new ArrayList<>();
+        if (isPremiumActive(uid)) {
+            parts.add("黄昏会员");
+        }
+        if (!state.gifts.isEmpty()) {
+            parts.add("礼物 " + state.gifts.size());
+        }
+        if (state.stars > 0) {
+            parts.add("星星 " + String.format(Locale.US, "%,d", state.stars));
+        }
+        if (state.gram > 0) {
+            parts.add("Gram " + String.format(Locale.US, "%,d", state.gram));
+        }
+        if (state.walletBalance > 0) {
+            parts.add("钱包 " + String.format(Locale.US, "%.2f", state.walletBalance));
+        }
+        return parts.isEmpty() ? null : String.join(" · ", parts);
+    }
+
+    /**
+     * Refreshes another user's state when the cache is stale. Safe to
+     * call on every profile open: throttled per uid, de-duplicated while
+     * in flight, and a no-op for bots, channels and our own accounts
+     * (our own state is local and always fresher than the published one).
+     */
+    public static void fetchIfStale(int currentAccount, long targetUid) {
+        if (targetUid <= 0 || ApplicationLoader.applicationContext == null) {
+            return;
+        }
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            UserConfig config = UserConfig.getInstance(account);
+            if (config.isClientActivated() && config.getClientUserId() == targetUid) {
+                return;
+            }
+        }
+        synchronized (HuanghunPublicStateHelper.class) {
+            ensureDiskLoaded();
+            long now = System.currentTimeMillis();
+            Long last = LAST_FETCH_MS.get(targetUid);
+            if (IN_FLIGHT.contains(targetUid)
+                    || (last != null && now - last < FETCH_THROTTLE_MS)) {
+                return;
+            }
+            IN_FLIGHT.add(targetUid);
+            LAST_FETCH_MS.put(targetUid, now);
+        }
+        CloudStorageHelper.getInstance(currentAccount).getPublicState(targetUid, (stateJson, error) -> {
+            synchronized (HuanghunPublicStateHelper.class) {
+                IN_FLIGHT.remove(targetUid);
+            }
+            if (error != null) {
+                // 404 simply means that user is not a Huanghun user (or
+                // never published); keep any older cache untouched.
+                return;
+            }
+            State state = parse(stateJson);
+            if (state == null) {
+                return;
+            }
+            state.fetchedAtMs = System.currentTimeMillis();
+            synchronized (HuanghunPublicStateHelper.class) {
+                CACHE.put(targetUid, state);
+            }
+            try {
+                prefs().edit().putString(Long.toString(targetUid), stateJson.toString()).apply();
+            } catch (Throwable ignored) {
+            }
+            NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(NotificationCenter.updateInterfaces,
+                            org.telegram.messenger.MessagesController.UPDATE_MASK_STATUS);
+            NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(NotificationCenter.starUserGiftsLoaded, targetUid, null);
+        });
+    }
+
+    private static State parse(JSONObject json) {
+        if (json == null) {
+            return null;
+        }
+        try {
+            State state = new State();
+            JSONObject premium = json.optJSONObject("premium");
+            if (premium != null) {
+                state.premiumActive = premium.optBoolean("active", false);
+                state.premiumUntilMs = premium.isNull("until") ? 0L : premium.optLong("until", 0L);
+            }
+            JSONArray gifts = json.optJSONArray("gifts");
+            if (gifts != null) {
+                for (int i = 0; i < gifts.length() && i < 100; i++) {
+                    JSONObject item = gifts.optJSONObject(i);
+                    if (item == null) {
+                        continue;
+                    }
+                    Gift gift = new Gift();
+                    gift.collectibleId = item.optLong("collectibleId");
+                    gift.documentId = item.optLong("documentId");
+                    gift.title = item.optString("title", "");
+                    gift.slug = item.optString("slug", "");
+                    gift.patternDocumentId = item.optLong("patternDocumentId");
+                    // Colors travel as unsigned 32-bit values because the
+                    // server rejects negative gift numbers.
+                    gift.centerColor = (int) item.optLong("centerColor");
+                    gift.edgeColor = (int) item.optLong("edgeColor");
+                    gift.patternColor = (int) item.optLong("patternColor");
+                    gift.textColor = (int) item.optLong("textColor");
+                    gift.localStyle = item.optBoolean("localStyle", true);
+                    gift.senderName = item.optString("senderName", "");
+                    gift.catalogGiftId = item.optLong("catalogGiftId");
+                    gift.giftNum = item.optInt("giftNum");
+                    gift.modelName = item.optString("modelName", "");
+                    gift.patternName = item.optString("patternName", "");
+                    gift.backdropName = item.optString("backdropName", "");
+                    gift.valueAmount = item.optLong("valueAmount");
+                    gift.valueCurrency = item.optString("valueCurrency", "");
+                    gift.valueUsdAmount = item.optLong("valueUsdAmount");
+                    gift.availabilityIssued = item.optInt("availabilityIssued");
+                    gift.availabilityTotal = item.optInt("availabilityTotal");
+                    gift.originalSenderId = item.optLong("originalSenderId");
+                    gift.originalRecipientId = item.optLong("originalRecipientId");
+                    gift.originalDate = item.optInt("originalDate");
+                    if (gift.collectibleId != 0L) {
+                        state.gifts.add(gift);
+                    }
+                }
+            }
+            state.stars = Math.max(0L, json.optLong("stars", 0L));
+            state.gram = Math.max(0L, json.optLong("gram", 0L));
+            state.walletBalance = Math.max(0.0, json.optDouble("walletBalance", 0.0));
+            return state;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+}

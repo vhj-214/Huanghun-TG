@@ -30,6 +30,11 @@ public final class LocalGiftedPremium {
 
     private LocalGiftedPremium() {}
 
+    /** Drops the in-memory cache after a cloud restore rewrote the prefs. */
+    public static synchronized void invalidateCache() {
+        cache = null;
+    }
+
     private static SharedPreferences prefs() {
         Context context = ApplicationLoader.applicationContext;
         return context == null ? null : context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);

@@ -960,7 +960,12 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isPremiumUser(TLRPC.User currentUser) {
-        return currentUser != null && (currentUser.premium || currentUser.id == getUserConfig().getClientUserId() && NekoConfig.localPremium.Bool()) && !isSupportUser(currentUser);
+        // Display only: another Huanghun user's published local Premium
+        // shows the same badge here. It grants no real Premium anywhere.
+        return currentUser != null && (currentUser.premium
+                || currentUser.id == getUserConfig().getClientUserId() && NekoConfig.localPremium.Bool()
+                || tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.isPremiumActive(currentUser.id))
+                && !isSupportUser(currentUser);
     }
 
     public boolean didPressTranscribeButtonEnough() {

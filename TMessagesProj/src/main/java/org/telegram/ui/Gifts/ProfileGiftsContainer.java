@@ -1008,7 +1008,9 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                         }
                     }
                 }
-                if (localGift != null) {
+                // Only our own local gifts can be deleted here; another
+                // Huanghun user's published gifts are read-only.
+                if (localGift != null && parent.dialogId == UserConfig.getInstance(currentAccount).getClientUserId()) {
                     final long localCardId = localGift.getCollectibleId();
                     o.add(R.drawable.msg_delete, getString(R.string.Delete), true, () -> {
                         LocalProfileGiftHelper.removeLocalGift(parent.dialogId, localCardId);

@@ -14,6 +14,7 @@ import org.telegram.ui.Components.AnimatedEmojiDrawable
 import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.tl.TL_stars
 import tw.nekomimi.nekogram.NekoConfig
+import tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper
 import xyz.nextalone.nagram.NaConfig
 
 data class LocalProfileGiftData(
@@ -74,8 +75,57 @@ object LocalProfileGiftHelper {
      */
     @JvmStatic
     fun getMountedGifts(user: TLRPC.User?): ArrayList<TLRPC.TL_emojiStatusCollectible> {
-        if (user == null || !isLocalUser(user.id)) return arrayListOf()
+        if (user == null) return arrayListOf()
+        if (!isLocalUser(user.id)) {
+            // Another Huanghun user: show the collectibles they published
+            // in their public state. Read-only display; nothing is
+            // written locally and no real gift ownership changes.
+            return ArrayList(remoteGiftData(user.id).filter { it.localStyle }.map(::toStatus))
+        }
         return ArrayList(getDataForUser(user.id).filter { it.localStyle }.map(::toStatus))
+    }
+
+    /** Published gifts of another Huanghun user, as local gift data. */
+    private fun remoteGiftData(userId: Long): ArrayList<LocalProfileGiftData> {
+        return ArrayList(HuanghunPublicStateHelper.getCachedGifts(userId).map { gift ->
+            LocalProfileGiftData(
+                gift.collectibleId,
+                gift.documentId,
+                gift.title,
+                gift.slug,
+                gift.patternDocumentId,
+                gift.centerColor,
+                gift.edgeColor,
+                gift.patternColor,
+                gift.textColor,
+                gift.localStyle,
+                gift.senderName,
+                gift.catalogGiftId,
+                gift.giftNum,
+                gift.modelName,
+                gift.patternName,
+                gift.backdropName,
+                gift.valueAmount,
+                gift.valueCurrency,
+                gift.valueUsdAmount,
+                gift.availabilityIssued,
+                gift.availabilityTotal,
+                gift.originalSenderId,
+                gift.originalRecipientId,
+                gift.originalDate,
+                "",
+                ""
+            )
+        })
+    }
+
+    /** Drops the cached copy after a cloud restore rewrote the prefs. */
+    @JvmStatic
+    fun reloadForUser(userId: Long) {
+        if (userId == 0L) return
+        loadedUsers.remove(userId)
+        dataMap.remove(userId)
+        initForUser(userId)
     }
 
     /**
@@ -84,13 +134,14 @@ object LocalProfileGiftHelper {
     @JvmStatic
     fun getMountedGiftData(user: TLRPC.User?): ArrayList<LocalProfileGiftData> {
         if (user == null) return arrayListOf()
+        if (!isLocalUser(user.id)) return remoteGiftData(user.id)
         return ArrayList(getDataForUser(user.id))
     }
 
     /** Restores a locally stored collectible for visual-only surfaces such as the QR theme picker. */
     @JvmStatic
     fun getLocalStyleGift(currentAccount: Int, userId: Long, data: LocalProfileGiftData): TL_stars.TL_starGiftUnique? {
-        if (data.collectibleId == 0L || !isLocalUser(userId)) return null
+        if (data.collectibleId == 0L) return null
         val sessionGift = getSessionGift(currentAccount, userId, data)
         val restored = when (sessionGift) {
             is TL_stars.TL_starGiftUnique -> sessionGift
@@ -177,10 +228,11 @@ object LocalProfileGiftHelper {
         restored.resell_amount = null
         restored.resale_ton_only = false
         if (data.giftNum > 0) restored.num = data.giftNum
-        val currentUserId = UserConfig.getInstance(currentAccount).getClientUserId()
-        restored.owner_id = TLRPC.TL_peerUser().apply { user_id = currentUserId }
+        val ownerId = if (userId != 0L) userId
+            else UserConfig.getInstance(currentAccount).getClientUserId()
+        restored.owner_id = TLRPC.TL_peerUser().apply { user_id = ownerId }
         restored.flags = restored.flags or 1
-        restored.owner_name = DialogObject.getShortName(currentAccount, currentUserId)
+        restored.owner_name = DialogObject.getShortName(currentAccount, ownerId)
         restored.flags = restored.flags or 2
         return restored
     }
@@ -305,7 +357,9 @@ object LocalProfileGiftHelper {
     }
 
     @JvmStatic
-    fun hasLocalGifts(user: TLRPC.User?): Boolean = user != null && getDataForUser(user.id).isNotEmpty()
+    fun hasLocalGifts(user: TLRPC.User?): Boolean = user != null &&
+        (if (isLocalUser(user.id)) getDataForUser(user.id).isNotEmpty()
+        else HuanghunPublicStateHelper.hasCachedGifts(user.id))
 
     @JvmStatic
     fun isMountedGift(userId: Long, collectibleId: Long): Boolean {

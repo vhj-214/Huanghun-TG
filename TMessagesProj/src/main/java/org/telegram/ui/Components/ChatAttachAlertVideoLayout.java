@@ -3,15 +3,19 @@ package org.telegram.ui.Components;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.util.ArrayList;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -35,6 +39,8 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
     private final Switch squareSwitch;
     private final Switch soundSwitch;
     private final TextView startButton;
+    private final ArrayList<Switch> rowSwitches = new ArrayList<>();
+    private final ArrayList<TextView> rowStates = new ArrayList<>();
     private boolean refreshing;
 
     public ChatAttachAlertVideoLayout(ChatAttachAlert alert, Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
@@ -50,16 +56,17 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
         root.setPadding(dp(20), dp(16), dp(20), dp(96));
         scrollView.addView(root, new ScrollView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        TextView title = text("内置视频", 20, true);
+        TextView title = text("内置视频", 22, true);
         root.addView(title);
-        TextView subtitle = text("黄昏插件独有功能 · 用导入的视频录制圆形 / 方形视频消息", 13, false);
+        TextView subtitle = text("黄昏插件独有功能 · 用导入的视频录制圆形 / 方形视频消息", 14, false);
         subtitle.setPadding(0, dp(4), 0, dp(14));
         root.addView(subtitle);
 
-        statusView = text("", 14, false);
-        statusView.setPadding(dp(14), dp(12), dp(14), dp(12));
+        statusView = text("", 16, true);
+        statusView.setLineSpacing(dp(3), 1f);
+        statusView.setPadding(dp(16), dp(14), dp(16), dp(14));
         statusView.setBackground(cardBackground());
-        root.addView(statusView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
+        root.addView(statusView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 16));
 
         enabledSwitch = addSwitchRow(root, "开启内置视频", "关闭时恢复官方真实相机录制");
         roundSwitch = addSwitchRow(root, "圆形视频", "按官方圆形视频消息发送");
@@ -89,24 +96,24 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
             refresh();
         });
 
-        startButton = button("开始录制并发送");
+        startButton = button("开始录制并发送", true);
         startButton.setOnClickListener(v -> startRecording());
-        root.addView(startButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 0, 16, 0, 10));
+        root.addView(startButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 72, 0, 18, 0, 12));
 
-        TextView importButton = button("导入视频");
+        TextView importButton = button("导入视频", false);
         importButton.setOnClickListener(v -> importVideos());
-        root.addView(importButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 0, 0, 0, 10));
+        root.addView(importButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 64, 0, 0, 0, 12));
 
-        TextView settingsButton = button("黄昏插件功能设置 · 视频专区");
+        TextView settingsButton = button("黄昏插件功能设置 · 视频专区", false);
         settingsButton.setOnClickListener(v -> {
             if (parentAlert.baseFragment != null) {
                 parentAlert.dismiss();
                 parentAlert.baseFragment.presentFragment(new NekoExtensionsActivity(NekoExtensionsActivity.Section.VIDEO));
             }
         });
-        root.addView(settingsButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 0, 0, 0, 16));
+        root.addView(settingsButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 64, 0, 0, 0, 18));
 
-        TextView help = text("操作步骤：\n1. 开启内置视频，选圆形或方形；\n2. 导入至少一个视频；\n3. 点「开始录制并发送」，在预览里调整取景后点确认开始；\n4. 录制中点发送键即发出，点取消不发送。\n也可以直接长按聊天底部录制键，效果一致。", 13, false);
+        TextView help = text("操作步骤：\n1. 开启内置视频，选圆形或方形；\n2. 导入至少一个视频；\n3. 点「开始录制并发送」，在预览里调整取景后点确认开始；\n4. 录制中点发送键即发出，点取消不发送。\n也可以直接长按聊天底部录制键，效果一致。", 14, false);
         help.setLineSpacing(dp(3), 1f);
         root.addView(help);
 
@@ -124,41 +131,109 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
 
     private GradientDrawable cardBackground() {
         GradientDrawable drawable = new GradientDrawable();
-        drawable.setCornerRadius(dp(14));
+        drawable.setCornerRadius(dp(16));
         drawable.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider), 0.12f));
         return drawable;
+    }
+
+    private RippleDrawable rippleCardBackground() {
+        int accent = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+        return new RippleDrawable(ColorStateList.valueOf(Theme.multAlpha(accent, 0.22f)), cardBackground(), cardBackground());
+    }
+
+    private void updateSwitchState(TextView state, boolean checked) {
+        state.setText(checked ? "开启" : "关闭");
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setCornerRadius(dp(24));
+        if (checked) {
+            drawable.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
+            state.setTextColor(Color.WHITE);
+        } else {
+            drawable.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider), 0.22f));
+            state.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+        }
+        state.setBackground(drawable);
     }
 
     private Switch addSwitchRow(LinearLayout root, String title, String subtitle) {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), dp(10), dp(8), dp(10));
-        row.setBackground(cardBackground());
+        row.setMinimumHeight(dp(92));
+        row.setPadding(dp(18), dp(16), dp(12), dp(16));
+        row.setBackground(rippleCardBackground());
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setContentDescription(title);
 
         LinearLayout texts = new LinearLayout(getContext());
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(text(title, 16, true));
-        TextView sub = text(subtitle, 12, false);
-        sub.setPadding(0, dp(2), 0, 0);
+        texts.addView(text(title, 19, true));
+        TextView sub = text(subtitle, 14, false);
+        sub.setPadding(0, dp(4), 0, 0);
+        sub.setLineSpacing(dp(2), 1f);
         texts.addView(sub);
         row.addView(texts, new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1f));
 
-        Switch sw = new Switch(getContext());
-        row.addView(sw, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-        row.setOnClickListener(v -> sw.setChecked(!sw.isChecked()));
-        root.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+        // 大字状态牌：一眼看清开/关，不用盯着开关滑块猜。
+        TextView state = new TextView(getContext());
+        state.setGravity(Gravity.CENTER);
+        state.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        state.setTypeface(Typeface.DEFAULT_BOLD);
+        state.setMinimumWidth(dp(72));
+        state.setPadding(dp(14), dp(9), dp(14), dp(9));
+        state.setClickable(false);
+        state.setFocusable(false);
+        updateSwitchState(state, false);
+        LinearLayout.LayoutParams stateParams = new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+        stateParams.gravity = Gravity.CENTER_VERTICAL;
+        stateParams.setMargins(dp(10), 0, dp(4), 0);
+        row.addView(state, stateParams);
+
+        // 用 Telegram 自带开关（主题色、开启为亮色）并放大 1.65 倍；
+        // 原先的系统 Switch 在附件面板里又小又灰，不仔细看不到。
+        // 布局预留 64x52dp，放大后的滑块/轨道不被裁切。
+        Switch sw = new Switch(getContext(), resourcesProvider);
+        sw.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
+        sw.setScaleX(1.65f);
+        sw.setScaleY(1.65f);
+        sw.setClickable(false);
+        sw.setFocusable(false);
+        LinearLayout.LayoutParams switchParams = LayoutHelper.createLinear(64, 52);
+        switchParams.gravity = Gravity.CENTER_VERTICAL;
+        row.addView(sw, switchParams);
+
+        // 整行都是点击区：点标题、状态牌、开关任意位置都切换。
+        row.setOnClickListener(v -> sw.setChecked(!sw.isChecked(), true));
+        root.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+        rowSwitches.add(sw);
+        rowStates.add(state);
         return sw;
     }
 
-    private TextView button(String value) {
+    private TextView button(String value, boolean primary) {
         TextView view = new TextView(getContext());
         view.setText(value);
         view.setGravity(Gravity.CENTER);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, primary ? 20 : 18);
         view.setTypeface(Typeface.DEFAULT_BOLD);
-        view.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
-        view.setBackground(cardBackground());
+        view.setPadding(dp(16), dp(10), dp(16), dp(10));
+        view.setClickable(true);
+        view.setFocusable(true);
+        if (primary) {
+            int accent = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+            GradientDrawable drawable = new GradientDrawable();
+            drawable.setCornerRadius(dp(16));
+            drawable.setColor(accent);
+            GradientDrawable mask = new GradientDrawable();
+            mask.setCornerRadius(dp(16));
+            mask.setColor(accent);
+            view.setBackground(new RippleDrawable(ColorStateList.valueOf(Theme.multAlpha(Color.WHITE, 0.28f)), drawable, mask));
+            view.setTextColor(Color.WHITE);
+        } else {
+            view.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
+            view.setBackground(rippleCardBackground());
+        }
         return view;
     }
 
@@ -171,10 +246,13 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
         boolean enabled = NekoConfig.huanghunBuiltinCameraEnabled.Bool();
         boolean round = NekoConfig.huanghunBuiltinRoundVideo.Bool();
         boolean square = NekoConfig.huanghunBuiltinSquareVideo.Bool();
-        enabledSwitch.setChecked(enabled);
-        roundSwitch.setChecked(round);
-        squareSwitch.setChecked(square);
-        soundSwitch.setChecked(NekoConfig.huanghunBuiltinVideoSound.Bool());
+        enabledSwitch.setChecked(enabled, true);
+        roundSwitch.setChecked(round, true);
+        squareSwitch.setChecked(square, true);
+        soundSwitch.setChecked(NekoConfig.huanghunBuiltinVideoSound.Bool(), true);
+        for (int i = 0; i < rowSwitches.size() && i < rowStates.size(); i++) {
+            updateSwitchState(rowStates.get(i), rowSwitches.get(i).isChecked());
+        }
         refreshing = false;
 
         int count = videoCount();

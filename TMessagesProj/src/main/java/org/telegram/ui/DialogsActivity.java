@@ -1258,7 +1258,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             if (!hasMainTabs && communityId == 0) {
-                AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
+                // Wallpaper-backed pages keep the navigation area transparent
+                // glass instead of an opaque white strip.
+                AndroidUtilities.drawNavigationBarProtection(canvas, this,
+                        shouldUseWallpaperBackedMainGlass() ? Color.TRANSPARENT
+                                : getThemedColor(Theme.key_windowBackgroundWhite),
+                        navigationBarHeight);
             }
             wasDrawn = true;
         }
@@ -2126,7 +2131,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
 
             if (drawMovingViewsOverlayed()) {
-                paint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                // Dragged rows on the wallpaper home must not get an opaque
+                // white backing rectangle; their glass card is the surface.
+                paint.setColor(shouldUseWallpaperBackedMainGlass() ? Color.TRANSPARENT
+                        : getThemedColor(Theme.key_windowBackgroundWhite));
                 for (int i = 0; i < getChildCount(); i++) {
                     View view = getChildAt(i);
 
@@ -3864,10 +3872,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         // Home, archive and forward pages use the same full-width liquid-glass
         // provider as search/tabs. Attach the drawable after setDrawBlurBackground,
         // which clears ActionBar's background during view initialization.
-        homeHeaderLiquidGlass = LiteMode.isLiquidGlassEnabled()
-                && shouldUseWallpaperBackedMainGlass();
-        forwardHeaderLiquidGlass = LiteMode.isLiquidGlassEnabled()
-                && initialDialogsType == DIALOGS_TYPE_FORWARD
+        // Main-interface glass is decoupled from the global liquid-glass flag
+        // (same as News/Wallet/bottom tabs): binding it to the opt-in flag left
+        // the home header opaque white whenever the flag was off, even though
+        // the wallpaper layer and transparent provider were already in place.
+        // The flag still controls the heavier capture/AGSL pipeline elsewhere.
+        homeHeaderLiquidGlass = shouldUseWallpaperBackedMainGlass();
+        forwardHeaderLiquidGlass = initialDialogsType == DIALOGS_TYPE_FORWARD
                 && folderId == 0 && communityId == 0;
         if (homeHeaderLiquidGlass || forwardHeaderLiquidGlass) {
             actionBar.setBackgroundColor(Color.TRANSPARENT);
@@ -5134,11 +5145,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     super.onBindViewHolder(holder, position);
                     if (holder.itemView instanceof DialogCell) {
                         DialogCell dialogCell = (DialogCell) holder.itemView;
-                        final boolean liquidGlass = !onlySelect
-                                && initialDialogsType == DIALOGS_TYPE_DEFAULT
-                                && LiteMode.isLiquidGlassEnabled();
+                        // Row glass belongs to the main interface and must not
+                        // disappear with the global liquid-glass flag: with the
+                        // flag off DialogCell draws its translucent software
+                        // gradient/stroke over the wallpaper; with it on, the
+                        // live-source capture drawable below is used instead.
+                        final boolean liquidGlass = shouldUseWallpaperBackedMainGlass();
+                        final boolean captureGlass = liquidGlass && LiteMode.isLiquidGlassEnabled();
                         dialogCell.setHuanghunLiquidGlass(liquidGlass);
-                        if (liquidGlass && iBlur3FactoryLiquidGlass != null && !dialogCell.hasHuanghunLiquidGlassDrawable()) {
+                        if (!captureGlass && dialogCell.hasHuanghunLiquidGlassDrawable()) {
+                            dialogCell.setHuanghunLiquidGlassDrawable(null);
+                        }
+                        if (captureGlass && iBlur3FactoryLiquidGlass != null && !dialogCell.hasHuanghunLiquidGlassDrawable()) {
                             BlurredBackgroundDrawable glassDrawable = iBlur3FactoryLiquidGlass.create(
                                     dialogCell, BlurredBackgroundProviderImpl.mainChatRowGlass(resourceProvider));
                             glassDrawable.setRadius(dp(18));
@@ -5146,7 +5164,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             glassDrawable.setThickness(dp(9));
                             dialogCell.setHuanghunLiquidGlassDrawable(glassDrawable);
                         }
-                        if (liquidGlass) {
+                        if (captureGlass) {
                             dialogCell.updateHuanghunLiquidGlassColors();
                         }
                     }
@@ -5687,15 +5705,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             filterTabsGlassBackground = null;
             filterTabsView.getListView().setBackground(null);
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
-            if (LiteMode.isLiquidGlassEnabled()) {
-                filterTabsGlassBackground = iBlur3FactoryLiquidGlass.create(
-                        filterTabsView, BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider));
-                filterTabsGlassBackground.setRadius(dp(18));
-                filterTabsGlassBackground.setPadding(dp(5));
-                filterTabsView.setBackground(filterTabsGlassBackground);
-            } else {
-                filterTabsView.setBackground(null);
-            }
+            // Folder strip glass is part of the main interface, not the global
+            // liquid-glass opt-in; always attach the transparent material.
+            filterTabsGlassBackground = iBlur3FactoryLiquidGlass.create(
+                    filterTabsView, BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider));
+            filterTabsGlassBackground.setRadius(dp(18));
+            filterTabsGlassBackground.setPadding(dp(5));
+            filterTabsView.setBackground(filterTabsGlassBackground);
             contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 7 + 7, Gravity.TOP, 4, 0, 4, 0));
         }
 

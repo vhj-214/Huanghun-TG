@@ -12,7 +12,10 @@ import android.text.Spanned;
 import android.text.style.LeadingMarginSpan;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
 import android.widget.TextView;
+
+import androidx.recyclerview.widget.RecyclerView;
 
 import androidx.annotation.Nullable;
 
@@ -26,6 +29,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.TypefaceSpan;
 
 import java.util.List;
+import java.util.WeakHashMap;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import xyz.nextalone.nagram.NaConfig;
@@ -124,6 +128,17 @@ public class TypefaceHelper {
         return Typeface.create(Typeface.MONOSPACE, style);
     }
 
+    // Views already processed for a given font selection: value packs
+    // (fontIndex << 32) | childCountAtProcessing. applyToViewTree runs on
+    // every onResume (whole decor tree), every fragment createView and
+    // every dialog/sheet show; without marks each call re-walked thousands
+    // of views on the main thread. A subtree is skipped only when the font
+    // selection and the group's child count are both unchanged, so newly
+    // added children (count change) are still visited, and a font change
+    // (index change) re-processes everything. Weak keys: marks die with
+    // the views. UI-thread confined in practice; map access is guarded.
+    private static final WeakHashMap<View, Long> PROCESSED_VIEWS = new WeakHashMap<>();
+
     /**
      * Safety net for views built without an explicit setTypeface (anonymous
      * subclasses, XML inflation, later additions): any TextView still on a
@@ -131,22 +146,56 @@ public class TypefaceHelper {
      * Explicit choices (serif article font, emoji font, already-custom) stay.
      */
     public static void applyToViewTree(View root) {
-        if (root == null || !isHuanghunTypefaceSelected()) {
+        if (root == null) {
             return;
         }
-        if (root instanceof TextView textView) {
+        final int selectedTypeface = NekoConfig.huanghunCustomTypeface.Int();
+        if (selectedTypeface <= 0 || selectedTypeface >= HUANGHUN_FONT_ASSETS.length) {
+            return;
+        }
+        applyToViewTree(root, selectedTypeface, true);
+    }
+
+    private static void applyToViewTree(View view, int selectedTypeface, boolean isRoot) {
+        final int childCount = view instanceof ViewGroup group ? group.getChildCount() : 0;
+        final long mark = ((long) selectedTypeface << 32) | (childCount & 0xFFFFFFFFL);
+        synchronized (PROCESSED_VIEWS) {
+            Long previous = PROCESSED_VIEWS.get(view);
+            if (previous != null && previous == mark) {
+                return;
+            }
+            PROCESSED_VIEWS.put(view, mark);
+        }
+        if (view instanceof TextView textView) {
             Typeface current = textView.getTypeface();
             if (current == null || current == Typeface.DEFAULT || current == Typeface.DEFAULT_BOLD
                     || current == Typeface.SANS_SERIF || current == Typeface.MONOSPACE) {
-                Typeface resolved = resolve(current == null ? Typeface.DEFAULT : current);
+                Typeface resolved = getHuanghunTypefaceByStyle(
+                        current == null ? Typeface.NORMAL : current.getStyle());
                 if (resolved != null && resolved != current) {
                     textView.setTypeface(resolved);
                 }
             }
         }
-        if (root instanceof ViewGroup group) {
+        if (view instanceof ViewGroup group) {
+            // Adapter-driven lists recycle/bind cells continuously; their
+            // cells set typefaces explicitly (the v14 full-coverage pass),
+            // and descending into them made every onResume walk the whole
+            // visible message/dialog list. The root itself is exempt so a
+            // caller passing a list directly still gets the traversal.
+            if (!isRoot && (view instanceof RecyclerView || view instanceof AbsListView)) {
+                return;
+            }
             for (int i = 0; i < group.getChildCount(); i++) {
-                applyToViewTree(group.getChildAt(i));
+                applyToViewTree(group.getChildAt(i), selectedTypeface, false);
+            }
+            // Children added during traversal (setTypeface does not add,
+            // but layout listeners might) must not be marked as processed:
+            // refresh the mark to the count we actually covered.
+            if (group.getChildCount() != childCount) {
+                synchronized (PROCESSED_VIEWS) {
+                    PROCESSED_VIEWS.remove(view);
+                }
             }
         }
     }
@@ -199,16 +248,29 @@ public class TypefaceHelper {
         return getHuanghunTypefaceByStyle(style);
     }
 
+    // Last selected font's style row, published for lock-free reads:
+    // resolve()/createTypeface() run per cell bind and per paint setup.
+    private static volatile int cachedTypefaceIndex = -1;
+    private static volatile Typeface[] cachedTypefaceStyles;
+
     @Nullable
     public static Typeface getHuanghunTypefaceByStyle(int style) {
         final int selectedTypeface = NekoConfig.huanghunCustomTypeface.Int();
         if (selectedTypeface <= 0 || selectedTypeface >= HUANGHUN_FONT_ASSETS.length) {
             return null;
         }
+        if (style >= 0 && style < 4 && selectedTypeface == cachedTypefaceIndex) {
+            Typeface[] styles = cachedTypefaceStyles;
+            if (styles != null && styles[style] != null) {
+                return styles[style];
+            }
+        }
         try {
             synchronized (HUANGHUN_TYPEFACE_CACHE) {
                 Typeface cached = HUANGHUN_TYPEFACE_CACHE[selectedTypeface][style];
                 if (cached != null) {
+                    cachedTypefaceStyles = HUANGHUN_TYPEFACE_CACHE[selectedTypeface];
+                    cachedTypefaceIndex = selectedTypeface;
                     return cached;
                 }
                 Typeface baseTypeface = HUANGHUN_TYPEFACE_CACHE[selectedTypeface][Typeface.NORMAL];
@@ -218,6 +280,8 @@ public class TypefaceHelper {
                 }
                 Typeface resolved = style == Typeface.NORMAL ? baseTypeface : Typeface.create(baseTypeface, style);
                 HUANGHUN_TYPEFACE_CACHE[selectedTypeface][style] = resolved;
+                cachedTypefaceStyles = HUANGHUN_TYPEFACE_CACHE[selectedTypeface];
+                cachedTypefaceIndex = selectedTypeface;
                 return resolved;
             }
         } catch (Throwable e) {
@@ -233,6 +297,11 @@ public class TypefaceHelper {
 
     /** Releases cached bundled typefaces before an explicit app restart or memory cleanup. */
     public static void clearHuanghunTypefaceCache() {
+        cachedTypefaceIndex = -1;
+        cachedTypefaceStyles = null;
+        synchronized (PROCESSED_VIEWS) {
+            PROCESSED_VIEWS.clear();
+        }
         synchronized (HUANGHUN_TYPEFACE_CACHE) {
             for (int index = 0; index < HUANGHUN_TYPEFACE_CACHE.length; index++) {
                 for (int style = 0; style < HUANGHUN_TYPEFACE_CACHE[index].length; style++) {
