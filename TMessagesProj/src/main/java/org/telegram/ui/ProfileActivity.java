@@ -318,7 +318,10 @@ import org.telegram.ui.Stories.recorder.StoryRecorder;
 import org.telegram.ui.TON.TONIntroActivity;
 import org.telegram.ui.bots.AffiliateProgramFragment;
 import org.telegram.ui.bots.BotBiometry;
+import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.ProfileWalletCardDialog;
+import org.telegram.ui.Wallet.WalletActivity;
+import org.telegram.ui.Wallet.WalletLocalLedger;
 import org.telegram.ui.Wallet.WalletSendEnterAmount;
 import org.telegram.ui.bots.BotDownloads;
 import org.telegram.ui.bots.BotInvite;
@@ -3992,9 +3995,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             balanceView.setVisibility(View.GONE);
             musicView.setTrailingView(balanceView);
             balanceView.setOnClickListener(v -> {
-                if (getMessagesController().config.walletAvailable.get() && userInfo != null && userInfo.wallet_card != null && getParentActivity() != null) {
+                if (!getMessagesController().config.walletAvailable.get() || getParentActivity() == null) return;
+                if (userInfo != null && userInfo.wallet_card != null) {
                     showDialog(new ProfileWalletCardDialog(this, balanceView,
                             getMessagesController().getUser(userId), userInfo.wallet_card));
+                } else if (myProfile || userId == getUserConfig().getClientUserId()) {
+                    presentFragment(new WalletActivity());
                 }
             });
             if (avatarsBlurView != null) {
@@ -11284,7 +11290,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         balanceDividerRow = -1;
         hasMusic = false;
         // wallet balance pill: only with the built-in wallet enabled (wallet_available, default false)
-        hasBalance = getMessagesController().config.walletAvailable.get() && userId != 0 && userInfo != null && userInfo.wallet_card != null
+        // Own profile also shows the pill for a purely local balance (no
+        // server wallet_card yet); the amount is chain + local merged.
+        final boolean ownProfile = myProfile || userId == getUserConfig().getClientUserId();
+        hasBalance = getMessagesController().config.walletAvailable.get() && userId != 0
+                && ((userInfo != null && userInfo.wallet_card != null)
+                    || (ownProfile && WalletLocalLedger.getBalance(currentAccount) > 0))
                 && (imageUpdater == null || myProfile);
 
         unblockRow = -1;
@@ -11827,7 +11838,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);
             if (balanceView != null) {
                 if (hasBalance) {
-                    balanceView.setBalance(userInfo.wallet_card.balance);
+                    final long chain = userInfo != null && userInfo.wallet_card != null
+                            ? userInfo.wallet_card.balance
+                            : GramWallet.getInstance(currentAccount).getBalance();
+                    final boolean own = myProfile || userId == getUserConfig().getClientUserId();
+                    balanceView.setBalance(own ? WalletLocalLedger.mergedBalance(currentAccount, chain) : chain);
                 }
                 balanceView.setVisibility(hasBalance ? View.VISIBLE : View.GONE);
                 musicView.invalidate();

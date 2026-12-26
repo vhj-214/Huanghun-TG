@@ -26,8 +26,6 @@ import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 
-import tw.nekomimi.nekogram.NekoConfig;
-
 public class FileUploadOperation {
 
     private static class UploadCachedResult {
@@ -39,26 +37,13 @@ public class FileUploadOperation {
     private boolean isLastPart;
     private boolean nextPartFirst;
     private int operationGuid;
-    private static final int minUploadChunkSize = 128;
-    private static final int minUploadChunkSizeBoost = 512;
-    private static final int minUploadChunkSlowNetworkSize = 32;
-    private static final int initialRequestsCount = 8;
-    private static final int initialRequestsSlowNetworkCount = 1;
-    private static final int maxUploadingKBytes = 1024 * 2;
-    private static final int maxUploadingBoostKBytes = 1024 * 4;
-    private static final int maxUploadingSlowNetworkKBytes = 32;
-
-    /*
-     * Adaptive upload window. The boost preset starts with a 4 MB window and
-     * widens it only while the measured upload speed keeps improving, up to a
-     * hard memory bound. Any failure or slowdown shrinks the window again, so
-     * a saturated or unstable connection never ends up flooding the server.
-     */
-    private static final int TRANSFER_TUNE_WINDOW_MS = 1500;
-    private static final int TRANSFER_TUNE_STEP = 2;
-    private static final int TRANSFER_TUNE_MAX_REQUESTS = 12;
-    private static final int TRANSFER_TUNE_MAX_WINDOW_KB = 6 * 1024;
-    private static final int TRANSFER_TUNE_LOW_MEMORY_WINDOW_KB = 4 * 1024;
+    // All sizing values live in TransferTuning. The boost tier (real or
+    // local Premium, or the explicit switch) starts with a 4 MiB window of
+    // 512 KiB parts spread over the 4 native upload connections and widens
+    // adaptively only while measured speed keeps improving, up to a hard
+    // memory bound. Any slowdown shrinks the window again, so a saturated
+    // or unstable connection never ends up flooding the server; server
+    // FLOOD_WAIT responses keep being handled by the native layer.
 
     private int maxRequestsCount;
     private int uploadTuneBaseRequests;
@@ -149,7 +134,7 @@ public class FileUploadOperation {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("start upload on slow network = " + slowNetwork);
             }
-            int initialRequestCount = slowNetwork ? initialRequestsSlowNetworkCount : initialRequestsCount;
+            int initialRequestCount = slowNetwork ? TransferTuning.UPLOAD_INITIAL_REQUESTS_SLOW : TransferTuning.UPLOAD_INITIAL_REQUESTS;
             // The first request initializes chunk sizing and the true in-flight
             // limit. Do not queue the optimistic startup count before that limit
             // (or the encrypted IV pool) is known.
@@ -192,7 +177,7 @@ public class FileUploadOperation {
 
                 operationGuid++;
                 resetUploadTransferTune();
-                int initialRequestCount = slowNetwork ? initialRequestsSlowNetworkCount : initialRequestsCount;
+                int initialRequestCount = slowNetwork ? TransferTuning.UPLOAD_INITIAL_REQUESTS_SLOW : TransferTuning.UPLOAD_INITIAL_REQUESTS;
                 startUploadRequest();
                 for (int a = 1; a < initialRequestCount && a < maxRequestsCount; a++) {
                     startUploadRequest();
@@ -322,14 +307,10 @@ public class FileUploadOperation {
         if (!enabled || !isBigFile || uploadChunkSize <= 0) {
             return;
         }
-        int windowKb = TRANSFER_TUNE_MAX_WINDOW_KB;
-        final long maxHeap = Runtime.getRuntime().maxMemory();
-        if (maxHeap > 0 && maxHeap < 192L * 1024 * 1024) {
-            // Keep the in-flight buffers small on low memory devices.
-            windowKb = TRANSFER_TUNE_LOW_MEMORY_WINDOW_KB;
-        }
-        final int maxRequests = Math.max(uploadTuneBaseRequests, Math.min(TRANSFER_TUNE_MAX_REQUESTS, windowKb / uploadChunkSize));
-        uploadTuneMaxLevel = Math.max(0, (maxRequests - uploadTuneBaseRequests) / TRANSFER_TUNE_STEP);
+        // Keep the in-flight buffers small on low memory devices.
+        final int windowKb = TransferTuning.uploadMaxWindowKb();
+        final int maxRequests = Math.max(uploadTuneBaseRequests, Math.min(TransferTuning.UPLOAD_MAX_REQUESTS_BOOST, windowKb / uploadChunkSize));
+        uploadTuneMaxLevel = Math.max(0, (maxRequests - uploadTuneBaseRequests) / TransferTuning.TUNE_STEP);
     }
 
     private void applyUploadTransferTune() {
@@ -337,7 +318,7 @@ public class FileUploadOperation {
             return;
         }
         final int previous = maxRequestsCount;
-        final int target = Math.max(1, uploadTuneBaseRequests + uploadTuneLevel * TRANSFER_TUNE_STEP);
+        final int target = Math.max(1, uploadTuneBaseRequests + uploadTuneLevel * TransferTuning.TUNE_STEP);
         if (target == previous) {
             return;
         }
@@ -365,7 +346,7 @@ public class FileUploadOperation {
         uploadTuneWindowBytes += bytes;
         final long now = System.currentTimeMillis();
         final long elapsed = now - uploadTuneWindowStart;
-        final long interval = uploadTuneWindows < 2 ? 700L : TRANSFER_TUNE_WINDOW_MS;
+        final long interval = uploadTuneWindows < 2 ? 700L : TransferTuning.TUNE_WINDOW_MS;
         if (elapsed < interval) {
             return;
         }
@@ -466,10 +447,14 @@ public class FileUploadOperation {
                 }
 
                 long maxUploadParts = MessagesController.getInstance(currentAccount).uploadMaxFileParts;
+                // Real Premium only: the server enforces the part count, so
+                // local Premium must not claim the 4 GiB allowance here. It
+                // only gets the client-side scheduling boost below.
                 if (AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
                     maxUploadParts = MessagesController.getInstance(currentAccount).uploadMaxFilePartsPremium;
                 }
-                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : NekoConfig.uploadBoost.Bool() ? minUploadChunkSizeBoost : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
+                final boolean boosted = TransferTuning.isUploadBoosted(currentAccount);
+                uploadChunkSize = (int) Math.max(slowNetwork ? TransferTuning.UPLOAD_MIN_CHUNK_SLOW_KB : boosted ? TransferTuning.UPLOAD_MIN_CHUNK_BOOST_KB : TransferTuning.UPLOAD_MIN_CHUNK_KB, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                 if (1024 % uploadChunkSize != 0) {
                     int chunkSize = 64;
                     while (uploadChunkSize > chunkSize) {
@@ -477,10 +462,10 @@ public class FileUploadOperation {
                     }
                     uploadChunkSize = chunkSize;
                 }
-                int windowKBytes = slowNetwork ? maxUploadingSlowNetworkKBytes
-                        : NekoConfig.uploadBoost.Bool() && !isEncrypted ? maxUploadingBoostKBytes : maxUploadingKBytes;
+                int windowKBytes = slowNetwork ? TransferTuning.UPLOAD_WINDOW_SLOW_KB
+                        : boosted && !isEncrypted ? TransferTuning.UPLOAD_WINDOW_BOOST_KB : TransferTuning.UPLOAD_WINDOW_KB;
                 maxRequestsCount = Math.max(1, windowKBytes / uploadChunkSize);
-                initUploadTransferTune(!slowNetwork && !isEncrypted && NekoConfig.uploadBoost.Bool());
+                initUploadTransferTune(!slowNetwork && !isEncrypted && boosted);
 
                 if (isEncrypted) {
                     freeRequestIvs = new ArrayList<>(maxRequestsCount);

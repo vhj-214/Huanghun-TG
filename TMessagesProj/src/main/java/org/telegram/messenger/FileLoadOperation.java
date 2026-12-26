@@ -32,8 +32,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipException;
 
-import tw.nekomimi.nekogram.NekoConfig;
-
 public class FileLoadOperation {
 
     private final boolean FULL_LOGS = false;
@@ -154,17 +152,17 @@ public class FileLoadOperation {
     private final static int stateCanceled = 4;
     private final static int stateCancelling = 5;
 
-    private int downloadChunkSize = 1024 * 32;
-    private int downloadChunkSizeBig = 1024 * 128;
+    private int downloadChunkSize = TransferTuning.DOWNLOAD_CHUNK_SMALL;
+    private int downloadChunkSizeBig = TransferTuning.DOWNLOAD_CHUNK_BIG;
     private int cdnChunkCheckSize = 1024 * 128;
-    private int maxDownloadRequests = 4;
-    private int maxDownloadRequestsBig = 4;
-    private int bigFileSizeFrom = 10 * 1024 * 1024;
+    private int maxDownloadRequests = TransferTuning.DOWNLOAD_BASE_REQUESTS;
+    private int maxDownloadRequestsBig = TransferTuning.DOWNLOAD_BASE_REQUESTS;
+    private int bigFileSizeFrom = TransferTuning.DOWNLOAD_BIG_FILE_FROM;
     private int maxCdnParts = (int) (FileLoader.DEFAULT_MAX_FILE_SIZE / downloadChunkSizeBig);
 
     //load small parts for stream
-    private int downloadChunkSizeAnimation = 1024 * 128;
-    private int maxDownloadRequestsAnimation = 4;
+    private int downloadChunkSizeAnimation = TransferTuning.DOWNLOAD_CHUNK_ANIMATION;
+    private int maxDownloadRequestsAnimation = TransferTuning.DOWNLOAD_ANIMATION_REQUESTS;
 
     /*
      * Adaptive transfer tuning.
@@ -176,14 +174,10 @@ public class FileLoadOperation {
      * period. This keeps the transfer stable on slow / lossy networks while
      * still allowing fast links to use the whole available bandwidth.
      */
-    private static final int TRANSFER_TUNE_WINDOW_MS = 1500;
-    private static final int TRANSFER_TUNE_MAX_REQUESTS = 24;
-    private static final int TRANSFER_TUNE_MAX_REQUESTS_LOW_MEMORY = 16;
-    private static final int TRANSFER_TUNE_STEP = 2;
-    // Must stay in sync with MAX_DOWNLOAD_REQUESTS in jni/tgnet/ConnectionsManager.cpp.
-    // The native side counts in-flight download requests per datacenter for the
-    // whole process, so all tuned operations have to share this budget.
-    private static final int TRANSFER_TUNE_DC_BUDGET = 64;
+    // All values live in TransferTuning. The native side counts in-flight
+    // download requests per datacenter for the whole process
+    // (MAX_DOWNLOAD_REQUESTS in jni/tgnet/ConnectionsManager.cpp), so all
+    // tuned operations share the smaller TransferTuning.DOWNLOAD_DC_BUDGET.
     private static final AtomicInteger tunedDownloadOperations = new AtomicInteger();
 
     /*
@@ -345,18 +339,24 @@ public class FileLoadOperation {
     }
 
     private void updateParams() {
-        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams || NekoConfig.enhancedFileLoader.Bool()) && !forceSmallChunk) {
-            downloadChunkSizeBig = 1024 * 512;
-            maxDownloadRequests = 8;
-            maxDownloadRequestsBig = 8;
+        // Boost tier: real Premium, local Premium, or the explicit switch.
+        // Chunk size and starting window match the official experimental
+        // mode; only the adaptive ceiling and the big-file threshold differ.
+        final boolean boosted = TransferTuning.isDownloadBoosted(currentAccount);
+        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams || boosted) && !forceSmallChunk) {
+            downloadChunkSizeBig = TransferTuning.DOWNLOAD_CHUNK_BIG_BOOST;
+            maxDownloadRequests = TransferTuning.DOWNLOAD_BASE_REQUESTS_BOOST;
+            maxDownloadRequestsBig = TransferTuning.DOWNLOAD_BASE_REQUESTS_BOOST;
             // Medium sized files (photos, voice notes, short clips) profit from
             // the large chunks as well - the request overhead dominates there.
-            bigFileSizeFrom = NekoConfig.enhancedFileLoader.Bool() ? 4 * 1024 * 1024 : 10 * 1024 * 1024;
+            bigFileSizeFrom = boosted
+                    ? TransferTuning.DOWNLOAD_BIG_FILE_FROM_BOOST
+                    : TransferTuning.DOWNLOAD_BIG_FILE_FROM;
         } else {
-            downloadChunkSizeBig = 1024 * 128;
-            maxDownloadRequests = 4;
-            maxDownloadRequestsBig = 4;
-            bigFileSizeFrom = 10 * 1024 * 1024;
+            downloadChunkSizeBig = TransferTuning.DOWNLOAD_CHUNK_BIG;
+            maxDownloadRequests = TransferTuning.DOWNLOAD_BASE_REQUESTS;
+            maxDownloadRequestsBig = TransferTuning.DOWNLOAD_BASE_REQUESTS;
+            bigFileSizeFrom = TransferTuning.DOWNLOAD_BIG_FILE_FROM;
         }
         maxCdnParts = (int) (FileLoader.DEFAULT_MAX_FILE_SIZE / downloadChunkSizeBig);
     }
@@ -388,7 +388,7 @@ public class FileLoadOperation {
         // needs low latency instead of raw throughput and small previews are
         // finished long before a measurement window would make sense.
         final boolean largeFile = totalBytesCount <= 0 || totalBytesCount >= bigFileSizeFrom;
-        final boolean eligible = NekoConfig.enhancedFileLoader.Bool()
+        final boolean eligible = TransferTuning.isDownloadBoosted(currentAccount)
                 && !forceSmallChunk
                 && !isStory
                 && !isStream
@@ -424,10 +424,8 @@ public class FileLoadOperation {
 
     private int getTransferTuneCeiling() {
         final int active = Math.max(1, tunedDownloadOperations.get());
-        final int budget = TRANSFER_TUNE_DC_BUDGET / active;
-        final long maxHeap = Runtime.getRuntime().maxMemory();
-        final int hardCap = maxHeap > 0 && maxHeap < 192L * 1024 * 1024
-                ? TRANSFER_TUNE_MAX_REQUESTS_LOW_MEMORY : TRANSFER_TUNE_MAX_REQUESTS;
+        final int budget = TransferTuning.DOWNLOAD_DC_BUDGET / active;
+        final int hardCap = TransferTuning.downloadMaxRequests();
         return Math.max(transferTuneBaseRequests, Math.min(hardCap, budget));
     }
 
@@ -436,7 +434,7 @@ public class FileLoadOperation {
             return;
         }
         final int target = Math.max(1, Math.min(getTransferTuneCeiling(),
-                transferTuneBaseRequests + transferTuneLevel * TRANSFER_TUNE_STEP));
+                transferTuneBaseRequests + transferTuneLevel * TransferTuning.TUNE_STEP));
         if (target == currentMaxDownloadRequests) {
             return;
         }
@@ -451,7 +449,7 @@ public class FileLoadOperation {
 
     private int getTransferTuneMaxLevel() {
         final int ceiling = getTransferTuneCeiling();
-        return Math.max(0, (ceiling - transferTuneBaseRequests) / TRANSFER_TUNE_STEP);
+        return Math.max(0, (ceiling - transferTuneBaseRequests) / TransferTuning.TUNE_STEP);
     }
 
     /*
@@ -470,7 +468,7 @@ public class FileLoadOperation {
         final long elapsed = now - transferTuneWindowStart;
         // React quickly on the first samples so short transfers benefit as
         // well, then settle on a longer, less noisy measurement period.
-        final long interval = transferTuneWindows < 2 ? 700L : TRANSFER_TUNE_WINDOW_MS;
+        final long interval = transferTuneWindows < 2 ? 700L : TransferTuning.TUNE_WINDOW_MS;
         if (elapsed < interval) {
             return;
         }
@@ -1067,15 +1065,16 @@ public class FileLoadOperation {
     // an otherwise ordinary file ineligible for the shared native byte budget.
     //
     // The official byte budget (2 MiB in flight per DC, 16 MiB for Premium, enforced by
-    // native DownloadRequestBudget) is the default here. Huanghun's enhanced file loader is
-    // the opt-in speedup switch (off by default): while it is on, the budget does not apply,
-    // so its 512 KiB chunks, 8-request initial window and adaptive widening (up to 24) keep
-    // their full in-flight window instead of being capped at 2 MiB for non-Premium accounts.
-    // The server kill switch (android_download_improvement_killswitch) disables the budget
-    // for everyone, as official.
+    // native DownloadRequestBudget) is the default here. In the boost tier (real or local
+    // Premium, or the explicit switch) it does not apply: the native budget keys off real
+    // Premium only, so local Premium would still be capped at 2 MiB. Instead the boost
+    // tier is bounded by TransferTuning's own caps (8-request start, adaptive ceiling of
+    // 16 per file, 32 shared across tuned downloads), which stay well below the native
+    // 64-request datacenter ceiling. The server kill switch
+    // (android_download_improvement_killswitch) disables the budget for everyone, as official.
     private void updateDownloadByteBudget() {
         useDownloadByteBudget = !MessagesController.getInstance(currentAccount).downloadImprovementKillswitch &&
-                !NekoConfig.enhancedFileLoader.Bool() &&
+                !TransferTuning.isDownloadBoosted(currentAccount) &&
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
             int byteBudget = (UserConfig.getInstance(currentAccount).isPremium() ? 16 : 2) * 1024 * 1024;

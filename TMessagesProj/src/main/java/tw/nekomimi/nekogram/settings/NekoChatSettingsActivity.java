@@ -794,11 +794,19 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 } else if (position == cellGroup.rows.indexOf(transcribeProviderCfCredentialsRow)) {
                     String accountId = NaConfig.INSTANCE.getTranscribeProviderCfAccountID().String().trim();
                     String apiToken = NaConfig.INSTANCE.getTranscribeProviderCfApiToken().String().trim();
-                    String value = TextUtils.isEmpty(accountId) && TextUtils.isEmpty(apiToken) ? "未配置" : accountId + " / " + apiToken;
+                    String value;
+                    if (TextUtils.isEmpty(accountId) && TextUtils.isEmpty(apiToken)) {
+                        value = "未配置";
+                    } else if (TextUtils.isEmpty(accountId) || TextUtils.isEmpty(apiToken)) {
+                        value = "未完整配置";
+                    } else {
+                        value = "已配置 " + maskSecret(apiToken);
+                    }
                     textCell.setTextAndValue(getString(R.string.CloudflareCredentials), value, true);
                 } else if (position == cellGroup.rows.indexOf(transcribeProviderGeminiApiKeyRow)) {
                     String apiKey = NaConfig.INSTANCE.getTranscribeProviderGeminiApiKey().String().trim();
-                    textCell.setTextAndValue(getString(R.string.LlmProviderGeminiKey), TextUtils.isEmpty(apiKey) ? "未配置" : apiKey, true);
+                    textCell.setTextAndValue(getString(R.string.LlmProviderGeminiKey),
+                            TextUtils.isEmpty(apiKey) ? "未配置" : "已配置 " + maskSecret(apiKey), true);
                 } else if (position == cellGroup.rows.indexOf(transcribeProviderOpenAiRow)) {
                     textCell.setTextAndValue(getString(R.string.TranscribeProviderOpenAI), "", true);
                 }
@@ -830,6 +838,12 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             }
             return view;
         }
+    }
+
+    /** Masked credential preview for list rows: never render the full secret. */
+    private static String maskSecret(String secret) {
+        if (secret == null || secret.length() <= 4) return "••••";
+        return "••••" + secret.substring(secret.length() - 4);
     }
 
     private void checkSkipOpenLinkConfirmRows() {

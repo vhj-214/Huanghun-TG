@@ -6817,6 +6817,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                         chatFull.default_send_as = peer;
                     }
                     updateSendAsButton();
+                    if (NaConfig.INSTANCE.getShowSendAsUnderMessageHint().Bool()) {
+                        updateFieldHint(false);
+                    }
 
                     if (delegate == null || !delegate.setDefaultSendAs(dialog_id, DialogObject.getPeerDialogId(peer))) {
                         controller.setDefaultSendAs(dialog_id, DialogObject.getPeerDialogId(peer));
@@ -7863,19 +7866,20 @@ public class ChatActivityEnterView extends FrameLayout implements
                         if (parentFragment != null && parentFragment.checkSlowMode(view)) {
                             return;
                         }
-                        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
-                            final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
-                            params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
-                            params.effect_id = effectId;
-                            params.payStars = stars;
-                            params.monoForumPeer = getSendMonoForumPeerId();
-                            params.suggestionParams = getSendMessageSuggestionParams();
-                            if (delegate != null) delegate.beforeMessageSend(command, true, 0, stars);
-                            SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                            setFieldText("");
-                            botCommandsMenuContainer.dismiss();
-                            sendButton.setEffect(effectId = 0);
-                        });
+                        confirmBotCommandSend(command, () ->
+                            AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
+                                final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+                                params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
+                                params.effect_id = effectId;
+                                params.payStars = stars;
+                                params.monoForumPeer = getSendMonoForumPeerId();
+                                params.suggestionParams = getSendMessageSuggestionParams();
+                                if (delegate != null) delegate.beforeMessageSend(command, true, 0, stars);
+                                SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
+                                setFieldText("");
+                                botCommandsMenuContainer.dismiss();
+                                sendButton.setEffect(effectId = 0);
+                            }));
                     }
                 }
             }
@@ -11540,34 +11544,67 @@ public class ChatActivityEnterView extends FrameLayout implements
         } else {
             boolean isChannel = false;
             boolean anonymously = false;
+            TLRPC.Chat hintChat = null;
+            TLRPC.ChatFull hintChatFull = null;
             if (DialogObject.isChatDialog(dialog_id)) {
-                final TLRPC.Chat chat = accountInstance.getMessagesController().getChat(-dialog_id);
-                final TLRPC.ChatFull chatFull = accountInstance.getMessagesController().getChatFull(-dialog_id);
-                isChannel = ChatObject.isChannelAndNotMegaGroup(chat);
-                anonymously = !isChannel && ChatObject.getSendAsPeerId(chat, chatFull) == -dialog_id;
+                hintChat = accountInstance.getMessagesController().getChat(-dialog_id);
+                hintChatFull = accountInstance.getMessagesController().getChatFull(-dialog_id);
+                isChannel = ChatObject.isChannelAndNotMegaGroup(hintChat);
+                anonymously = !isChannel && ChatObject.getSendAsPeerId(hintChat, hintChatFull) == -dialog_id;
             }
+            CharSequence hint;
+            boolean hintAnimated = false;
+            boolean plainTypeMessageHint = false;
             if (anonymously) {
-                messageEditText.setHintText(getString("SendAnonymously", R.string.SendAnonymously));
+                hint = getString("SendAnonymously", R.string.SendAnonymously);
             } else {
                 final TLRPC.User user = accountInstance.getMessagesController().getUser(dialog_id);
                 if (user != null && user.bot_forum_view && !user.bot_forum_can_manage_topics && parentFragment != null && !parentFragment.isTopic) {
-                    messageEditText.setHintText(getString(R.string.SendBotNoThread));
+                    hint = getString(R.string.SendBotNoThread);
                 } else  if (parentFragment != null && parentFragment.isThreadChat() && !parentFragment.isTopic) {
                     if (parentFragment.isReplyChatComment()) {
-                        messageEditText.setHintText(getString(R.string.Comment));
+                        hint = getString(R.string.Comment);
                     } else {
-                        messageEditText.setHintText(getString("Reply", R.string.Reply));
+                        hint = getString("Reply", R.string.Reply);
                     }
                 } else if (isChannel) {
+                    hintAnimated = animated;
                     if (silent) {
-                        messageEditText.setHintText(getString("ChannelSilentBroadcast", R.string.ChannelSilentBroadcast), animated);
+                        hint = getString("ChannelSilentBroadcast", R.string.ChannelSilentBroadcast);
                     } else {
-                        messageEditText.setHintText(getString("ChannelBroadcast", R.string.ChannelBroadcast), animated);
+                        hint = getString("ChannelBroadcast", R.string.ChannelBroadcast);
                     }
                 } else {
-                    messageEditText.setHintText(getString(R.string.TypeMessage));
+                    hint = getString(R.string.TypeMessage);
+                    plainTypeMessageHint = true;
                 }
             }
+            // TypeMessageHintUseGroupName: plain group hint becomes the group name.
+            // Official hints with more specific meaning (anonymous, thread, channel) keep priority.
+            if (plainTypeMessageHint && NaConfig.INSTANCE.getTypeMessageHintUseGroupName().Bool()
+                    && hintChat != null && !isChannel && !TextUtils.isEmpty(hintChat.title)) {
+                hint = hintChat.title;
+            }
+            // ShowSendAsUnderMessageHint: append the current send-as identity to the hint in groups/channels.
+            if (NaConfig.INSTANCE.getShowSendAsUnderMessageHint().Bool() && hintChat != null) {
+                String sendAsName = null;
+                final long sendAsPeerId = ChatObject.getSendAsPeerId(hintChat, hintChatFull);
+                if (sendAsPeerId == -dialog_id) {
+                    sendAsName = hintChat.title;
+                } else if (hintChatFull != null && hintChatFull.default_send_as != null && hintChatFull.default_send_as.channel_id != 0) {
+                    final TLRPC.Chat sendAsChat = accountInstance.getMessagesController().getChat(hintChatFull.default_send_as.channel_id);
+                    sendAsName = sendAsChat != null ? sendAsChat.title : null;
+                } else {
+                    final TLRPC.User sendAsUser = accountInstance.getMessagesController().getUser(sendAsPeerId);
+                    if (sendAsUser != null) {
+                        sendAsName = ContactsController.formatName(sendAsUser.first_name, sendAsUser.last_name);
+                    }
+                }
+                if (!TextUtils.isEmpty(sendAsName) && !TextUtils.equals(hint, sendAsName)) {
+                    hint = hint + " · " + sendAsName;
+                }
+            }
+            messageEditText.setHintText(hint, hintAnimated);
         }
     }
 
@@ -14794,7 +14831,38 @@ public class ChatActivityEnterView extends FrameLayout implements
         delegate = chatActivityEnterViewDelegate;
     }
 
+    /**
+     * DisableClickCommandToSend: when on, ask before a clicked bot command is sent.
+     * When off, the action runs immediately, exactly as before.
+     */
+    public void confirmBotCommandSend(String command, Runnable sendAction) {
+        if (sendAction == null) {
+            return;
+        }
+        if (!NaConfig.INSTANCE.getDisableClickCommandToSend().Bool()) {
+            sendAction.run();
+            return;
+        }
+        new AlertDialog.Builder(getContext(), resourcesProvider)
+            .setTitle(getString(R.string.DisableClickCommandToSend))
+            .setMessage(command)
+            .setNegativeButton(getString(R.string.Cancel), null)
+            .setPositiveButton(getString(R.string.Send), (dialogInterface, which) -> sendAction.run())
+            .show();
+    }
+
     public void setCommand(MessageObject messageObject, String command, boolean longPress, boolean username) {
+        if (command == null || getVisibility() != VISIBLE || messageEditText == null) {
+            return;
+        }
+        if (longPress) {
+            setCommandInternal(messageObject, command, true, username);
+        } else {
+            confirmBotCommandSend(command, () -> setCommandInternal(messageObject, command, false, username));
+        }
+    }
+
+    private void setCommandInternal(MessageObject messageObject, String command, boolean longPress, boolean username) {
         if (command == null || getVisibility() != VISIBLE || messageEditText == null) {
             return;
         }
@@ -16342,7 +16410,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (defPeer == null && delegate.getSendAsPeers() != null && !delegate.getSendAsPeers().peers.isEmpty()) {
             defPeer = delegate.getSendAsPeers().peers.get(0).peer;
         }
-        final boolean isVisible = !forceHide && defPeer != null
+        // hideSendAsChannel: never show the send-as selector avatar in the input field.
+        final boolean isVisible = !forceHide && !NekoConfig.hideSendAsChannel.Bool() && defPeer != null
             && (delegate.getSendAsPeers() == null || delegate.getSendAsPeers().peers.size() > 1)
             && !isEditingMessage() && !isRecordingAudioVideo()
             && (runningAnimationAudio == null || !runningAnimationAudio.isRunning() || vtSendAsBack) // the trash animation plays where the avatar is
@@ -16504,9 +16573,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             animated = false;
         }
         boolean hasBotWebView = hasBotWebView();
-        boolean canShowBotsMenu = botMenuButtonType != BotMenuButtonType.NO_BUTTON && dialog_id > 0;
+        // HideBotButtonInInputField: hide both the bot commands/keyboard button and the bot menu button.
+        final boolean hideBotButton = NaConfig.INSTANCE.getHideBotButtonInInputField().Bool();
+        boolean canShowBotsMenu = !hideBotButton && botMenuButtonType != BotMenuButtonType.NO_BUTTON && dialog_id > 0;
         boolean wasVisible = botButton != null && botButton.getVisibility() == VISIBLE;
-        if (hasBotWebView || hasBotCommands || hasQuickReplies || botReplyMarkup != null) {
+        if (!hideBotButton && (hasBotWebView || hasBotCommands || hasQuickReplies || botReplyMarkup != null)) {
             if (botReplyMarkup != null) {
                 if (isPopupShowing() && currentPopupContentType == POPUP_CONTENT_BOT_KEYBOARD && botReplyMarkup.is_persistent) {
                     if (botButton != null && botButton.getVisibility() != GONE) {

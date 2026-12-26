@@ -88,7 +88,7 @@ public class HuanghunServiceActivity extends BaseFragment {
 
         infoCell = new TextInfoPrivacyCell(context);
         infoCell.setBackgroundColor(Color.TRANSPARENT);
-        infoCell.setText("检查客户端更新会比较本机版本与服务器版本。发现新版后可通过管理员配置的 HTTPS 更新链接打开外部更新页面。代理获取请前往：设置 → 数据和存储 → 代理设置。");
+        infoCell.setText(cachedRemoteConfigText(context));
         content.addView(infoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         fragmentView = root;
@@ -317,6 +317,45 @@ public class HuanghunServiceActivity extends BaseFragment {
                 });
             }
         });
+    }
+
+    /**
+     * Reads back the seven values persisted by {@link #saveRemoteConfig} (and by the
+     * foreground update check) so the last synced configuration is visible before the
+     * user taps anything. Falls back to the static explanation when nothing was synced yet.
+     */
+    private String cachedRemoteConfigText(Context context) {
+        String fallback = "检查客户端更新会比较本机版本与服务器版本。发现新版后可通过管理员配置的 HTTPS 更新链接打开外部更新页面。代理获取请前往：设置 → 数据和存储 → 代理设置。";
+        try {
+            android.content.SharedPreferences prefs =
+                    context.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
+            int revision = prefs.getInt("huanghun_config_revision", 0);
+            String latestVersion = prefs.getString("huanghun_latest_version", "");
+            String updateUrl = prefs.getString("huanghun_update_url", "");
+            boolean forceUpdate = prefs.getBoolean("huanghun_force_update", false);
+            String announcement = prefs.getString("huanghun_announcement", "");
+            int proxyCount = prefs.getInt("huanghun_proxy_count", 0);
+            int proxyRevision = prefs.getInt("huanghun_proxy_revision", 0);
+            boolean hasCache = revision != 0 || proxyRevision != 0
+                    || (latestVersion != null && !latestVersion.trim().isEmpty())
+                    || (announcement != null && !announcement.trim().isEmpty());
+            if (!hasCache) return fallback;
+            StringBuilder text = new StringBuilder("上次同步的黄昏配置：");
+            text.append("\n服务器最新版本：")
+                    .append(latestVersion == null || latestVersion.trim().isEmpty() ? "未设置" : latestVersion.trim());
+            text.append("\n更新链接：")
+                    .append(isValidHttpsUpdateUrl(updateUrl) ? "已配置 HTTPS 链接" : "尚未配置有效 HTTPS 链接");
+            text.append("\n强制更新：").append(forceUpdate ? "开启" : "关闭");
+            text.append("\n服务器内置代理：").append(proxyCount).append(" 条");
+            text.append("\n配置修订：").append(revision).append(" · 代理修订：").append(proxyRevision);
+            if (announcement != null && !announcement.trim().isEmpty()) {
+                text.append("\n\n公告：").append(announcement.trim());
+            }
+            text.append("\n\n").append(fallback);
+            return text.toString();
+        } catch (Exception ignored) {
+            return fallback;
+        }
     }
 
     private void saveRemoteConfig(BuiltInProxyClient.RemoteConfig config) {

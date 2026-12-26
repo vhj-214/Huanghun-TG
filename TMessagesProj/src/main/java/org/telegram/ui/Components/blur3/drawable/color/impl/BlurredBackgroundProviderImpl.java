@@ -16,6 +16,8 @@ import org.telegram.ui.Components.blur3.HuanghunLiquidGlass;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class BlurredBackgroundProviderImpl {
     /**
      * Opacity of the glass fill used by the chat action bar pills and the
@@ -238,7 +240,36 @@ public class BlurredBackgroundProviderImpl {
                 .build();
     }
 
+    /**
+     * Apple (iOS Telegram) basic style material: frosted rounded-capsule
+     * glass — milky translucent fill, bright top rim, soft drop shadow.
+     * Independent of the global liquid-glass flag (per-surface, like the
+     * News/Wallet headers); gated only by the 苹果基础样式 switch.
+     */
+    public static BlurredBackgroundProvider appleGlass(Theme.ResourcesProvider resourcesProvider) {
+        return new BlurredBackgroundProviderBuilder(resourcesProvider)
+                .setBackgroundColor((r, isDark) -> isDark ? 0x8C2C2C2E : 0xB3FFFFFF)
+                .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(0xFFFFFFFF, isDark ? 0.10f : 0.14f))
+                .setStrokeColorTop(0x99FFFFFF, 0x59FFFFFF)
+                .setStrokeColorBottom(0x1F000000, 0x1A000000)
+                .setShadowColor(0x26000000, 0x4D000000)
+                .setShadowLayer(dpf2(6f), 0, dpf2(2f))
+                .setStrokeWidth(dpf2(0.7f), dpf2(0.7f))
+                .build();
+    }
+
+    public static boolean isAppleStyleEnabled() {
+        try {
+            return NekoConfig.huanghunAppleStyle.Bool();
+        } catch (Throwable ignore) {
+            return false;
+        }
+    }
+
     public static BlurredBackgroundProvider topPanelChatActivity(Theme.ResourcesProvider resourcesProvider) {
+        if (isAppleStyleEnabled()) {
+            return appleGlass(resourcesProvider);
+        }
         // Liquid glass: the chat top chrome (title pill, back/phone/menu
         // buttons, pinned-message and translate bars in the top panel) uses
         // the same transparent material as the chat list's folder tabs and

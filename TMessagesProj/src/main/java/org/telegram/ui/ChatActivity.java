@@ -5320,14 +5320,21 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer = new ChatInputViewsContainer(context);
         chatInputViewsContainer.setClipChildren(false);
         chatInputViewsContainer.setWindowInsetsProvider(windowInsetsStateHolder);
+        final boolean appleStyle = BlurredBackgroundProviderImpl.isAppleStyleEnabled();
         chatInputViewsContainer.setInputIslandBubbleDrawable(
-            glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+            appleStyle
+                ? glassBackgroundDrawableFactory.create(chatInputViewsContainer,
+                    BlurredBackgroundProviderImpl.appleGlass(themeDelegate))
+                : glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
         chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(
             glassBackgroundDrawableFactory.create(chatInputViewsContainer,
                 BlurredBackgroundProviderImpl.chatEmojiPanelGlass(themeDelegate)));
         // Keep the input controls themselves, but never paint an opaque or tinted
         // glass layer over the wallpaper behind them.
-        chatInputViewsContainer.setInputBubbleBaseAlpha(0);
+        // Apple style: the input island is a visible frosted capsule
+        // (GIF / 输入消息 / 附件 / 语音 inside it, iOS Telegram layout).
+        // Off: previous behaviour, no shell painted over the wallpaper.
+        chatInputViewsContainer.setInputBubbleBaseAlpha(appleStyle ? 255 : 0);
         // Use the existing Liquid Glass source/render-node path for the emoji panel,
         // but keep its carrier alpha low so the wallpaper remains clearly visible.
         // The previous 0xB8 value made the fallback tint appear as a black/opaque panel;
@@ -8188,15 +8195,17 @@ public class ChatActivity extends BaseFragment implements
                         // nothing ??
                     } else {
                         final MentionsAdapter.EphemeralCommand ephemeralCommand = (MentionsAdapter.EphemeralCommand) object;
-                        final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(ephemeralCommand.command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
-                        params.quick_reply_shortcut = quickReplyShortcut;
-                        params.quick_reply_shortcut_id = getQuickReplyId();
-                        params.ephemeralReceiverBotId = ephemeralCommand.botUserId;
-                        params.monoForumPeer = getSendMonoForumPeerId();
-                        params.suggestionParams = messageSuggestionParams;
-                        getSendMessagesHelper().sendMessage(params);
-                        chatActivityEnterView.setFieldText("");
-                        hideFieldPanel(false);
+                        chatActivityEnterView.confirmBotCommandSend(ephemeralCommand.command, () -> {
+                            final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(ephemeralCommand.command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+                            params.quick_reply_shortcut = quickReplyShortcut;
+                            params.quick_reply_shortcut_id = getQuickReplyId();
+                            params.ephemeralReceiverBotId = ephemeralCommand.botUserId;
+                            params.monoForumPeer = getSendMonoForumPeerId();
+                            params.suggestionParams = messageSuggestionParams;
+                            getSendMessagesHelper().sendMessage(params);
+                            chatActivityEnterView.setFieldText("");
+                            hideFieldPanel(false);
+                        });
                     }
                 }
             } else if (object instanceof String) {
@@ -8211,17 +8220,18 @@ public class ChatActivity extends BaseFragment implements
                         if (checkSlowMode(view)) {
                             return;
                         }
-                        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
-                            final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of((String) object, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
-                            params.quick_reply_shortcut = quickReplyShortcut;
-                            params.quick_reply_shortcut_id = getQuickReplyId();
-                            params.payStars = payStars;
-                            params.monoForumPeer = getSendMonoForumPeerId();
-                            params.suggestionParams = messageSuggestionParams;
-                            getSendMessagesHelper().sendMessage(params);
-                            chatActivityEnterView.setFieldText("");
-                            hideFieldPanel(false);
-                        });
+                        chatActivityEnterView.confirmBotCommandSend((String) object, () ->
+                            AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
+                                final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of((String) object, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+                                params.quick_reply_shortcut = quickReplyShortcut;
+                                params.quick_reply_shortcut_id = getQuickReplyId();
+                                params.payStars = payStars;
+                                params.monoForumPeer = getSendMonoForumPeerId();
+                                params.suggestionParams = messageSuggestionParams;
+                                getSendMessagesHelper().sendMessage(params);
+                                chatActivityEnterView.setFieldText("");
+                                hideFieldPanel(false);
+                            }));
                     }
                 } else {
                     chatActivityEnterView.replaceWithText(start, len, object + " ", false);

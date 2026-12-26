@@ -750,7 +750,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         this.forceDarkTheme = forceDarkTheme;
         this.needCamera = needCamera;
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.albumsDidLoad);
-        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.cameraInitied);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.cameraInitied);
         FrameLayout container = alert.getContainer();
         showAvatarConstructor = parentAlert.avatarPicker != 0;
 
@@ -1583,9 +1583,21 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     }
 
     private void openCameraByClick() {
-        if (SharedConfig.inappCamera) {
-            if (NekoConfig.disableInstantCamera.Bool()) {
+        // Official logic: in-app camera on -> expand the instant preview;
+        // off -> delegate to the system camera. Huanghun's manual
+        // "disable instant preview" setting maps onto the official off path.
+        if (SharedConfig.inappCamera && !NekoConfig.disableInstantCamera.Bool()) {
+            if (cameraView == null) {
+                checkCamera(true);
                 showCamera();
+            }
+            if (cameraView == null) {
+                // Preview could not be created (permission / camera busy):
+                // fall back to the system camera instead of a dead click.
+                if (parentAlert.delegate != null) {
+                    parentAlert.delegate.didPressedButton(0, false, true, 0, 0, 0, parentAlert.isCaptionAbove(), false, 0);
+                }
+                return;
             }
             openCamera(true);
         } else {

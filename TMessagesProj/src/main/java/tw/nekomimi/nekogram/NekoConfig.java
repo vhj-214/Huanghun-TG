@@ -81,7 +81,10 @@ public class NekoConfig {
     public static ConfigItem unreadBadgeOnBackButton = addConfig("unreadBadgeOnBackButton", configTypeBool, false);
     public static ConfigItem useCustomEmoji = addConfig("useCustomEmoji", configTypeBool, false);
     public static ConfigItem repeatConfirm = addConfig("repeatConfirm", configTypeBool, true);
-    public static ConfigItem disableInstantCamera = addConfig("DisableInstantCamera", configTypeBool, true);
+    public static ConfigItem disableInstantCamera = addConfig("DisableInstantCamera", configTypeBool, false);
+    // Apple (iOS Telegram) style for chat top bar + input bar. Default on;
+    // turning it off restores the previous Huanghun glass chrome.
+    public static ConfigItem huanghunAppleStyle = addConfig("HuanghunAppleStyle", configTypeBool, true);
     public static ConfigItem showSeconds = addConfig("showSeconds", configTypeBool, false);
 
     // From NekoConfig
@@ -294,6 +297,18 @@ public class NekoConfig {
             }
             if (ApplicationLoader.applicationContext == null) {
                 return;
+            }
+            // One-time migration: instant camera used to default to disabled,
+            // which left the attach panel without photo/video capture. Turn it
+            // back on once; a later manual toggle in settings still sticks.
+            try {
+                if (!getPreferences().getBoolean("instant_camera_default_v1", false)) {
+                    getPreferences().edit()
+                            .putBoolean("DisableInstantCamera", false)
+                            .putBoolean("instant_camera_default_v1", true)
+                            .apply();
+                }
+            } catch (Throwable ignored) {
             }
             for (int i = 0; i < configs.size(); i++) {
                 ConfigItem o = configs.get(i);

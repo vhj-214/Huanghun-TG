@@ -122,4 +122,8 @@
     <string name="hfd_backup_desc">打开设置首页后选择操作</string>
     <string name="hfd_cleanup">账号清理</string>
     <string name="hfd_cleanup_desc">只打开清理选项，不在此执行</string>
+    <string name="hfd_apple">苹果样式</string>
+    <string name="hfd_apple_desc">聊天顶部与底部输入栏的苹果样式</string>
+    <string name="hfd_apple_basic">苹果基础样式</string>
+    <string name="hfd_apple_basic_info">开启后，聊天页顶部标题栏与底部输入栏按苹果版 Telegram 的圆角胶囊毛玻璃样式显示；关闭恢复原样式。重新进入聊天后生效。</string>
 </resources>

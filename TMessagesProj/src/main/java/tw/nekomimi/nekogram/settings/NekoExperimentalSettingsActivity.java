@@ -332,19 +332,29 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     @Override
     protected void onCustomCellClick(View view, int position, float x, float y) {
         if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
-            sensitiveEnabled = !sensitiveEnabled;
+            final boolean previousEnabled = sensitiveEnabled;
+            final boolean targetEnabled = !previousEnabled;
             TL_account.setContentSettings req = new TL_account.setContentSettings();
-            req.sensitive_enabled = sensitiveEnabled;
+            req.sensitive_enabled = targetEnabled;
             AlertDialog progressDialog = new AlertDialog(getParentActivity(), 3);
             progressDialog.show();
             getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 progressDialog.dismiss();
-                if (error == null) {
-                    if (response instanceof TLRPC.TL_boolTrue && view instanceof TextCheckCell) {
-                        ((TextCheckCell) view).setChecked(sensitiveEnabled);
-                    }
+                if (error == null && response instanceof TLRPC.TL_boolTrue) {
+                    // Only commit the new state once the server confirms it.
+                    sensitiveEnabled = targetEnabled;
                 } else {
-                    AndroidUtilities.runOnUIThread(() -> AlertsCreator.processError(currentAccount, error, this, req));
+                    // Roll back on error or an unexpected response type so the
+                    // switch never shows a state the server did not accept.
+                    sensitiveEnabled = previousEnabled;
+                    if (error != null) {
+                        AlertsCreator.processError(currentAccount, error, this, req);
+                    }
+                }
+                if (listAdapter != null) {
+                    listAdapter.notifyItemChanged(cellGroup.rows.indexOf(disableFilteringRow));
+                } else if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(sensitiveEnabled);
                 }
             }));
         } else if (position == cellGroup.rows.indexOf(customAudioBitrateRow)) {
@@ -402,7 +412,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private void checkSensitive() {
         TL_account.getContentSettings req = new TL_account.getContentSettings();
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (error == null) {
+            if (error == null && response instanceof TL_account.contentSettings) {
                 TL_account.contentSettings settings = (TL_account.contentSettings) response;
                 sensitiveEnabled = settings.sensitive_enabled;
                 sensitiveCanChange = settings.sensitive_can_change;
@@ -437,8 +447,9 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                         }
                     }
                 }
-            } else {
-                AndroidUtilities.runOnUIThread(() -> AlertsCreator.processError(currentAccount, error, this, req));
+            } else if (error != null) {
+                // Unexpected response type with no error: keep the previous state untouched.
+                AlertsCreator.processError(currentAccount, error, this, req);
             }
         }));
     }

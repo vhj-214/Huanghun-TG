@@ -107,6 +107,8 @@ public class HuanghunFeatureDirectoryActivity extends BaseNekoSettingsActivity {
         endSection();
 
         header(R.string.hfd_appearance_header);
+        entry(R.string.hfd_apple, R.string.hfd_apple_desc, R.drawable.msg_theme,
+                () -> presentFragment(new HuanghunAppleStyleActivity()));
         // General: General, Appearance, Blur and Main Tabs.
         entry(R.string.hfd_titles, R.string.hfd_titles_desc, R.drawable.msg_theme,
                 () -> openGeneral(NaConfig.INSTANCE.getFolderNameAsTitle().getKey()));

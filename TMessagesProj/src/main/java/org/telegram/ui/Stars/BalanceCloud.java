@@ -99,8 +99,8 @@ public class BalanceCloud extends LinearLayout implements NotificationCenter.Not
     private void updateBalance(boolean animated) {
         final StarsController c = StarsController.getInstance(currentAccount, currency);
         final AmountUtils.Amount balance = currency == AmountUtils.Currency.STARS
-            ? AmountUtils.Amount.fromDecimal(LocalStarsHelper.getBalance(), AmountUtils.Currency.STARS)
-            : AmountUtils.Amount.fromNano(Math.min(Long.MAX_VALUE / 1_000_000_000L, LocalGramHelper.getBalance()) * 1_000_000_000L, AmountUtils.Currency.TON);
+            ? AmountUtils.Amount.fromDecimal(LocalStarsHelper.getBalance(currentAccount), AmountUtils.Currency.STARS)
+            : AmountUtils.Amount.fromNano(Math.min(Long.MAX_VALUE / 1_000_000_000L, LocalGramHelper.getBalance(currentAccount)) * 1_000_000_000L, AmountUtils.Currency.TON);
 
         if (walletBalance) {
             // The wallet pill reads the same merged chain+local balance as

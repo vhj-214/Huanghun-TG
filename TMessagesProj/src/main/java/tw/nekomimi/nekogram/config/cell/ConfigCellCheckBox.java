@@ -30,7 +30,7 @@ public class ConfigCellCheckBox extends AbstractConfigCell implements WithBindCo
             key1 = bindConfig.getKey();
         }
         this.key = key1;
-        this.title = customTitle == null ? getString(this.key) : customTitle;
+        this.title = resolveTitle(this.key, customTitle);
         this.resId = resId;
         this.divider = divider;
     }

@@ -1033,10 +1033,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 ));
             }
             if (getMessagesController().starsPurchaseAvailable()) {
-                long balance = LocalStarsHelper.getBalance();
+                long balance = LocalStarsHelper.getBalance(currentAccount);
                 items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, balance > 0 ? StarsIntroActivity.formatStarsAmount(TL_stars.StarsAmount.ofStars(balance), 0.85f, ' ') : ""));
             }
-            long gramBalance = LocalGramHelper.getBalance();
+            long gramBalance = LocalGramHelper.getBalance(currentAccount);
             items.add(SettingCell.Factory.of(13, 0xFF1BA4ED, 0xFF1488E1, R.drawable.settings_gram_24, "Gram", null, gramBalance > 0 ? String.valueOf(gramBalance) : ""));
 
         TLRPC.TL_attachMenuBots menuBots = MediaDataController.getInstance(UserConfig.selectedAccount).getAttachMenuBots();

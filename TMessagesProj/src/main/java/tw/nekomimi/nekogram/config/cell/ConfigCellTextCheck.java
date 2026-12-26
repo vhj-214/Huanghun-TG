@@ -26,7 +26,7 @@ public class ConfigCellTextCheck extends AbstractConfigCell implements WithBindC
 
     public ConfigCellTextCheck(ConfigItem bind, String subtitle, CharSequence customTitle) {
         this.bindConfig = bind;
-        this.title = customTitle == null ? getString(bindConfig.getKey()) : customTitle;
+        this.title = resolveTitle(bindConfig.getKey(), customTitle);
         this.subtitle = subtitle;
     }
 

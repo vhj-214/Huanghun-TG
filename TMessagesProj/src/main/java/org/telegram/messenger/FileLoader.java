@@ -24,6 +24,7 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -214,6 +215,10 @@ public class FileLoader extends BaseController {
     private final ConcurrentHashMap<String, FileUploadOperation> uploadOperationPathsEnc = new ConcurrentHashMap<>();
     private int currentUploadOperationsCount = 0;
     private int currentUploadSmallOperationsCount = 0;
+    // Operations actually started (counted above), as opposed to still
+    // queued. Cancelling a queued upload also fires the failure delegate,
+    // and must not free a slot it never held. fileLoaderQueue only.
+    private final HashSet<FileUploadOperation> runningUploadOperations = new HashSet<>();
 
 
     private final ConcurrentHashMap<String, FileLoadOperation> loadOperationPaths = new ConcurrentHashMap<>();
@@ -398,6 +403,45 @@ public class FileLoader extends BaseController {
         });
     }
 
+    // Must only be called on fileLoaderQueue. Starts queued uploads until
+    // the simultaneous limit for their kind is reached (official 1 + 1, or
+    // 2 + 2 in the boost tier; see TransferTuning).
+    private void startQueuedUploads(boolean small) {
+        final int limit = TransferTuning.uploadsSimultaneous(currentAccount);
+        if (small) {
+            while (currentUploadSmallOperationsCount < limit) {
+                FileUploadOperation operation = uploadSmallOperationQueue.poll();
+                if (operation == null) {
+                    break;
+                }
+                currentUploadSmallOperationsCount++;
+                runningUploadOperations.add(operation);
+                operation.start();
+            }
+        } else {
+            while (currentUploadOperationsCount < limit) {
+                FileUploadOperation operation = uploadOperationQueue.poll();
+                if (operation == null) {
+                    break;
+                }
+                currentUploadOperationsCount++;
+                runningUploadOperations.add(operation);
+                operation.start();
+            }
+        }
+    }
+
+    private void onUploadOperationFinished(boolean small, FileUploadOperation operation) {
+        if (runningUploadOperations.remove(operation)) {
+            if (small) {
+                currentUploadSmallOperationsCount--;
+            } else {
+                currentUploadOperationsCount--;
+            }
+        }
+        startQueuedUploads(small);
+    }
+
     public void uploadFile(final String location, final boolean encrypted, final boolean small, final int type) {
         uploadFile(location, encrypted, small, 0, type, false);
     }
@@ -445,25 +489,7 @@ public class FileLoader extends BaseController {
                         } else {
                             uploadOperationPaths.remove(location);
                         }
-                        if (small) {
-                            currentUploadSmallOperationsCount--;
-                            if (currentUploadSmallOperationsCount < 1) {
-                                FileUploadOperation operation12 = uploadSmallOperationQueue.poll();
-                                if (operation12 != null) {
-                                    currentUploadSmallOperationsCount++;
-                                    operation12.start();
-                                }
-                            }
-                        } else {
-                            currentUploadOperationsCount--;
-                            if (currentUploadOperationsCount < 1) {
-                                FileUploadOperation operation12 = uploadOperationQueue.poll();
-                                if (operation12 != null) {
-                                    currentUploadOperationsCount++;
-                                    operation12.start();
-                                }
-                            }
-                        }
+                        onUploadOperationFinished(small, operation);
                         if (delegate != null) {
                             delegate.fileDidUploaded(location, inputFile, inputEncryptedFile, key, iv, operation.getTotalFileSize());
                         }
@@ -481,25 +507,7 @@ public class FileLoader extends BaseController {
                         if (delegate != null) {
                             delegate.fileDidFailedUpload(location, encrypted);
                         }
-                        if (small) {
-                            currentUploadSmallOperationsCount--;
-                            if (currentUploadSmallOperationsCount < 1) {
-                                FileUploadOperation operation1 = uploadSmallOperationQueue.poll();
-                                if (operation1 != null) {
-                                    currentUploadSmallOperationsCount++;
-                                    operation1.start();
-                                }
-                            }
-                        } else {
-                            currentUploadOperationsCount--;
-                            if (currentUploadOperationsCount < 1) {
-                                FileUploadOperation operation1 = uploadOperationQueue.poll();
-                                if (operation1 != null) {
-                                    currentUploadOperationsCount++;
-                                    operation1.start();
-                                }
-                            }
-                        }
+                        onUploadOperationFinished(small, operation);
                     });
                 }
 
@@ -511,20 +519,11 @@ public class FileLoader extends BaseController {
                 }
             });
             if (small) {
-                if (currentUploadSmallOperationsCount < 1) {
-                    currentUploadSmallOperationsCount++;
-                    operation.start();
-                } else {
-                    uploadSmallOperationQueue.add(operation);
-                }
+                uploadSmallOperationQueue.add(operation);
             } else {
-                if (currentUploadOperationsCount < 1) {
-                    currentUploadOperationsCount++;
-                    operation.start();
-                } else {
-                    uploadOperationQueue.add(operation);
-                }
+                uploadOperationQueue.add(operation);
             }
+            startQueuedUploads(small);
         });
     }
 

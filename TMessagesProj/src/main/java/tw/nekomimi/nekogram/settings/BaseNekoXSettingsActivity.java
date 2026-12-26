@@ -515,6 +515,34 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
         }
     }
 
+
+    /**
+     * Glass surfaces must never swallow row labels: if a recycled cell ends up
+     * with transparent or wallpaper-coloured text (white on the light glass,
+     * black on the dark glass), restore the themed opaque text colour.
+     * Accent/header/value colours are left untouched.
+     */
+    protected void ensureReadableSettingsText(View view) {
+        if (view instanceof android.widget.TextView) {
+            android.widget.TextView textView = (android.widget.TextView) view;
+            if (textView.getText() != null && textView.getText().length() > 0) {
+                int color = textView.getCurrentTextColor();
+                int alpha = Color.alpha(color);
+                double luminance = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255.0;
+                boolean dark = Theme.isCurrentThemeDark();
+                if (alpha < 200 || (!dark && luminance > 0.88) || (dark && luminance < 0.12)) {
+                    textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText) | 0xFF000000);
+                }
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                ensureReadableSettingsText(group.getChildAt(i));
+            }
+        }
+    }
+
     @Override
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
@@ -610,6 +638,7 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
                 }
             }
             clearOpaqueSettingsBackgrounds(holder.itemView);
+            ensureReadableSettingsText(holder.itemView);
         }
 
         protected void onBindCustomViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {

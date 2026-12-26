@@ -58,7 +58,7 @@ public class ConfigCellTextDetail extends AbstractConfigCell implements WithBind
 
     public ConfigCellTextDetail(ConfigItem bind, RecyclerListView.OnItemClickListener onItemClickListener, String hint, boolean isKey, String customTitle, Function<String, String> detailValueFormatter, String inputHint, Function<String, String> inputChecker, BiPredicate<String, String> invalidInputChecker) {
         this.bindConfig = bind;
-        this.title = !TextUtils.isEmpty(customTitle) ? customTitle : getString(bindConfig.getKey());
+        this.title = resolveTitle(bindConfig.getKey(), customTitle);
         this.hint = hint == null ? "" : hint;
         this.onItemClickListener = onItemClickListener;
         this.isKey = isKey;

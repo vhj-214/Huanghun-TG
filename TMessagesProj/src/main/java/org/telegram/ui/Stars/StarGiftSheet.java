@@ -8319,8 +8319,8 @@ private TL_account.tmpPassword getValidTmpPassword() {
 
                     final StarsController starsController = StarsController.getInstance(currentAccount, selectedCurrency);
                     final AmountUtils.Amount balance = selectedCurrency == AmountUtils.Currency.STARS
-                        ? AmountUtils.Amount.fromDecimal(LocalStarsHelper.getBalance(), AmountUtils.Currency.STARS)
-                        : AmountUtils.Amount.fromNano(Math.min(Long.MAX_VALUE / 1_000_000_000L, LocalGramHelper.getBalance()) * 1_000_000_000L, AmountUtils.Currency.TON);
+                        ? AmountUtils.Amount.fromDecimal(LocalStarsHelper.getBalance(currentAccount), AmountUtils.Currency.STARS)
+                        : AmountUtils.Amount.fromNano(Math.min(Long.MAX_VALUE / 1_000_000_000L, LocalGramHelper.getBalance(currentAccount)) * 1_000_000_000L, AmountUtils.Currency.TON);
 
                     if (balance != null && state.amount.asNano() > balance.asNano()) {
                         if (selectedCurrency == AmountUtils.Currency.STARS) {

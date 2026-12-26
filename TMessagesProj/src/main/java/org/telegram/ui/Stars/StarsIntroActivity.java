@@ -96,7 +96,6 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.AccountFrozenAlert;
-import tw.nekomimi.nekogram.NekoConfig;
 import xyz.nextalone.nagram.helper.LocalStarsHelper;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BackDrawable;
@@ -426,10 +425,9 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
     }
 
     private long getDisplayedStarsBalance() {
-        if (NekoConfig.huanghunLocalStars.Long() >= 0) {
-            return LocalStarsHelper.getBalance();
-        }
-        return StarsController.getInstance(currentAccount).getBalance().amount;
+        // Huanghun local Stars are per-account; always show this account's
+        // local balance instead of the server balance.
+        return LocalStarsHelper.getBalance(currentAccount);
     }
 
     private void updateBalance() {
@@ -885,14 +883,8 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             boolean loading;
             long balance;
             if (dialogId == UserConfig.getInstance(currentAccount).getClientUserId()) {
-                final long localBalance = LocalStarsHelper.getBalance();
-                if (NekoConfig.huanghunLocalStars.Long() >= 0) {
-                    loading = false;
-                    balance = localBalance;
-                } else {
-                    loading = !c.balanceAvailable();
-                    balance = c.getBalance().amount;
-                }
+                loading = false;
+                balance = LocalStarsHelper.getBalance(currentAccount);
 
                 if (tc != null) {
                     loading |= !tc.balanceAvailable();
@@ -2521,7 +2513,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
         @Override
         public void show() {
-            long balance = LocalStarsHelper.getBalance();
+            long balance = LocalStarsHelper.getBalance(currentAccount);
             BaseFragment lastFragment = LaunchActivity.getLastFragment();
             if (lastFragment instanceof ChatActivity) {
                 ChatActivity chatActivity = (ChatActivity) lastFragment;
@@ -2680,7 +2672,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                 if (adapter != null) {
                     adapter.update(true);
                 }
-                long balance = LocalStarsHelper.getBalance();
+                long balance = LocalStarsHelper.getBalance(currentAccount);
                 headerView.titleView.setText(formatPluralStringComma("StarsNeededTitle", (int) (starsNeeded - balance)));
                 if (actionBar != null) {
                     actionBar.setTitle(getTitle());
@@ -2706,7 +2698,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             }
 
 
-            long balance = LocalStarsHelper.getBalance();
+            long balance = LocalStarsHelper.getBalance(currentAccount);
             if (balance >= starsNeeded) {
                 if (whenPurchased != null) {
                     whenPurchased.run();
@@ -2788,7 +2780,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             this.starsNeeded = starsNeeded;
             headerView = new HeaderView(context, currentAccount, resourcesProvider);
 
-            long balance = LocalStarsHelper.getBalance();
+            long balance = LocalStarsHelper.getBalance(currentAccount);
             headerView.titleView.setText(formatPluralString("StarsNeededTitle", (int) Math.max(0, starsNeeded - balance)));
             String stringRes;
             if (type == TYPE_SUBSCRIPTION_BUY) {

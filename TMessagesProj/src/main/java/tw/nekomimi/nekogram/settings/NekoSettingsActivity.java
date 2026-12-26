@@ -73,7 +73,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private static final int MENU_SYNC = 2;
 
     private int everydayHeaderRow, everydayEndRow;
-    private int featureDirectoryRow, generalRow, chatRow, translatorRow, wallpaperRow, petRow;
+    private int featureDirectoryRow, generalRow, chatRow, translatorRow, wallpaperRow, appleRow, petRow;
     private int automationHeaderRow, automationEndRow;
     private int attentionRow, signInRow, activeRow, comebackRow;
     private int mediaHeaderRow, mediaEndRow;
@@ -94,6 +94,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         chatRow = addRow();
         translatorRow = addRow();
         wallpaperRow = addRow();
+        appleRow = addRow();
         petRow = addRow();
         everydayEndRow = addRow();
 
@@ -387,6 +388,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             presentFragment(new NekoExtensionsActivity(NekoExtensionsActivity.Section.BLOCK));
         } else if (position == cleanupRow) {
             presentFragment(new NekoExtensionsActivity(NekoExtensionsActivity.Section.CLEANUP));
+        } else if (position == appleRow) {
+            presentFragment(new HuanghunAppleStyleActivity());
         } else if (position == petRow) {
             presentFragment(new NekoPetActivity());
         } else if (position == goodbyeRow) {
@@ -473,6 +476,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                         title = R.string.PasscodeNeko; description = R.string.HuanghunCategoryDescPasscode; icon = R.drawable.msg_permissions;
                     } else if (position == experimentRow) {
                         title = R.string.Experimental; description = R.string.HuanghunCategoryDescExperimental; icon = R.drawable.msg_fave;
+                    } else if (position == appleRow) {
+                        title = R.string.hfd_apple; description = R.string.hfd_apple_desc; icon = R.drawable.msg_theme;
                     } else if (position == petRow) {
                         title = R.string.HuanghunPet; description = R.string.HuanghunCategoryDescPet; icon = R.drawable.msg_emoji_cat_solar;
                     } else if (position == attentionRow) {
@@ -547,6 +552,9 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             @Override
             public void didSelectFiles(DocumentSelectActivity activity, ArrayList<String> files, String caption, boolean notify, int scheduleDate) {
                 activity.finishFragment();
+                if (files == null || files.isEmpty() || files.get(0) == null || files.get(0).trim().isEmpty()) {
+                    return;
+                }
                 SettingsBackupHelper.importSettings(parent, new File(files.get(0)));
             }
 
@@ -580,21 +588,23 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                 File cacheDir = AndroidUtilities.getCacheDir();
                 String tempFile = UUID.randomUUID().toString().replace("-", "") + ".nekox-settings.json";
                 File file = new File(cacheDir.getPath(), tempFile);
-                try {
-                    final InputStream inputStream = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri);
+                boolean copied = false;
+                try (InputStream inputStream = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
                     if (inputStream != null) {
-                        OutputStream outputStream = new FileOutputStream(file);
-                        final byte[] buffer = new byte[4 * 1024];
-                        int read;
-                        while ((read = inputStream.read(buffer)) != -1) {
-                            outputStream.write(buffer, 0, read);
+                        try (OutputStream outputStream = new FileOutputStream(file)) {
+                            final byte[] buffer = new byte[4 * 1024];
+                            int read;
+                            while ((read = inputStream.read(buffer)) != -1) {
+                                outputStream.write(buffer, 0, read);
+                            }
+                            outputStream.flush();
                         }
-                        inputStream.close();
-                        outputStream.flush();
-                        outputStream.close();
-                        SettingsBackupHelper.importSettings(getParentActivity(), file);
+                        copied = true;
                     }
                 } catch (Exception ignore) {
+                }
+                if (copied) {
+                    SettingsBackupHelper.importSettings(getParentActivity(), file);
                 }
             }
             super.onActivityResultFragment(requestCode, resultCode, data);

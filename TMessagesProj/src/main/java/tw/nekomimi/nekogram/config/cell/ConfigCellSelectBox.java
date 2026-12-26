@@ -43,7 +43,7 @@ public class ConfigCellSelectBox extends AbstractConfigCell implements WithBindC
             case null, default -> this.selectList = null;
         }
         this.selectValues = selectValues;
-        title = getString(this.key);
+        title = resolveTitle(this.key);
         this.onClickCustom = customOnClick;
     }
 

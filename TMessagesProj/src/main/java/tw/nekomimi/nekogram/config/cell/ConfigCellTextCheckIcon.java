@@ -47,7 +47,7 @@ public class ConfigCellTextCheckIcon extends AbstractConfigCell implements WithB
             key1 = bindConfig.getKey();
         }
         this.key = key1;
-        this.title = customTitle == null ? getString(this.key) : customTitle;
+        this.title = resolveTitle(this.key, customTitle);
         this.value = value;
         this.resId = resId;
         this.divider = divider;

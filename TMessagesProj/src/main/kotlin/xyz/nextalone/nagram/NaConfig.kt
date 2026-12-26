@@ -356,7 +356,10 @@ object NaConfig {
         addConfig(
             "CenterActionBarTitle",
             ConfigItem.configTypeBool,
-            false
+            // Must agree with centerActionBarTitleType's default (1 = always on):
+            // consumers require both, and the settings page forces the type to 0
+            // when this bool is false, which used to silently kill the default.
+            true
         )
     val showQuickReplyInBotCommands =
         addConfig(

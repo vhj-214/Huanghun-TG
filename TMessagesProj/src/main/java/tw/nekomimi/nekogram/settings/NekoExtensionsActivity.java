@@ -316,8 +316,8 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         if (position == localEditTimeRow) return Boolean.toString(NekoConfig.huanghunLocalEditTime.Bool());
         if (position == localEditAvatarRow) return Boolean.toString(NekoConfig.huanghunLocalEditAvatar.Bool());
         if (position == localEditBioRow) return Boolean.toString(NekoConfig.huanghunLocalEditBio.Bool());
-        if (position == localStarsRow) return Long.toString(LocalStarsHelper.getBalance());
-        if (position == localGramRow) return Long.toString(LocalGramHelper.getBalance());
+        if (position == localStarsRow) return Long.toString(LocalStarsHelper.getBalance(currentAccount));
+        if (position == localGramRow) return Long.toString(LocalGramHelper.getBalance(currentAccount));
         if (position == builtinCameraRow) return Boolean.toString(NekoConfig.huanghunBuiltinCameraEnabled.Bool());
         if (position == builtinVideoSoundRow) return Boolean.toString(NekoConfig.huanghunBuiltinVideoSound.Bool());
         if (position == builtinRoundVideoRow) return Boolean.toString(NekoConfig.huanghunBuiltinRoundVideo.Bool());
@@ -819,7 +819,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         input.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         input.setHint("例如：1000");
-        input.setText(String.valueOf(NekoConfig.huanghunLocalStars.Long()));
+        input.setText(String.valueOf(LocalStarsHelper.getBalance(currentAccount)));
         showDialog(new AlertDialog.Builder(context, resourceProvider)
                 .setTitle("定义星星数量")
                 .setMessage("这里只修改当前账号的本地虚拟星星余额，仅用于本地购买测试，无法真实购买、充值或扣款。")
@@ -846,7 +846,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         input.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         input.setHint("例如：100");
-        input.setText(String.valueOf(NekoConfig.huanghunLocalGram.Long()));
+        input.setText(String.valueOf(LocalGramHelper.getBalance(currentAccount)));
         showDialog(new AlertDialog.Builder(context, resourceProvider)
                 .setTitle("定义我的 Gram")
                 .setMessage("设置当前账号的本地 Gram 余额。购买需要 Gram 的礼物时只从此余额扣除，不会发起真实支付。")
@@ -1465,9 +1465,9 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                     int taskCount = HuanghunSignInHelper.getTasks(currentAccount).size();
                     cell.setTextAndValue("自动签到函数", taskCount == 0 ? "未设定" : "已设定 " + taskCount + " 个目标", true);
                 } else if (position == localStarsRow) {
-                    cell.setTextAndValue("定义星星数量", String.valueOf(NekoConfig.huanghunLocalStars.Long()) + " 颗（仅本地测试）", true);
+                    cell.setTextAndValue("定义星星数量", "当前账号 " + LocalStarsHelper.getBalance(currentAccount) + " 颗（仅本地测试）", true);
                 } else if (position == localGramRow) {
-                    cell.setTextAndValue("定义我的 Gram", String.valueOf(NekoConfig.huanghunLocalGram.Long()) + " Gram（仅本地测试）", true);
+                    cell.setTextAndValue("定义我的 Gram", "当前账号 " + LocalGramHelper.getBalance(currentAccount) + " Gram（仅本地测试）", true);
                 } else if (position == localClearGiftsRow) {
                     cell.setTextAndValue("清空本地虚拟礼物", LocalProfileGiftHelper.getCurrentMountedGiftSummary(), true);
                 } else if (position == selectBuiltinVideosRow) {

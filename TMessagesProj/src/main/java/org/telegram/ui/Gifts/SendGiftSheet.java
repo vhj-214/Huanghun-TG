@@ -656,7 +656,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
                 button.setSubText(null, animated);
             }
         } else if (starGift != null) {
-            final long balance = LocalStarsHelper.getBalance();
+            final long balance = LocalStarsHelper.getBalance(currentAccount);
             final long price = this.starGift.stars + (upgrade ? this.starGift.upgrade_stars : 0) + (TextUtils.isEmpty(messageEdit.getText()) ? 0 : send_paid_messages_stars);
             button.setText(StarsIntroActivity.replaceStars(LocaleController.formatPluralStringComma(self ? "Gift2SendSelf" : "Gift2Send", (int) price), cachedStarSpan), animated);
             if (price > balance) {
@@ -1080,7 +1080,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             }
             if (premiumTier != null && premiumTier.isStarsPaymentAvailable()) {
                 items.add(UItem.asCheck(3, StarsIntroActivity.replaceStarsWithPlain(formatString(R.string.Gift2MessageStars, (int) premiumTier.getStarsPrice()), .78f)).setChecked(useStars));
-                final long balance = LocalStarsHelper.getBalance();
+                final long balance = LocalStarsHelper.getBalance(currentAccount);
                 SpannableStringBuilder boldBalance = new SpannableStringBuilder(LocaleController.formatNumber(balance, ','));
                 boldBalance.setSpan(new TypefaceSpan(AndroidUtilities.bold()), 0, boldBalance.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 items.add(UItem.asShadow(-7, TextUtils.concat(

@@ -122,4 +122,8 @@
     <string name="hfd_backup_desc">Open the settings home to choose an action</string>
     <string name="hfd_cleanup">Account cleanup</string>
     <string name="hfd_cleanup_desc">Open cleanup options; nothing runs here</string>
+    <string name="hfd_apple">Apple style</string>
+    <string name="hfd_apple_desc">Apple-style chat top bar and input bar</string>
+    <string name="hfd_apple_basic">Apple basic style</string>
+    <string name="hfd_apple_basic_info">When on, the chat top bar and bottom input bar use the iOS Telegram rounded frosted-glass capsule style; turning it off restores the previous style. Re-enter a chat to apply.</string>
 </resources>

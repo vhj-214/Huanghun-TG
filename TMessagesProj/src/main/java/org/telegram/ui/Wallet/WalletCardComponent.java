@@ -711,8 +711,12 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
         if (!TextUtils.isEmpty(profileCard.address)) {
             setCardNumber(formatAddress(profileCard.address.toUpperCase(Locale.ROOT)));
         }
-        setCardBalance(account, profileCard.balance);
-        final CharSequence currency = GramWallet.getInstance(account).formatCurrency(profileCard.balance);
+        // Own profile card shows chain + local merged, same as the wallet page;
+        // another user's card keeps their public chain balance only.
+        final boolean self = user != null && user.id == org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
+        final long balance = self ? WalletLocalLedger.mergedBalance(account, profileCard.balance) : profileCard.balance;
+        setCardBalance(account, balance);
+        final CharSequence currency = GramWallet.getInstance(account).formatCurrency(balance);
         if (!TextUtils.isEmpty(currency)) {
             usdBalanceView.setText(currency, false);
         }
