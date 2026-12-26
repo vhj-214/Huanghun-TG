@@ -277,7 +277,13 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
     implementation "androidx.media3:media3-decoder-ffmpeg:$media3Version"
     implementation "androidx.media3:media3-session:$media3Version"
-    api project(':TMessagesProj_Modules:webrtc')
+    // NOTE: do not depend on ':TMessagesProj_Modules:webrtc' here. The app
+    // sources already contain the fork's org.webrtc copy (with VoIP
+    // customizations such as VideoSink.setParentSink and the background
+    // EglRenderer surface); adding the module duplicates 163 classes and
+    // minifyStagingWithR8 fails with "Type org.webrtc.VideoSink is defined
+    // multiple times". Re-add only after migrating the app VoIP code to the
+    // module API and deleting the in-app copy.
     implementation 'com.neovisionaries:nv-websocket-client:2.14'
     implementation platform('com.google.firebase:firebase-bom:34.19.0')
     implementation 'com.google.firebase:firebase-pnv'

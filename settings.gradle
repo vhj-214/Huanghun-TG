@@ -28,7 +28,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "Huanghun"
 include ':TMessagesProj'
-include ':TMessagesProj_Modules:webrtc'
+// ':TMessagesProj_Modules:webrtc' intentionally not included: it duplicates
+// the in-app org.webrtc sources and breaks R8 (see TMessagesProj/build.gradle).
 
 // Use Telegram's pinned Media3 fork for RTMP, PiP and recorder previews.
 // Its dependency substitution keeps androidx.media3 versions aligned.

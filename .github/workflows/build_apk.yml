@@ -109,7 +109,9 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
       - name: Build with Gradle
-        run: ./gradlew :TMessagesProj:assembleStaging --no-daemon --parallel --build-cache
+        # Exclude the Crashlytics mapping upload: it needs network access to
+        # Firebase and must not fail an otherwise successful APK build.
+        run: ./gradlew :TMessagesProj:assembleStaging -x :TMessagesProj:uploadCrashlyticsMappingFileStaging --no-daemon --parallel --build-cache
       - name: Apply compatible APK signatures
         shell: bash
         run: |
