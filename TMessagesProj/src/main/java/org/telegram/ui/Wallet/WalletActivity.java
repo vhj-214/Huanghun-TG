@@ -316,8 +316,12 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     @Override
     protected void onViewCreated(View view) {
         super.onViewCreated(view);
-        if (simpleActionBar != null && simpleActionBar.getParent() == view) {
-            final FrameLayout container = (FrameLayout) view;
+        if (simpleActionBar != null && simpleActionBar.getParent() instanceof FrameLayout) {
+            // Huanghun: parent may be the nested root or the content view
+            // depending on attach order; either way the glass header must
+            // be installed (the old parent==view check could skip it and
+            // leave the grey bar).
+            final FrameLayout container = (FrameLayout) simpleActionBar.getParent();
             listTopOverlay = new View(view.getContext());
             listTopOverlay.setOutlineProvider(null);
             listTopOverlay.setTranslationZ(dp(HEADER_Z_DP));
@@ -392,7 +396,14 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         nestedLayout.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         fragmentView = nestedLayout;
         // the simple glass screen: the list, the card and the history scroll under the glass header
-        ThemeBind.backgroundColor(nestedLayout, Theme.key_windowBackgroundGray, getResourceProvider());
+        // Huanghun: the header stayed a grey bar because the root painted
+        // windowBackgroundGray and the wallpaper image was not drawn behind
+        // the top bars. Paint the wallpaper on the root too and let it show
+        // through the header (independent of the global glass flag).
+        updateWalletWallpaper(nestedLayout);
+        if (contentView != null) {
+            contentView.setDrawBackgroundBehindTopBars(true);
+        }
         simpleActionBar.setClipChildren(false);
         simpleActionBar.setClipToPadding(false);
 
@@ -2332,7 +2343,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             emptyBalancePromptDone = true;
         }
         showChoiceSheet(getContext(), getResourceProvider(),
-                "新号无余额他不会加载出来请添加余额",
+                "无余额的时候刷新不出来请添加余额",
                 LocaleController.getString(R.string.WalletOfficialTopUp),
                 () -> openWalletQRAlert(getContext(), currentAccount, getResourceProvider()),
                 LocaleController.getString(R.string.WalletLocalTopUp),
@@ -4413,9 +4424,32 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         }
     }
 
+    /** Huanghun: whole-page wallpaper so the glass header shows it through. */
+    private void updateWalletWallpaper(SizeNotifierFrameLayout root) {
+        if (root == null) return;
+        root.setDrawBackgroundBehindTopBars(true);
+        android.graphics.drawable.Drawable wallpaper = Theme.getCachedWallpaper();
+        root.setBackgroundImage(wallpaper, Theme.isWallpaperMotion());
+        root.setBackgroundColor(wallpaper != null
+                ? Color.TRANSPARENT
+                : getThemedColor(Theme.key_windowBackgroundGray));
+        root.invalidate();
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        if (fragmentView instanceof SizeNotifierFrameLayout) {
+            updateWalletWallpaper((SizeNotifierFrameLayout) fragmentView);
+        }
+        if (contentView != null) {
+            contentView.setDrawBackgroundBehindTopBars(true);
+            android.graphics.drawable.Drawable wallpaper = Theme.getCachedWallpaper();
+            contentView.setBackgroundImage(wallpaper, Theme.isWallpaperMotion());
+            contentView.setBackgroundColor(wallpaper != null
+                    ? Color.TRANSPARENT
+                    : getThemedColor(Theme.key_windowBackgroundGray));
+        }
         if (simpleActionBar != null) {
             simpleActionBar.post(this::attachBalanceOverlay);
         }
