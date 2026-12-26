@@ -71,7 +71,6 @@
     <string name="MediaViewerMenuItemSetProfilePhoto">Set as Profile Photo</string>
     <string name="MediaViewerMenuItemScanQRCode">Scan QR Code</string>
     <string name="TranscribeProvider">Transcription Provider</string>
-    <string name="ShowIdAndDc">Show ID and DC</string>
     <string name="LlmProviderGroqKey">Groq API Key</string>
     <string name="LlmProviderDeepSeekKey">DeepSeek API Key</string>
     <string name="LlmProviderXAIKey">xAI API Key</string>

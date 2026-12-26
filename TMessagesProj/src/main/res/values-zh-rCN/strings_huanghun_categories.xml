@@ -71,7 +71,6 @@
     <string name="MediaViewerMenuItemSetProfilePhoto">设为头像</string>
     <string name="MediaViewerMenuItemScanQRCode">扫描二维码</string>
     <string name="TranscribeProvider">转写服务商</string>
-    <string name="ShowIdAndDc">显示 ID 和 DC</string>
     <string name="LlmProviderGroqKey">Groq API 密钥</string>
     <string name="LlmProviderDeepSeekKey">DeepSeek API 密钥</string>
     <string name="LlmProviderXAIKey">xAI API 密钥</string>
