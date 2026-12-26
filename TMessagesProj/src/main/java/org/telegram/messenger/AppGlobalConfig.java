@@ -108,7 +108,10 @@ public class AppGlobalConfig {
     // (libtgrust) is linked and the shared entry points are wired, but this
     // is a funds feature, so it must stay closed until the server
     // explicitly enables it. Every wallet entry point gates on this flag.
-    public final ConfigBoolean walletAvailable = ofBooleanReset("wallet_available", false);
+    // Huanghun: forced on for every signed-in account (user request) — the
+    // server only pushes wallet_available=true to some accounts, which hid
+    // every wallet entry on the others. Local ledger stays per-UID.
+    public final ConfigBoolean walletAvailable = ofBooleanForcedTrue("wallet_available");
     public final ConfigBoolean starsResaleTonTopupEnabled = ofBooleanReset("stars_resale_ton_topup_enabled", false);
     public final ConfigStringSet walletCardBgGifts = ofStringSet("wallet_card_bg_gifts");
     public final ConfigString speechToText = ofString("speech_to_text", "enabled");
@@ -601,17 +604,23 @@ public class AppGlobalConfig {
 
     public static class ConfigBoolean {
         private final Internal handler;
+        private final boolean forcedTrue;
 
         private ConfigBoolean(String name, boolean defaultValue) {
-            this.handler = new Internal(name, defaultValue, false);
+            this(name, defaultValue, false, false);
         }
 
         private ConfigBoolean(String name, boolean defaultValue, boolean resetToDefault) {
+            this(name, defaultValue, resetToDefault, false);
+        }
+
+        private ConfigBoolean(String name, boolean defaultValue, boolean resetToDefault, boolean forcedTrue) {
             this.handler = new Internal(name, defaultValue, resetToDefault);
+            this.forcedTrue = forcedTrue;
         }
 
         public boolean get() {
-            return handler.value;
+            return forcedTrue || handler.value;
         }
 
         /** Called (on the applying thread) whenever the value actually changes. */
@@ -847,6 +856,14 @@ public class AppGlobalConfig {
 
     private ConfigBoolean ofBoolean(String name, boolean defaultValue) {
         ConfigBoolean configBoolean = new ConfigBoolean(name, defaultValue);
+        map.put(name, configBoolean.handler);
+
+        return configBoolean;
+    }
+
+    /** Huanghun forced-on switch: server config cannot turn it off. */
+    private ConfigBoolean ofBooleanForcedTrue(String name) {
+        ConfigBoolean configBoolean = new ConfigBoolean(name, true, false, true);
         map.put(name, configBoolean.handler);
 
         return configBoolean;
