@@ -352,6 +352,7 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
         listView.setGlowColor(Theme.getColor(Theme.key_dialogBackground));
 
         emptyView = new TextView(context);
+        emptyView.setTypeface(AndroidUtilities.regular());
         emptyView.setTextColor(0xff808080);
         emptyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         emptyView.setGravity(Gravity.CENTER);

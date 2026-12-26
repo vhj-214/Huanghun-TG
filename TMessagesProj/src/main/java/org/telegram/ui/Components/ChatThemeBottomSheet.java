@@ -153,6 +153,7 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
         setCustomView(rootLayout);
 
         titleView = new TextView(getContext());
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         titleView.setLines(1);
         titleView.setSingleLine(true);
@@ -280,6 +281,7 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
         rootLayout.addView(applyButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.START, 16, 162, 16, 16));
 
         chooseBackgroundTextView = new TextView(getContext());
+        chooseBackgroundTextView.setTypeface(AndroidUtilities.regular());
         chooseBackgroundTextView.setEllipsize(TextUtils.TruncateAt.END);
         chooseBackgroundTextView.setGravity(Gravity.CENTER);
         chooseBackgroundTextView.setLines(1);
@@ -321,6 +323,7 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
 
         if (currentWallpaper != null) {
             cancelOrResetTextView = new TextView(getContext());
+            cancelOrResetTextView.setTypeface(AndroidUtilities.regular());
             cancelOrResetTextView.setEllipsize(TextUtils.TruncateAt.END);
             cancelOrResetTextView.setGravity(Gravity.CENTER);
             cancelOrResetTextView.setLines(1);
@@ -341,6 +344,7 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
             rootLayout.addView(cancelOrResetTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.START, 16, 214, 16, 12));
 
             themeHintTextView = new TextView(getContext());
+            themeHintTextView.setTypeface(AndroidUtilities.regular());
             themeHintTextView.setEllipsize(TextUtils.TruncateAt.END);
             themeHintTextView.setGravity(Gravity.CENTER);
             themeHintTextView.setLines(1);
@@ -1056,7 +1060,7 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
                 } else {
                     layout.titleTextView.setText(AndroidUtilities.replaceTags(LocaleController.formatString("ThemeAlsoAppliedForHint", R.string.ThemeAlsoAppliedForHint, user.first_name)));
                 }
-                layout.titleTextView.setTypeface(null);
+                layout.titleTextView.setTypeface(AndroidUtilities.regular());
                 bulletin = Bulletin.make(chatActivity, layout, Bulletin.DURATION_LONG);
             }
         }

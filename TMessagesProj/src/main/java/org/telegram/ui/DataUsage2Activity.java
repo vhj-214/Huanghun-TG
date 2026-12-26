@@ -909,6 +909,7 @@ public class DataUsage2Activity extends BaseFragment {
             super(context);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setGravity(Gravity.CENTER);
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
@@ -1003,6 +1004,7 @@ public class DataUsage2Activity extends BaseFragment {
             linearLayout2.setWeightSum(2);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             textView.setEllipsize(TextUtils.TruncateAt.END);
@@ -1025,6 +1027,7 @@ public class DataUsage2Activity extends BaseFragment {
             }
 
             valueTextView = new TextView(context);
+            valueTextView.setTypeface(AndroidUtilities.regular());
             valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             valueTextView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText2));
             valueTextView.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);

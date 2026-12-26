@@ -3128,7 +3128,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
                 titleTextView.setTranslationX(0);
                 setChat((TLRPC.Chat) object, 0);
             } else if (object instanceof String) {
-                titleTextView.setTypeface(null);
+                titleTextView.setTypeface(AndroidUtilities.regular());
                 titleTextView.setTranslationX(-dp(52) * (LocaleController.isRTL ? -1 : 1));
                 titleTextView.setText((String) object);
             }
@@ -3387,6 +3387,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
             addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 27, 16, 27, withSubtitle ? 4 : 13));
 
             subtitleTextView = new TextView(context);
+            subtitleTextView.setTypeface(AndroidUtilities.regular());
             subtitleTextView.setTextColor(Theme.getColor(Theme.key_dialogTextGray2, resourcesProvider));
             subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             if (withSubtitle) {

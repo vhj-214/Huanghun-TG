@@ -53,6 +53,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.URLSpanReplacement;
 
 import java.util.ArrayList;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class IdenticonActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
@@ -156,7 +157,7 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
         codeTextView = new TextView(context);
         codeTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4));
         codeTextView.setGravity(Gravity.CENTER);
-        codeTextView.setTypeface(Typeface.MONOSPACE);
+        codeTextView.setTypeface(TypefaceHelper.monospace());
         codeTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         /*codeTextView.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -169,6 +170,7 @@ public class IdenticonActivity extends BaseFragment implements NotificationCente
         linearLayout1.addView(codeTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4));
         textView.setLinkTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteLinkText));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);

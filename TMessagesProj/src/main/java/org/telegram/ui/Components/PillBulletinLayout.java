@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.messenger.AndroidUtilities;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -48,6 +50,7 @@ public class PillBulletinLayout extends Bulletin.Layout {
         image.setColorFilter(Color.WHITE);
         content.addView(image, LayoutHelper.createLinear(24, 24));
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Color.WHITE);
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         textView.setGravity(Gravity.CENTER_VERTICAL);

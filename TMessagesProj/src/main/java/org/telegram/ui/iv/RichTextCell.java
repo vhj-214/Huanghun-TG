@@ -43,6 +43,7 @@ import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
 
 import java.util.ArrayList;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class RichTextCell extends FrameLayout implements Theme.Colorable, TextSelectionHelper.ArticleSelectableView {
 
@@ -121,6 +122,7 @@ public class RichTextCell extends FrameLayout implements Theme.Colorable, TextSe
         row.addView(indentSpacer, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         bullet = new TextView(context);
+        bullet.setTypeface(AndroidUtilities.regular());
         bullet.setGravity(Gravity.CENTER);
         bullet.setIncludeFontPadding(false);
         bullet.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -398,6 +400,7 @@ public class RichTextCell extends FrameLayout implements Theme.Colorable, TextSe
             addView(languageButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.TOP, 0, -15, -5, 0));
 
             languageButtonText = new TextView(getContext());
+            languageButtonText.setTypeface(AndroidUtilities.regular());
             languageButtonText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             languageButtonText.setGravity(Gravity.CENTER);
             languageButton.addView(languageButtonText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
@@ -787,7 +790,7 @@ public class RichTextCell extends FrameLayout implements Theme.Colorable, TextSe
             editText.setSoftEnterNewline(false);
             editText.setGravity(Gravity.TOP | Gravity.START);
             editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, baseSize);
-            editText.setTypeface(Typeface.MONOSPACE);
+            editText.setTypeface(TypefaceHelper.monospace());
             editText.setAccentHint(false);
         } else if (block instanceof TL_iv.pageBlockBlockquote) {
             editText.setInputType(
@@ -800,7 +803,7 @@ public class RichTextCell extends FrameLayout implements Theme.Colorable, TextSe
             editText.setGravity(Gravity.TOP | Gravity.START);
             setPadding(dp(16 + 12), dp(6 + 8), dp(16 + 8), dp(8));
             editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, baseSize);
-            editText.setTypeface(null);
+            editText.setTypeface(AndroidUtilities.regular());
             editText.setAccentHint(true);
         } else if (block instanceof TL_iv.pageBlockPullquote) {
             editText.setInputType(
@@ -846,11 +849,11 @@ public class RichTextCell extends FrameLayout implements Theme.Colorable, TextSe
                 editText.setTypeface(AndroidUtilities.getTypeface("fonts/mw_bold.ttf"));
             } else if (block instanceof TL_iv.pageBlockFooter) {
                 editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, baseSize - 2);
-                editText.setTypeface(null);
+                editText.setTypeface(AndroidUtilities.regular());
                 editText.setTextColorKey(Theme.key_chat_inReplyMessageText);
             } else {
                 editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, baseSize);
-                editText.setTypeface(null);
+                editText.setTypeface(AndroidUtilities.regular());
             }
             editText.setAccentHint(false);
         }

@@ -16,6 +16,7 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.utils.twidget.WidgetAttackRunner;
 import org.telegram.utils.twidget.WidgetConformanceRunner;
 import org.telegram.utils.twidget.WidgetStressRunner;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 /**
  * Development: runs widget-sandbox's automatic conformance set on the chat's widget renderer
@@ -59,6 +60,7 @@ public final class WidgetConformanceActivity extends Activity {
             return;
         }
         log = new TextView(this);
+        log.setTypeface(AndroidUtilities.regular());
         start(getIntent());
     }
 
@@ -120,7 +122,7 @@ public final class WidgetConformanceActivity extends Activity {
 
     private void start(android.content.Intent intent) {
         if (scroll == null) {
-            log.setTypeface(Typeface.MONOSPACE);
+            log.setTypeface(TypefaceHelper.monospace());
             log.setTextSize(11);
             int pad = AndroidUtilities.dp(12);
             log.setPadding(pad, pad, pad, pad);

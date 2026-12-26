@@ -39,6 +39,7 @@ import org.telegram.utils.code.highlight.CodeHighlighting;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Stack;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 /**
  * [NEWS-RICH] The expanded News post's text, drawn as a chat message's (ChatMessageCell): quotes in the channel's colour,
@@ -246,7 +247,7 @@ public class FeedPostTextView extends LinkSpanDrawable.LinksTextView {
         // The size CodeHighlighting.Span draws at, measured too (it only draws it).
         private void apply(TextPaint tp) {
             tp.setTextSize(dp(SharedConfig.fontSize - code.decrementSize));
-            tp.setTypeface(Typeface.MONOSPACE);
+            tp.setTypeface(TypefaceHelper.monospace());
         }
 
         @Override public void updateMeasureState(@NonNull TextPaint tp) {

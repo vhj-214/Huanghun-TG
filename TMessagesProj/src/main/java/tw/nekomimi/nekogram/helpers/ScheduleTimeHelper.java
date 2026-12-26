@@ -92,6 +92,7 @@ public final class ScheduleTimeHelper {
         quickScheduleHeader.addView(quickScheduleTitle, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
 
         final TextView quickScheduleValue = new TextView(context);
+        quickScheduleValue.setTypeface(AndroidUtilities.regular());
         int step = getDefaultScheduleStep(NaConfig.INSTANCE.getDefaultScheduledTime().Int());
         int minutes = getDefaultScheduleMinutes(step);
         quickScheduleValue.setText(formatDefaultScheduleMinutes(minutes));

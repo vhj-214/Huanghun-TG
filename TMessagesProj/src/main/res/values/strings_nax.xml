@@ -398,8 +398,14 @@ Source: %2$s</string>
     <string name="HuanghunBlockNonContacts">Block messages from non-contacts</string>
     <string name="HuanghunBlockKeywords">Keyword management</string>
     <string name="HuanghunBlockKeywordsCount">%1$d keywords configured</string>
-    <string name="HuanghunBlockKeywordsHint">Paste multiple lines. Whitespace, punctuation, and special symbols all split keywords automatically and duplicates are removed.</string>
-    <string name="HuanghunBlockNotice">When enabled, a keyword match in a non-contact private message removes the dialog, clears its messages, and blocks the sender.</string>
+    <string name="HuanghunBlockKeywordsHint">Contains/exact mode splits pasted text on whitespace and punctuation. Regex mode keeps one pattern per line. Exact mode means the whole message equals the keyword.</string>
+    <string name="HuanghunBlockNotice">Per-account local hiding only; server history is kept and restoring brings everything back. The default disposition hides into the blocking box without an official block. A single spammer never hides a whole group; whole-group hiding only targets category groups whose title/about match, and can be restored or whitelisted.</string>
+    <string name="HuanghunBlockBox">Blocking box</string>
+    <string name="HuanghunBlockCategory">Category lexicon</string>
+    <string name="HuanghunBlockBlacklist">Local blacklist</string>
+    <string name="HuanghunBlockWhitelist">Whitelisted users</string>
+    <string name="HuanghunBlockHiddenDialogs">Hidden groups/channels</string>
+    <string name="HuanghunBlockDisposition">Hit disposition</string>
     <string name="HuanghunCleanupConfirmTitle">Confirm cleanup</string>
     <string name="HuanghunCleanupConfirmMessage">This action cannot be undone. Type “清除” to confirm.</string>
     <string name="HuanghunCleanupConfirmAction">Confirm cleanup</string>

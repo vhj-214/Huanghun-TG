@@ -388,6 +388,7 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         viewGroup.addView(imageView);
 
         titleTextView = new TextView(context);
+        titleTextView.setTypeface(AndroidUtilities.regular());
         titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         titleTextView.setPadding(AndroidUtilities.dp(32), 0, AndroidUtilities.dp(32), 0);
@@ -395,6 +396,7 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         viewGroup.addView(titleTextView);
 
         subtitleTextView = new TextView(context);
+        subtitleTextView.setTypeface(AndroidUtilities.regular());
         subtitleTextView.setTextColor(Theme.getColor(currentType == ACTION_TYPE_CHANGE_PHONE_NUMBER ? Theme.key_featuredStickers_addButton : Theme.key_windowBackgroundWhiteBlackText));
         subtitleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -405,6 +407,7 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         viewGroup.addView(subtitleTextView);
 
         descriptionText = new TextView(context);
+        descriptionText.setTypeface(AndroidUtilities.regular());
         descriptionText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
         descriptionText.setGravity(Gravity.CENTER_HORIZONTAL);
         descriptionText.setLineSpacing(AndroidUtilities.dp(2), 1);
@@ -436,6 +439,7 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
                 descriptionLines[a * 2].setTypeface(AndroidUtilities.bold());
 
                 descriptionLines[a * 2 + 1] = new TextView(context);
+                descriptionLines[a * 2 + 1].setTypeface(AndroidUtilities.regular());
                 descriptionLines[a * 2 + 1].setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                 descriptionLines[a * 2 + 1].setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
                 descriptionLines[a * 2 + 1].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -472,6 +476,7 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
         }
 
         descriptionText2 = new TextView(context);
+        descriptionText2.setTypeface(AndroidUtilities.regular());
         descriptionText2.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
         descriptionText2.setGravity(Gravity.CENTER_HORIZONTAL);
         descriptionText2.setLineSpacing(AndroidUtilities.dp(2), 1);

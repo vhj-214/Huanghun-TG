@@ -83,6 +83,7 @@ import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.utils.glass.GlassEngine;
 
 import java.util.ArrayList;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     private final static boolean AVOID_SYSTEM_CUTOUT_FULLSCREEN = false;
@@ -1739,6 +1740,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         } else {
             super.show();
         }
+        TypefaceHelper.applyToViewTree(containerView);
         setShowing(true);
         if (focusable) {
             getWindow().setSoftInputMode(focusableSoftInputMode);

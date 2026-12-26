@@ -44,6 +44,7 @@ public class JoinCallByUrlAlert extends BottomSheet {
             addView(background, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, 0, 16, 16, 16, 16));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setLines(1);
             textView.setSingleLine(true);
             textView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -89,6 +90,7 @@ public class JoinCallByUrlAlert extends BottomSheet {
         linearLayout.addView(percentTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 17, 24, 17, 0));
 
         TextView infoTextView = new TextView(context);
+        infoTextView.setTypeface(AndroidUtilities.regular());
         infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         infoTextView.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
         infoTextView.setGravity(Gravity.CENTER_HORIZONTAL);

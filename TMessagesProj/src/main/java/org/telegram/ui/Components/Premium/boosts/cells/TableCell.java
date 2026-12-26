@@ -284,6 +284,7 @@ public class TableCell extends FrameLayout {
             textView.setLinkTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteLinkText, resourcesProvider));
         } else {
             textView = new TextView(getContext());
+            textView.setTypeface(AndroidUtilities.regular());
         }
 
         textView.setTextColor(Theme.getColor(blueColor ? Theme.key_dialogTextBlue : Theme.key_dialogTextBlack, resourcesProvider));

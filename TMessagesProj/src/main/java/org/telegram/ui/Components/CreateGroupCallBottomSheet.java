@@ -94,6 +94,7 @@ public class CreateGroupCallBottomSheet extends BottomSheetWithRecyclerListView 
         containerView.addView(divider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, CONTAINER_HEIGHT_DP, Gravity.BOTTOM, 0, 0, 0, 0));
 
         TextView startBtn = new TextView(context);
+        startBtn.setTypeface(AndroidUtilities.regular());
         startBtn.setGravity(Gravity.CENTER);
         startBtn.setEllipsize(TextUtils.TruncateAt.END);
         startBtn.setSingleLine(true);
@@ -108,6 +109,7 @@ public class CreateGroupCallBottomSheet extends BottomSheetWithRecyclerListView 
         containerView.addView(startBtn, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 16, 0, 16, 6 + 48 + 6));
 
         TextView scheduleBtn = new TextView(context);
+        scheduleBtn.setTypeface(AndroidUtilities.regular());
         scheduleBtn.setGravity(Gravity.CENTER);
         scheduleBtn.setEllipsize(TextUtils.TruncateAt.END);
         scheduleBtn.setSingleLine(true);
@@ -285,6 +287,7 @@ public class CreateGroupCallBottomSheet extends BottomSheetWithRecyclerListView 
             addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 14, 0, 7));
 
             TextView description = new TextView(context);
+            description.setTypeface(AndroidUtilities.regular());
             description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             description.setGravity(Gravity.CENTER_HORIZONTAL);
             description.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));

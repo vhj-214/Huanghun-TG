@@ -181,6 +181,7 @@ public class CheckBoxCell extends FrameLayout {
         }
 
         valueTextView = new TextView(context);
+        valueTextView.setTypeface(AndroidUtilities.regular());
         valueTextView.setTag(type == TYPE_CHECK_BOX_DEFAULT || type == TYPE_CHECK_BOX_URL ? Theme.key_dialogTextBlue : Theme.key_windowBackgroundWhiteValueText);
         valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         valueTextView.setLines(1);

@@ -1007,6 +1007,7 @@ public class GroupStickersActivity extends BaseFragment implements NotificationC
         public AddEmojiCell(Context context) {
             super(context);
             TextView textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
             textView.setText("t.me/addemoji/");

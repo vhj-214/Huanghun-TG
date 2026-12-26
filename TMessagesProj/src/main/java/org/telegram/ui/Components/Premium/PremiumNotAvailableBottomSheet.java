@@ -29,6 +29,7 @@ public class PremiumNotAvailableBottomSheet extends BottomSheet {
         linearLayout.setOrientation(LinearLayout.VERTICAL);
 
         TextView title = new TextView(context);
+        title.setTypeface(AndroidUtilities.regular());
         title.setGravity(Gravity.START);
         title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -37,12 +38,14 @@ public class PremiumNotAvailableBottomSheet extends BottomSheet {
         linearLayout.addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 21, 16, 21, 0));
 
         TextView description = new TextView(context);
+        description.setTypeface(AndroidUtilities.regular());
         description.setGravity(Gravity.START);
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         description.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         linearLayout.addView(description, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 21, 15, 21, 16));
 
         TextView buttonTextView = new TextView(context);
+        buttonTextView.setTypeface(AndroidUtilities.regular());
         buttonTextView.setPadding(AndroidUtilities.dp(34), 0, AndroidUtilities.dp(34), 0);
         buttonTextView.setGravity(Gravity.CENTER);
         buttonTextView.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));

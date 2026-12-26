@@ -122,6 +122,7 @@ public class HuanghunPrivacyFolderActivity extends BaseFragment {
         heading.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         hero.addView(heading, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 4));
         TextView description = new TextView(context);
+        description.setTypeface(AndroidUtilities.regular());
         description.setText("此文件夹仅保存在本机。输入正确的访问密码后才会显示已保护的聊天。");
         description.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
         description.setTextSize(13);
@@ -131,6 +132,7 @@ public class HuanghunPrivacyFolderActivity extends BaseFragment {
 
         int policy = HuanghunPrivacyFolderHelper.getPolicy(context, account);
         TextView rule = new TextView(context);
+        rule.setTypeface(AndroidUtilities.regular());
         rule.setText("验证规则：" + HuanghunPrivacyFolderHelper.policyHint(policy) + " 连续输错 3 次将锁定 30 分钟。");
         rule.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
         rule.setTextSize(13);
@@ -150,6 +152,7 @@ public class HuanghunPrivacyFolderActivity extends BaseFragment {
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         container.addView(password, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
         TextView status = new TextView(context);
+        status.setTypeface(AndroidUtilities.regular());
         status.setText("密码只在当前设备验证，不会上传或同步。");
         status.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
         status.setTextSize(13);

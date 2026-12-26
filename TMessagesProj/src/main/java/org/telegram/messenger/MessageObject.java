@@ -129,6 +129,7 @@ import java.util.regex.Pattern;
 import me.vkryl.core.BitwiseUtils;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunBubbleStyleHelper;
 import tw.nekomimi.nekogram.filters.ReactionFilter;
 import xyz.nextalone.nagram.NaConfig;
@@ -3919,6 +3920,11 @@ public class MessageObject {
 
     public boolean hasValidReplyMessageObject() {
         if (messageOwner != null && messageOwner.reply_to != null && messageOwner.reply_to.forum_topic && messageOwner.reply_to.reply_to_msg_id == messageOwner.reply_to.reply_to_top_id) {
+            return false;
+        }
+        // Huanghun blocking: a quote of a hidden sender/message is stripped,
+        // while the quoting message itself stays visible.
+        if (replyMessageObject != null && HuanghunBlockHelper.isHiddenMessage(currentAccount, replyMessageObject)) {
             return false;
         }
         return !(replyMessageObject == null || replyMessageObject.messageOwner instanceof TLRPC.TL_messageEmpty || replyMessageObject.messageOwner.action instanceof TLRPC.TL_messageActionHistoryClear || replyMessageObject.messageOwner.action instanceof TLRPC.TL_messageActionTopicCreate);

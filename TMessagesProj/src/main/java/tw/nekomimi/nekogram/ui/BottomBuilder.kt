@@ -269,6 +269,7 @@ class BottomBuilder(val ctx: Context, val needFocus: Boolean = true, val bgColor
                 setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText))
             }
             isSingleLine = true
+            typeface = AndroidUtilities.regular()
             isFocusable = true
             background = null
 

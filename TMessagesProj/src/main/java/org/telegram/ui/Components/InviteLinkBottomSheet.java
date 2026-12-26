@@ -392,6 +392,7 @@ public class InviteLinkBottomSheet extends BottomSheet {
         });
 
         titleTextView = new TextView(context);
+        titleTextView.setTypeface(AndroidUtilities.regular());
         titleTextView.setLines(1);
         titleTextView.setSingleLine(true);
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -1151,6 +1152,7 @@ public class InviteLinkBottomSheet extends BottomSheet {
         public EmptyHintRow(@NonNull Context context) {
             super(context);
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             textView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1193,6 +1195,7 @@ public class InviteLinkBottomSheet extends BottomSheet {
             layout.addView(priceView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT));
 
             periodView = new TextView(context);
+            periodView.setTypeface(AndroidUtilities.regular());
             periodView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
             periodView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             layout.addView(periodView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT, 0, 1, 0, 0));
@@ -1243,6 +1246,7 @@ public class InviteLinkBottomSheet extends BottomSheet {
             addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 72, 9, 0, 0));
 
             subtitleView = new TextView(context);
+            subtitleView.setTypeface(AndroidUtilities.regular());
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 72, 32, 0, 0));
@@ -1332,6 +1336,7 @@ public class InviteLinkBottomSheet extends BottomSheet {
         linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 20, 0, 20, 4));
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setGravity(Gravity.CENTER);
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4, resourcesProvider));
@@ -1344,6 +1349,7 @@ public class InviteLinkBottomSheet extends BottomSheet {
         linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 20, 0, 20, 4));
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setGravity(Gravity.CENTER);
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4, resourcesProvider));

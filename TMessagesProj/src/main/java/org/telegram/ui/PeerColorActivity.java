@@ -918,6 +918,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
 
                 textView = new TextView(context);
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
                 if (type == PAGE_NAME) {

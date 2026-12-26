@@ -487,6 +487,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 descriptionTextSwitcher = new TextViewSwitcher(context);
                 descriptionTextSwitcher.setFactory(() -> {
                     TextView tv = new TextView(context);
+                    tv.setTypeface(AndroidUtilities.regular());
                     tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
                     tv.setGravity(Gravity.CENTER_HORIZONTAL);
                     tv.setLineSpacing(dp(2), 1);
@@ -498,6 +499,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 innerLinearLayout.addView(descriptionTextSwitcher, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 20, 8, 20, 0));
 
                 TextView forgotPasswordButton = new TextView(context);
+                forgotPasswordButton.setTypeface(AndroidUtilities.regular());
                 forgotPasswordButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 forgotPasswordButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
                 forgotPasswordButton.setPadding(dp(32), 0, dp(32), 0);
@@ -510,6 +512,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 VerticalPositionAutoAnimator.attach(forgotPasswordButton);
 
                 passcodesDoNotMatchTextView = new TextView(context);
+                passcodesDoNotMatchTextView.setTypeface(AndroidUtilities.regular());
                 passcodesDoNotMatchTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 passcodesDoNotMatchTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
                 passcodesDoNotMatchTextView.setText(LocaleController.getString(R.string.PasscodesDoNotMatchTryAgain));
@@ -537,7 +540,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     passwordEditText.setImeOptions(EditorInfo.IME_ACTION_DONE);
                 }
                 passwordEditText.setTransformationMethod(PasswordTransformationMethod.getInstance());
-                passwordEditText.setTypeface(Typeface.DEFAULT);
+                passwordEditText.setTypeface(AndroidUtilities.regular());
                 passwordEditText.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
                 passwordEditText.setCursorSize(dp(20));
                 passwordEditText.setCursorWidth(1.5f);

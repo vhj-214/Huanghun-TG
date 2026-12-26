@@ -214,6 +214,7 @@ public class BotVerifySheet {
         linearLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 21, 24, 8.33f));
 
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setGravity(Gravity.CENTER);
@@ -234,7 +235,7 @@ public class BotVerifySheet {
         editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         editText.setMaxLines(15);
         editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        editText.setTypeface(Typeface.DEFAULT);
+        editText.setTypeface(AndroidUtilities.regular());
         editText.setSelectAllOnFocus(true);
         editText.setHighlightColor(Theme.getColor(Theme.key_chat_inTextSelectionHighlight));
         editText.setHandlesColor(Theme.getColor(Theme.key_chat_TextSelectionCursor));
@@ -283,6 +284,7 @@ public class BotVerifySheet {
 
         if (settings.can_modify_custom_description) {
             TextView editTextInfoView = new TextView(context);
+            editTextInfoView.setTypeface(AndroidUtilities.regular());
             editTextInfoView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4));
             editTextInfoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             editTextInfoView.setText(getString(dialogId >= 0 ? R.string.BotVerifyDescriptionInfo : R.string.BotVerifyDescriptionInfoChat));

@@ -279,6 +279,7 @@ public class CommunityCreateActivity extends BaseFragment implements Notificatio
                     Gravity.TOP | Gravity.CENTER_HORIZONTAL, 24, 123, 24, 0));
 
             subtitleView = new TextView(context);
+            subtitleView.setTypeface(AndroidUtilities.regular());
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             subtitleView.setGravity(Gravity.CENTER);
             subtitleView.setLineSpacing(dp(2), 1f);

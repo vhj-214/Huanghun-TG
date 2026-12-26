@@ -6949,6 +6949,7 @@ public class EmojiView extends FrameLayout implements
                     containerLayout.addView(icon, LayoutHelper.createLinear(24, 24, Gravity.CENTER, 0, 0, 0, 0));
 
                     final TextView text = new TextView(context);
+                    text.setTypeface(AndroidUtilities.regular());
                     text.setGravity(Gravity.CENTER);
                     text.setTextColor(getThemedColor(Theme.key_chat_emojiPanelIcon));
                     text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
@@ -7199,6 +7200,7 @@ public class EmojiView extends FrameLayout implements
         public EmojiPackExpand(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
             textView.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(11), ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_emojiPanelStickerSetName, resourcesProvider), 99)));
@@ -8119,6 +8121,7 @@ public class EmojiView extends FrameLayout implements
                     };
 
                     TextView textView = new TextView(getContext());
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setText(getString(R.string.NoEmojiFound));
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     textView.setTextColor(getThemedColor(Theme.key_chat_emojiPanelEmptyText));
@@ -8144,6 +8147,7 @@ public class EmojiView extends FrameLayout implements
                             linearLayout.addView(imageView1, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 15, 0, 0));
 
                             TextView textView = new TextView(getContext());
+                            textView.setTypeface(AndroidUtilities.regular());
                             textView.setText(getString(R.string.EmojiSuggestions));
                             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                             textView.setTextColor(getThemedColor(Theme.key_dialogTextBlue2));
@@ -8152,6 +8156,7 @@ public class EmojiView extends FrameLayout implements
                             linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 24, 0, 0));
 
                             textView = new TextView(getContext());
+                            textView.setTypeface(AndroidUtilities.regular());
                             textView.setText(AndroidUtilities.replaceTags(getString(R.string.EmojiSuggestionsInfo)));
                             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                             textView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
@@ -8159,6 +8164,7 @@ public class EmojiView extends FrameLayout implements
                             linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 11, 0, 0));
 
                             textView = new TextView(getContext());
+                            textView.setTypeface(AndroidUtilities.regular());
                             textView.setText(LocaleController.formatString("EmojiSuggestionsUrl", R.string.EmojiSuggestionsUrl, lastSearchAlias != null ? lastSearchAlias : lastSearchKeyboardLanguage));
                             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                             textView.setTextColor(getThemedColor(Theme.key_dialogTextLink));
@@ -9215,6 +9221,7 @@ public class EmojiView extends FrameLayout implements
             addView(imageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 8, 0, 0));
 
             textView = new TextView(getContext());
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setText(getString(R.string.NoGIFsFound));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setTextColor(getThemedColor(Theme.key_chat_emojiPanelEmptyText));
@@ -9862,6 +9869,7 @@ public class EmojiView extends FrameLayout implements
                     frameLayout.addView(imageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 42, 0, 28));
 
                     TextView textView = new TextView(context);
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setText(getString(R.string.NoStickersFound));
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     textView.setTextColor(getThemedColor(Theme.key_chat_emojiPanelEmptyText));

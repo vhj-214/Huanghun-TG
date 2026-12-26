@@ -48,6 +48,7 @@ public class CreateTopicEmptyView extends LinearLayout {
 
 
         TextView description = new TextView(context);
+        description.setTypeface(AndroidUtilities.regular());
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         description.setTextColor(getThemedColor(Theme.key_chat_serviceText));
         description.setGravity(Gravity.CENTER_HORIZONTAL);

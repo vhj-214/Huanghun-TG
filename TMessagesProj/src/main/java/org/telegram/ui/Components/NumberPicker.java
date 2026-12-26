@@ -176,6 +176,7 @@ public class NumberPicker extends LinearLayout {
         setWillNotDraw(false);
 
         mInputText = new TextView(getContext());
+        mInputText.setTypeface(AndroidUtilities.regular());
         mInputText.setGravity(Gravity.CENTER);
         mInputText.setSingleLine(true);
         mInputText.setTextColor(getThemedColor(Theme.key_dialogTextBlack));

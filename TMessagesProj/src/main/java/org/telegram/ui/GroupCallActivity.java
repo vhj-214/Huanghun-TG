@@ -810,6 +810,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             speakerDrawable.setCurrentFrame(speakerDrawable.getCustomEndFrame() - 1, false, true);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setLines(1);
             textView.setSingleLine(true);
             textView.setGravity(Gravity.LEFT);
@@ -5556,6 +5557,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
         if (schedulePeer != null) {
             scheduleInfoTextView = new TextView(context);
+            scheduleInfoTextView.setTypeface(AndroidUtilities.regular());
             scheduleInfoTextView.setGravity(Gravity.CENTER);
             scheduleInfoTextView.setTextColor(0xff7B8389);
             scheduleInfoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -7728,6 +7730,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             builder.setDialogButtonColorKey(Theme.key_voipgroup_listeningText);
 
             TextView messageTextView = new TextView(getContext());
+            messageTextView.setTypeface(AndroidUtilities.regular());
             messageTextView.setTextColor(Theme.getColor(Theme.key_voipgroup_actionBarItems));
             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -8955,6 +8958,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     break;
                 case VIEW_TYPE_VIDEO_NOT_AVAILABLE:
                     TextView textView = new TextView(mContext);
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setTextColor(0xff7B8389);
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                     textView.setGravity(Gravity.CENTER_HORIZONTAL);

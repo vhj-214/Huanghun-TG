@@ -164,6 +164,7 @@ import java.util.List;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicBoolean;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class WalletActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate {
 
@@ -582,16 +583,20 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             walletTopPanelContainer.requestLayout();
         }));
         waltButtonText = new TextView(context);
+        waltButtonText.setTypeface(AndroidUtilities.regular());
         waltButtonText.setText(LocaleController.getString(R.string.WalletWaltFunds));
         waltButton = createWalletNoticeRow(waltButtonText,
                 () -> Browser.openUrl(getContext(), GramWallet.getInstance(currentAccount).getWaltUrl()));
         oldWalletsButtonText = new TextView(context);
+        oldWalletsButtonText.setTypeface(AndroidUtilities.regular());
         oldWalletsButton = createWalletNoticeRow(oldWalletsButtonText,
                 () -> presentFragment(new WalletKeysBackupFragment()));
         gramEarningsButtonText = new TextView(context);
+        gramEarningsButtonText.setTypeface(AndroidUtilities.regular());
         gramEarningsButton = createWalletNoticeRow(gramEarningsButtonText,
                 () -> presentFragment(new TONIntroActivity()));
         stakingPayoutButtonText = new TextView(context);
+        stakingPayoutButtonText.setTypeface(AndroidUtilities.regular());
         stakingPayoutButton = createWalletNoticeRow(stakingPayoutButtonText, () -> {
             final TL_wallet.walletTransaction payout = GramWalletStaking.getInstance(currentAccount).pendingPayoutTransaction();
             if (payout != null) openTransactionSheet(getContext(), currentAccount, payout, null, null, getResourceProvider());
@@ -657,6 +662,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         protectAccountIcon.setImageResource(R.drawable.wallet_protect);
         protectAccountButton.addView(protectAccountIcon, LayoutHelper.createFrame(28, 28, Gravity.LEFT | Gravity.CENTER_VERTICAL, 14, 11, 16, 11));
         final TextView protectAccountText = new TextView(context);
+        protectAccountText.setTypeface(AndroidUtilities.regular());
         ThemeBind.textColor(protectAccountText, Theme.key_text_RedBold, resourceProvider);
         protectAccountText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         protectAccountText.setText(LocaleController.getString(R.string.WalletProtectAccount));
@@ -2423,6 +2429,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         layout.addView(editText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
 
         final TextView errorView = new TextView(context);
+        errorView.setTypeface(AndroidUtilities.regular());
         errorView.setText(LocaleController.getString(R.string.WalletLocalTopUpInvalid));
         ThemeBind.textColor(errorView, Theme.key_text_RedRegular, resourcesProvider);
         errorView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
@@ -2507,6 +2514,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         layout.addView(qrView, LayoutHelper.createLinear(288, 302, Gravity.CENTER_HORIZONTAL));
 
         final TextView description = new TextView(context);
+        description.setTypeface(AndroidUtilities.regular());
         description.setText(LocaleController.getString(R.string.WalletReceiveInfo));
         description.setTextColor(Color.WHITE);
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -2620,6 +2628,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         ));
 
         final TextView subtitle = new TextView(context);
+        subtitle.setTypeface(AndroidUtilities.regular());
         subtitle.setText(LocaleController.getString(R.string.WalletHowItWorksInfo));
         ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -2733,6 +2742,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         ));
 
         final TextView subtitle = new TextView(context);
+        subtitle.setTypeface(AndroidUtilities.regular());
         final double usdRate = MessagesController.getInstance(currentAccount).config.tonUsdRate.get();
         subtitle.setText(usdRate > 0 && !Double.isNaN(usdRate) && !Double.isInfinite(usdRate)
                 ? LocaleController.formatString(R.string.WalletFirstGramsRate, GramWallet.formatGramsWithUnit(1_000_000_000L), String.format(LocaleController.getInstance().getCurrentLocale(), "%.2f", usdRate))
@@ -2889,6 +2899,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         layout.addView(nameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 16, 12, 0));
 
         final TextView descriptionView = new TextView(context);
+        descriptionView.setTypeface(AndroidUtilities.regular());
         descriptionView.setText(collectible.description);
         ThemeBind.textColor(descriptionView, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);
         descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -3283,6 +3294,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         ));
 
         final TextView usdView = new TextView(context);
+        usdView.setTypeface(AndroidUtilities.regular());
         usdView.setGravity(Gravity.CENTER);
         usdView.setIncludeFontPadding(false);
         usdView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -3794,6 +3806,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 });
             } else if (fee > 0 || t.nft != null || t.preview) {
                 feeView[0] = new TextView(context);
+                feeView[0].setTypeface(AndroidUtilities.regular());
                 feeView[0].setGravity(Gravity.CENTER_VERTICAL);
                 feeView[0].setIncludeFontPadding(false);
                 feeView[0].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -4647,7 +4660,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
     private static Typeface getWalletAddressTypeface(Context context) {
         if (walletAddressTypeface == null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (TypefaceHelper.isHuanghunTypefaceSelected()) {
+                walletAddressTypeface = TypefaceHelper.monospace();
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 walletAddressTypeface = new Typeface.Builder(
                         context.getAssets(),
                         "fonts/rmono_var.ttf"
@@ -5134,6 +5149,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             layout.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 0, 0, 0, 2));
 
             text = new TextView(context);
+            text.setTypeface(AndroidUtilities.regular());
             text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             layout.addView(text, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 0, 0, 0, 2));
 

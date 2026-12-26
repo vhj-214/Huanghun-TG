@@ -1407,6 +1407,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 linkContainer.addView(linkTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 20, 1, Gravity.FILL_HORIZONTAL | Gravity.CENTER_VERTICAL, 16, 0, 16, 0));
 
                 linkCopyButton = new TextView(context);
+                linkCopyButton.setTypeface(AndroidUtilities.regular());
                 linkCopyButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 linkCopyButton.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
                 linkCopyButton.setText(LocaleController.getString(R.string.Copy).toUpperCase());
@@ -1456,6 +1457,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         sharesLayout.addView(imageView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL));
 
                         final TextView textView = new TextView(context);
+                        textView.setTypeface(AndroidUtilities.regular());
                         textView.setTextColor(getThemedColor(Theme.key_share_icon));
                         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                         textView.setGravity(Gravity.CENTER);
@@ -1476,6 +1478,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 pickerBottom.addView(pickerBottomLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, -2, 0, -2, 0));
 
                 TextView pickerTextView = new TextView(context);
+                pickerTextView.setTypeface(AndroidUtilities.regular());
                 pickerTextView.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 2, dp(22)));
                 pickerTextView.setTextColor(getThemedColor(darkTheme ? Theme.key_voipgroup_listeningText : Theme.key_dialogTextBlue2));
                 pickerTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -1525,6 +1528,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         sharesCountLayout.addView(imageView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
 
                         TextView textView = new TextView(context);
+                        textView.setTypeface(AndroidUtilities.regular());
                         textView.setText(String.format("%d", messageObject.messageOwner.forwards));
                         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                         textView.setTextColor(getThemedColor(darkTheme ? Theme.key_voipgroup_listeningText : Theme.key_dialogTextBlue2));
@@ -1794,6 +1798,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             timestampCheckbox.setDrawBackgroundAsArc(10);
             timestampLayout.addView(timestampCheckbox, LayoutHelper.createLinear(26, 26, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
             timestampTextView = new TextView(context);
+            timestampTextView.setTypeface(AndroidUtilities.regular());
             timestampTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
             timestampTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             timestampTextView.setText(LocaleController.formatString(R.string.VideoShareAddTimestamp, AndroidUtilities.formatShortDuration(video_timestamp)));

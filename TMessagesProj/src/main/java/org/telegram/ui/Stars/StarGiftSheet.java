@@ -523,6 +523,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         checkbox.setDrawBackgroundAsArc(10);
         checkboxLayout.addView(checkbox, LayoutHelper.createLinear(26, 26, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
         checkboxTextView = new TextView(context);
+        checkboxTextView.setTypeface(AndroidUtilities.regular());
         checkboxTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         checkboxTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         checkboxTextView.setText(LocaleController.getString(R.string.Gift2AddSenderName));
@@ -550,6 +551,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             wearLayout.addView(wearTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 20, 0, 20, 0));
 
             wearSubtitle = new TextView(context);
+            wearSubtitle.setTypeface(AndroidUtilities.regular());
             wearSubtitle.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
             wearSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             wearSubtitle.setGravity(Gravity.CENTER);
@@ -2271,6 +2273,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             releasedView.setPadding(dp(4), 0, dp(4), 0);
 
             collectionReleasedView = new TextView(context);
+            collectionReleasedView.setTypeface(AndroidUtilities.regular());
             collectionReleasedView.setOnClickListener(v -> {
                 CharSequence cs = collectionReleasedView.getText();
                 if (!(cs instanceof Spanned)) return;
@@ -4023,8 +4026,11 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             this.resourcesProvider = resourcesProvider;
 
             prev = new TextView(context, resourcesProvider);
+            prev.setTypeface(AndroidUtilities.regular());
             current = new TextView(context, resourcesProvider);
+            current.setTypeface(AndroidUtilities.regular());
             next = new TextView(context, resourcesProvider);
+            next.setTypeface(AndroidUtilities.regular());
 
             addView(prev, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 12.66f, 5.33f, 12.66f, 5.33f));
             addView(current, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 12.66f, 5.33f, 12.66f, 5.33f));
@@ -6604,6 +6610,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                     titleView.setText(getString(R.string.Gift2ExportTONFragmentTitle));
                     topView.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 4, 24, 14));
                     final TextView textView = new TextView(getContext());
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     textView.setText(AndroidUtilities.replaceTags(formatString(R.string.Gift2ExportTONFragmentText, getGiftName())));
@@ -6747,6 +6754,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         topView.setOrientation(LinearLayout.VERTICAL);
         topView.addView(new GiftTransferTopView(getContext(), gift, obj), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, -4, 0, 0));
         final TextView textView = new TextView(getContext());
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setText(AndroidUtilities.replaceTags(stars > 0 ?
@@ -6929,6 +6937,7 @@ private TL_account.tmpPassword getValidTmpPassword() {
                     builder.setView(linearLayout);
 
                     TextView messageTextView = new TextView(getContext());
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -6945,6 +6954,7 @@ private TL_account.tmpPassword getValidTmpPassword() {
                     dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
 
                     messageTextView = new TextView(getContext());
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -6967,6 +6977,7 @@ private TL_account.tmpPassword getValidTmpPassword() {
                     dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
 
                     messageTextView = new TextView(getContext());
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -6984,6 +6995,7 @@ private TL_account.tmpPassword getValidTmpPassword() {
                         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                     } else {
                         messageTextView = new TextView(getContext());
+                        messageTextView.setTypeface(AndroidUtilities.regular());
                         messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                         messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -8278,6 +8290,7 @@ private TL_account.tmpPassword getValidTmpPassword() {
                 currencyTabsView = null;
 
                 TextView textTonOnlyView = new TextView(context);
+                textTonOnlyView.setTypeface(AndroidUtilities.regular());
                 textTonOnlyView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
                 textTonOnlyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 textTonOnlyView.setText(getString(R.string.Gift2BuyPriceOnlyTON));
@@ -8287,6 +8300,7 @@ private TL_account.tmpPassword getValidTmpPassword() {
             topView.addView(new GiftTransferTopView(context, gift, obj), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, -4, 0, 0));
 
             textInfoView = new TextView(context);
+            textInfoView.setTypeface(AndroidUtilities.regular());
             textInfoView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
             textInfoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             topView.addView(textInfoView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 4, 24, 4));
@@ -8480,6 +8494,7 @@ private TL_account.tmpPassword getValidTmpPassword() {
                 priceTextView.setText(valuePrice);
 
                 final TextView textView = new TextView(getContext());
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
                 textView.setGravity(Gravity.CENTER);
@@ -9223,6 +9238,7 @@ private TL_account.tmpPassword getValidTmpPassword() {
             craftingLayout.addView(craftingChanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 27, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 50 + 24));
 
             craftingFooterView = new TextView(context);
+            craftingFooterView.setTypeface(AndroidUtilities.regular());
             craftingFooterView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             craftingFooterView.setTextColor(Theme.multAlpha(0xFFFFFFFF, 0.50f));
             craftingFooterView.setGravity(Gravity.CENTER);
@@ -9238,6 +9254,7 @@ private TL_account.tmpPassword getValidTmpPassword() {
             failedLayout.addView(failedTitle, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 32, 352, 32, 0));
 
             failedSubtitle = new TextView(context);
+            failedSubtitle.setTypeface(AndroidUtilities.regular());
             failedSubtitle.setTextColor(0xFFFFBC9B);
             failedSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             failedSubtitle.setGravity(Gravity.CENTER);

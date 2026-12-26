@@ -99,6 +99,7 @@ public class ChatbotSheet extends BottomSheetWithRecyclerListView {
         actionBar.setTitle(UserObject.getUserName(user));
 
         subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         subtitleView.setGravity(Gravity.CENTER);
@@ -108,6 +109,7 @@ public class ChatbotSheet extends BottomSheetWithRecyclerListView {
         final String username = UserObject.getPublicUsername(user);
         if (!TextUtils.isEmpty(username)) {
             linkView = new TextView(context);
+            linkView.setTypeface(AndroidUtilities.regular());
             linkView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             linkView.setTextColor(getThemedColor(Theme.key_chat_messageLinkIn));
             linkView.setText("@" + username);

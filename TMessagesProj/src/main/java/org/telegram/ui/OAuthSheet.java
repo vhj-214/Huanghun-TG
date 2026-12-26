@@ -643,6 +643,7 @@ public class OAuthSheet {
         titleView.setText(getString(emojis ? R.string.BotAuthSelectEmoji : R.string.BotAuthSelectCode));
 
         final TextView footerView = new TextView(context);
+        footerView.setTypeface(AndroidUtilities.regular());
         footerView.setGravity(Gravity.CENTER);
         footerView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         footerView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));

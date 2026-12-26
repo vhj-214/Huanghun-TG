@@ -113,6 +113,7 @@ import java.util.regex.Pattern;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.EntitiesHelper;
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 @SuppressWarnings("unchecked")
@@ -3773,6 +3774,9 @@ public class MediaDataController extends BaseController {
         HashSet<Integer> messageIds = new HashSet<>();
         for (int i = 0; i < searchServerResultMessages.size(); ++i) {
             MessageObject m = searchServerResultMessages.get(i);
+            if (HuanghunBlockHelper.isHiddenMessage(currentAccount, m)) {
+                continue;
+            }
             if ((!m.hasValidGroupId() || m.isPrimaryGroupMessage) && !messageIds.contains(m.getId())) {
                 MessageObject prev = null;
                 for (int j = 0; j < previousSearchResultMessages.size(); ++j) {
@@ -3793,6 +3797,9 @@ public class MediaDataController extends BaseController {
         }
         for (int i = 0; i < searchLocalResultMessages.size(); ++i) {
             MessageObject m = searchLocalResultMessages.get(i);
+            if (HuanghunBlockHelper.isHiddenMessage(currentAccount, m)) {
+                continue;
+            }
             if (!messageIds.contains(m.getId())) {
                 MessageObject prev = null;
                 for (int j = 0; j < previousSearchResultMessages.size(); ++j) {

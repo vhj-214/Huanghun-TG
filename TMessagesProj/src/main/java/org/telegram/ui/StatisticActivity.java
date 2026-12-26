@@ -893,6 +893,7 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
         loadingTitle.setGravity(Gravity.CENTER_HORIZONTAL);
 
         TextView loadingSubtitle = new TextView(context);
+        loadingSubtitle.setTypeface(AndroidUtilities.regular());
         loadingSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         loadingSubtitle.setTextColor(Theme.getColor(Theme.key_player_actionBarSubtitle));
         loadingSubtitle.setTag(Theme.key_player_actionBarSubtitle);
@@ -1905,6 +1906,7 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
             frameLayout.addView(progressView, LayoutHelper.createFrame(44, 44, Gravity.CENTER, 0, 0, 0, 60));
 
             errorTextView = new TextView(context);
+            errorTextView.setTypeface(AndroidUtilities.regular());
             errorTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             frameLayout.addView(errorTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 0, 0, 30));
             progressView.setVisibility(View.GONE);
@@ -3154,7 +3156,9 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
                     infoLayout.setOrientation(HORIZONTAL);
                     primary[i * 2 + j] = new TextView(context);
                     secondary[i * 2 + j] = new TextView(context);
+                    secondary[i * 2 + j].setTypeface(AndroidUtilities.regular());
                     title[i * 2 + j] = new TextView(context);
+                    title[i * 2 + j].setTypeface(AndroidUtilities.regular());
 
                     primary[i * 2 + j].setTypeface(AndroidUtilities.bold());
                     primary[i * 2 + j].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);

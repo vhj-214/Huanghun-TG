@@ -167,6 +167,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             super(context);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setLines(1);
@@ -177,6 +178,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 56 : 21), 10, (LocaleController.isRTL ? 21 : 56), 0));
 
             valueTextView = new TextView(context);
+            valueTextView.setTypeface(AndroidUtilities.regular());
             valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
             valueTextView.setLines(1);
@@ -924,6 +926,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         container.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), 0);
 
         TextView infoView = new TextView(context);
+        infoView.setTypeface(AndroidUtilities.regular());
         infoView.setText(getString(R.string.hh_proxy_subscription_info));
         infoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         infoView.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));

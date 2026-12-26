@@ -84,6 +84,7 @@ public class UpdateAppAlertDialog extends BottomSheet {
 
             for (int a = 0; a < 2; a++) {
                 textView[a] = new TextView(context);
+                textView[a].setTypeface(AndroidUtilities.regular());
                 textView[a].setLines(1);
                 textView[a].setSingleLine(true);
                 textView[a].setGravity(Gravity.CENTER_HORIZONTAL);
@@ -260,6 +261,7 @@ public class UpdateAppAlertDialog extends BottomSheet {
         linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 23, 16, 23, 0));
 
         TextView messageTextView = new TextView(getContext());
+        messageTextView.setTypeface(AndroidUtilities.regular());
         messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         messageTextView.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());

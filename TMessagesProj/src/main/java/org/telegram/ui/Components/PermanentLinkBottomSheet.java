@@ -85,6 +85,7 @@ public class PermanentLinkBottomSheet extends BottomSheet {
         titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
 
         subtitle = new TextView(context);
+        subtitle.setTypeface(AndroidUtilities.regular());
         subtitle.setText(isChannel ? LocaleController.getString(R.string.LinkInfoChannel) : LocaleController.getString(R.string.LinkInfo));
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitle.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -92,6 +93,7 @@ public class PermanentLinkBottomSheet extends BottomSheet {
         subtitle.setLineSpacing(subtitle.getLineSpacingExtra(), subtitle.getLineSpacingMultiplier() * 1.1f);
 
         manage = new TextView(context);
+        manage.setTypeface(AndroidUtilities.regular());
         manage.setText(LocaleController.getString(R.string.ManageInviteLinks));
         manage.setGravity(Gravity.CENTER);
         manage.setEllipsize(TextUtils.TruncateAt.END);

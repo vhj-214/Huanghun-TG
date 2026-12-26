@@ -159,6 +159,7 @@ public class JoinGroupAlert extends BottomSheet {
         boolean hasAbout = !TextUtils.isEmpty(about);
 
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         textView.setTextColor(getThemedColor(Theme.key_dialogTextGray3));
         textView.setSingleLine(true);
@@ -176,6 +177,7 @@ public class JoinGroupAlert extends BottomSheet {
 
         if (hasAbout) {
             TextView aboutTextView = new TextView(context);
+            aboutTextView.setTypeface(AndroidUtilities.regular());
             aboutTextView.setGravity(Gravity.CENTER);
             aboutTextView.setText(about);
             aboutTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
@@ -194,6 +196,7 @@ public class JoinGroupAlert extends BottomSheet {
             requestFrameLayout.addView(requestProgressView, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
 
             requestTextView = new TextView(getContext());
+            requestTextView.setTypeface(AndroidUtilities.regular());
             requestTextView.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(24), getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButtonPressed)));
             requestTextView.setEllipsize(TextUtils.TruncateAt.END);
             requestTextView.setGravity(Gravity.CENTER);
@@ -265,6 +268,7 @@ public class JoinGroupAlert extends BottomSheet {
             requestFrameLayout.addView(requestTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.START, 14, 0, 14, 0));
 
             TextView descriptionTextView = new TextView(getContext());
+            descriptionTextView.setTypeface(AndroidUtilities.regular());
             descriptionTextView.setGravity(Gravity.CENTER);
             descriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             descriptionTextView.setText(getString(isChannel ? R.string.RequestToJoinChannelDescription : R.string.RequestToJoinGroupDescription));
@@ -289,6 +293,7 @@ public class JoinGroupAlert extends BottomSheet {
                 linearLayout.addView(avatarsImageView, LayoutHelper.createLinear(avatarContainerWidth, 44, Gravity.CENTER, 0, 2, 0, 4));
 
                 textView = new TextView(context);
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                 textView.setTextColor(getThemedColor(Theme.key_dialogTextGray3));
                 textView.setGravity(Gravity.CENTER);
@@ -325,6 +330,7 @@ public class JoinGroupAlert extends BottomSheet {
 
             boolean isJoinToChannel = chatInvite.channel && !chatInvite.megagroup || ChatObject.isChannel(chatInvite.chat) && !chatInvite.chat.megagroup;
             final TextView joinTextView = new TextView(getContext());
+            joinTextView.setTypeface(AndroidUtilities.regular());
             joinTextView.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(24), getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButtonPressed)));
             ScaleStateListAnimator.apply(joinTextView, .02f, 1.2f);
             joinTextView.setEllipsize(TextUtils.TruncateAt.END);

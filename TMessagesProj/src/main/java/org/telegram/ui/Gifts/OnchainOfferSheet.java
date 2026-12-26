@@ -143,6 +143,7 @@ public class OnchainOfferSheet extends BottomSheet {
         amountRow.addView(amountField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 50, 0, 120, 0));
 
         usdView = new TextView(context);
+        usdView.setTypeface(AndroidUtilities.regular());
         usdView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         usdView.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         usdView.setSingleLine(true);
@@ -162,12 +163,14 @@ public class OnchainOfferSheet extends BottomSheet {
         layout.addView(durationCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50, 12, 20, 12, 0));
 
         final TextView durationTitle = new TextView(context);
+        durationTitle.setTypeface(AndroidUtilities.regular());
         durationTitle.setText(getString(R.string.GiftOfferDuration));
         durationTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         ThemeBind.textColor(durationTitle, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
         durationCard.addView(durationTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL, 18, 0, 8, 0));
 
         durationValue = new TextView(context);
+        durationValue.setTypeface(AndroidUtilities.regular());
         durationValue.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         durationValue.setGravity(Gravity.CENTER_VERTICAL);
         durationValue.setCompoundDrawablePadding(dp(4));
@@ -176,6 +179,7 @@ public class OnchainOfferSheet extends BottomSheet {
         durationCard.setOnClickListener(v -> showDurations(durationValue));
 
         final TextView durationHint = new TextView(context);
+        durationHint.setTypeface(AndroidUtilities.regular());
         durationHint.setText(getString(R.string.GiftOnchainOfferDurationInfo));
         durationHint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(durationHint, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);

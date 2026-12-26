@@ -1,0 +1,1637 @@
+package tw.nekomimi.nekogram.helpers;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.text.TextUtils;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.ContactsController;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.TLRPC;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+
+import tw.nekomimi.nekogram.NekoConfig;
+
+/**
+ * Huanghun blocking zone, unified engine.
+ *
+ * <p>All state is local to this device and isolated per logged-in account UID
+ * (preferences file {@code huanghun_block_<uid>}). Hiding never deletes server
+ * history; only the explicit DELETE disposition deletes the single hit message
+ * for this account, and only the explicit BLOCK disposition calls the official
+ * block API. Removing a user/dialog from the lists restores visibility.</p>
+ *
+ * <p>Group-level hiding is deliberately conservative: a single spammer in
+ * somebody else's group only gets that person hidden, never the group. A whole
+ * group/channel is auto-hidden only when the group itself looks like a
+ * category group (title/username hit, or about text with several category
+ * words, optionally corroborated by many hits from several distinct members).</p>
+ */
+public final class HuanghunBlockHelper {
+
+    public static final int DISPOSITION_HIDE = 0;   // hide this message only
+    public static final int DISPOSITION_BOX = 1;    // hide + record in box + local blacklist (default)
+    public static final int DISPOSITION_DELETE = 2; // hide + record + delete hit message for me
+    public static final int DISPOSITION_BLOCK = 3;  // hide + record + official block
+
+    public static final int MATCH_CONTAINS = 0;
+    public static final int MATCH_EXACT = 1;
+    public static final int MATCH_REGEX = 2;
+
+    private static final int MAX_RECORDS = 500;
+    private static final int GROUP_MESSAGE_HIT_THRESHOLD = 5;
+    private static final int GROUP_DISTINCT_SENDER_THRESHOLD = 3;
+
+    public static final class Category {
+        public final String id;
+        public final String name;
+        public final String defaultWords;
+
+        Category(String id, String name, String defaultWords) {
+            this.id = id;
+            this.name = name;
+            this.defaultWords = defaultWords;
+        }
+    }
+
+    public static final List<Category> CATEGORIES = new ArrayList<>();
+    static {
+        // Strong phrases only: single generic words (投资/客服/兼职) would
+        // false-positive on normal discussion and news channels.
+        CATEGORIES.add(new Category("gambling", "赌博",
+                "博彩网站\n线上赌场\n海外bc\n百家乐\n六合彩\n时时彩\n赌球\n棋牌游戏\n真人荷官\n上分下分\n包赔\n稳赚不赔\n"
+                + "网络赌博\n赌博平台\n博彩平台\n赌场开户\n下注返水\n投注返利\n彩票投注\n足球投注\n电竞投注\n老虎机\n"
+                + "捕鱼游戏赚钱\n龙虎斗\n牛牛棋牌\n德州扑克赚钱\n麻将棋牌\n开奖预测\n杀庄\n跟单下注\n代理招募博彩\n"
+                + "bc平台\nbc网站\n菠菜平台\n菠菜网站\n赌资\n庄家跑路\n提现秒到赌\n充值送彩金\n首充送彩金"));
+        CATEGORIES.add(new Category("porn", "色情",
+                "裸聊交友\n色情服务\n同城约炮\n私密直播\n福利姬\n原声视频\n成人视频\n约炮\n一夜情\n上门服务\n"
+                + "裸聊\n色情直播\n成人直播\n私密相册\n付费裸照\n同城上门\n外围女\n楼凤\n莞式服务\n援交\n"
+                + "成人用品批发\n催情药\n迷药出售\n偷拍视频出售\n国产自拍流出\n网红流出\n会员看片\n破解版看片"));
+        CATEGORIES.add(new Category("fraud", "诈骗",
+                "安全验证\n账户异常\n刷流水\n解冻账户\n保证金退还\n客服退款\n冒充客服\n中奖通知\n免费领取\n点击链接验证\n"
+                + "账号冻结解冻\n资金冻结\n缴纳保证金\n先交保证金\n垫付资金\n刷单垫付\n退款理赔链接\n快递理赔\n"
+                + "航班取消理赔\n医保账户异常\n社保账户异常\n征信修复收费\n注销校园贷\n注销网贷账户\n安全账户转账\n"
+                + "公检法办案\n涉嫌洗钱配合调查\n屏幕共享指导\n下载会议软件共享\n验证码告诉我\n把验证码发我\n"
+                + "银行卡号和验证码\n人脸识别验证退款\n扫码领取补贴\n点击链接领取\n免费领手机\n抽奖中奖先交税\n"
+                + "代办退费\n培训退费通道\n冒充领导转账\n冒充老板转账\n换汇被骗\n私下换汇\n低价换汇\n跑分赚钱\n"
+                + "租售银行卡\n收购银行卡\n收购电话卡\n实名认证出租\n接码平台赚钱"));
+        CATEGORIES.add(new Category("ads", "引流广告",
+                "加微信\n加Q\n引流加V\nQQ群\n飞机群\nTG群\n联系客服\n买粉买赞\n买赞买粉\n流量变现\n代办签证\n"
+                + "办证刻章\n发票代开\n兼职招聘\n高薪诚聘\n加我微信\n微信同号\n私聊加微\n扫码进群\n进群领取\n"
+                + "引流获客\n精准引流\n群发广告\n广告群发\n买流量\n刷粉丝\n刷播放量\n刷评论\n代刷业务\n"
+                + "低价会员代充\n会员代充\n游戏代练接单\n账号买卖\n出售账号\n收售账号\n代办营业执照\n代开发票\n"
+                + "刻章办证\n假证办理\n学历代办\n代写论文接单"));
+        CATEGORIES.add(new Category("loan", "贷款",
+                "贷款代办\n无抵押贷款\n低息贷款\n快速放款\n黑户贷款\n征信修复\n套现\n信用卡代还\n"
+                + "网贷口子\n贷款口子\n黑户下款\n强制下款\n不看征信贷款\n秒批贷款\n无视征信\n花呗套现\n"
+                + "白条套现\n信用卡套现\n养卡提额收费\n贷款中介收费\n先交手续费贷款\n解冻费贷款"));
+        CATEGORIES.add(new Category("brush", "刷单",
+                "兼职刷单\n刷单返利\n刷单赚钱\n点赞赚钱\n做任务赚钱\n垫付返利\n日赚\n"
+                + "刷单兼职\n淘宝刷单\n抖音点赞赚钱\n关注赚钱\n做单返佣\n垫付做单\n连单任务\n"
+                + "试玩赚钱\n挂机赚钱\n手机兼职日结\n宝妈兼职赚钱\n学生兼职刷单"));
+        CATEGORIES.add(new Category("crypto", "加密货币杀猪盘",
+                "USDT\n数字货币\n币圈投资\n杀猪盘\n高收益\n投资理财\n专业导师\n带单盈利\n量化交易\n合约带单\n稳赚\n内部消息\n"
+                + "币圈带单\n合约跟单\n现货带单\n老师带单\n导师带单\n投资群带单\n内部渠道投资\n保本高收益\n"
+                + "年化收益百分之\n挖矿收益日结\n云挖矿赚钱\n质押挖矿返利\n搬砖套利赚钱\nOTC低价出U\n低价出U\n"
+                + "收U出U\n承兑商招募\n跑分U\n洗U通道"));
+    }
+
+    public static final class Hit {
+        public String categoryId = "";
+        public String categoryName = "自定义关键词";
+        public String keyword = "";
+        public int disposition = DISPOSITION_BOX;
+    }
+
+    public static final class Record {
+        public String key = "";
+        public long senderId;
+        public String senderName = "";
+        public long dialogId;
+        public String dialogName = "";
+        public String dialogKind = "";
+        public long joinedAt;      // seconds, 0 = unknown
+        public long firstHitAt;    // millis
+        public long blockedAt;     // millis, when person/dialog entered blacklist/hidden list
+        public long lastHitAt;     // millis
+        public int hitCount;
+        public String categoryName = "";
+        public String keyword = "";
+        public String text = "";
+        public int disposition = DISPOSITION_BOX;
+        public int messageId;
+        public long messageDate;   // seconds
+    }
+
+    private static final class CategoryState {
+        // Default checked categories: gambling + fraud only (news settings
+        // and the blocking zone share this); the rest are opt-in.
+        boolean enabled;
+        int disposition = -1; // -1 = follow global
+        String words = null;  // null = built-in default
+    }
+
+    private static final class State {
+        boolean masterEnabled = true;
+        int disposition = DISPOSITION_BOX;
+        int matchMode = MATCH_CONTAINS;
+        String excludeWords = "";
+        boolean whitelistContacts = true;
+        final LinkedHashSet<Long> blacklist = new LinkedHashSet<>();
+        final LinkedHashSet<Long> whitelist = new LinkedHashSet<>();
+        final LinkedHashSet<Long> hiddenDialogs = new LinkedHashSet<>();
+        final LinkedHashSet<Long> dialogWhitelist = new LinkedHashSet<>();
+        final Map<String, CategoryState> categories = new HashMap<>();
+        final ArrayList<Record> records = new ArrayList<>();
+        // dialogId -> [hiddenUnreadCount, maxHiddenMessageId]
+        final Map<Long, long[]> unreadOffsets = new HashMap<>();
+        long version = 1;
+    }
+
+    private static final Map<String, State> STATES = new ConcurrentHashMap<>();
+    private static final Map<String, Boolean> VERDICT_CACHE = new ConcurrentHashMap<>();
+
+    private HuanghunBlockHelper() {
+    }
+
+    // ------------------------------------------------------------------ state
+
+    private static String accountKey(int account) {
+        long uid = 0;
+        try {
+            uid = UserConfig.getInstance(account).getClientUserId();
+        } catch (Throwable ignored) {
+        }
+        return uid != 0 ? String.valueOf(uid) : ("slot" + account);
+    }
+
+    private static SharedPreferences preferences(int account) {
+        return ApplicationLoader.applicationContext.getSharedPreferences(
+                "huanghun_block_" + accountKey(account), Context.MODE_PRIVATE);
+    }
+
+    private static State state(int account) {
+        String key = accountKey(account);
+        State state = STATES.get(key);
+        if (state != null) {
+            return state;
+        }
+        synchronized (HuanghunBlockHelper.class) {
+            state = STATES.get(key);
+            if (state == null) {
+                state = load(account);
+                STATES.put(key, state);
+            }
+            return state;
+        }
+    }
+
+    private static State load(int account) {
+        State state = new State();
+        try {
+            String raw = preferences(account).getString("state_v1", "");
+            if (TextUtils.isEmpty(raw)) {
+                return state;
+            }
+            JSONObject json = new JSONObject(raw);
+            state.masterEnabled = json.optBoolean("masterEnabled", true);
+            state.disposition = clampDisposition(json.optInt("disposition", DISPOSITION_BOX));
+            state.matchMode = Math.max(0, Math.min(2, json.optInt("matchMode", MATCH_CONTAINS)));
+            state.excludeWords = json.optString("excludeWords", "");
+            state.whitelistContacts = json.optBoolean("whitelistContacts", true);
+            readLongSet(json.optJSONArray("blacklist"), state.blacklist);
+            readLongSet(json.optJSONArray("whitelist"), state.whitelist);
+            readLongSet(json.optJSONArray("hiddenDialogs"), state.hiddenDialogs);
+            readLongSet(json.optJSONArray("dialogWhitelist"), state.dialogWhitelist);
+            JSONObject categories = json.optJSONObject("categories");
+            if (categories != null) {
+                for (Category category : CATEGORIES) {
+                    JSONObject item = categories.optJSONObject(category.id);
+                    if (item == null) {
+                        continue;
+                    }
+                    CategoryState categoryState = new CategoryState();
+                    categoryState.enabled = item.optBoolean("enabled",
+                            "gambling".equals(category.id) || "fraud".equals(category.id));
+                    categoryState.disposition = item.optInt("disposition", -1);
+                    categoryState.words = item.has("words") && !item.isNull("words")
+                            ? item.optString("words", null) : null;
+                    state.categories.put(category.id, categoryState);
+                }
+            }
+            JSONArray records = json.optJSONArray("records");
+            if (records != null) {
+                for (int i = 0; i < records.length() && state.records.size() < MAX_RECORDS; i++) {
+                    JSONObject item = records.optJSONObject(i);
+                    if (item == null) {
+                        continue;
+                    }
+                    Record record = new Record();
+                    record.key = item.optString("key", "");
+                    record.senderId = item.optLong("senderId");
+                    record.senderName = item.optString("senderName", "");
+                    record.dialogId = item.optLong("dialogId");
+                    record.dialogName = item.optString("dialogName", "");
+                    record.dialogKind = item.optString("dialogKind", "");
+                    record.joinedAt = item.optLong("joinedAt");
+                    record.firstHitAt = item.optLong("firstHitAt");
+                    record.blockedAt = item.optLong("blockedAt");
+                    record.lastHitAt = item.optLong("lastHitAt");
+                    record.hitCount = item.optInt("hitCount", 1);
+                    record.categoryName = item.optString("categoryName", "");
+                    record.keyword = item.optString("keyword", "");
+                    record.text = item.optString("text", "");
+                    record.disposition = clampDisposition(item.optInt("disposition", DISPOSITION_BOX));
+                    record.messageId = item.optInt("messageId");
+                    record.messageDate = item.optLong("messageDate");
+                    state.records.add(record);
+                }
+            }
+            JSONObject offsets = json.optJSONObject("unreadOffsets");
+            if (offsets != null) {
+                JSONArray names = offsets.names();
+                if (names != null) {
+                    for (int i = 0; i < names.length(); i++) {
+                        String name = names.optString(i);
+                        JSONArray pair = offsets.optJSONArray(name);
+                        if (pair != null && pair.length() >= 2) {
+                            try {
+                                state.unreadOffsets.put(Long.parseLong(name),
+                                        new long[]{pair.optLong(0), pair.optLong(1)});
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable error) {
+            FileLog.e(error);
+        }
+        return state;
+    }
+
+    private static void readLongSet(JSONArray array, Set<Long> out) {
+        if (array == null) {
+            return;
+        }
+        for (int i = 0; i < array.length(); i++) {
+            long value = array.optLong(i);
+            if (value != 0) {
+                out.add(value);
+            }
+        }
+    }
+
+    private static JSONArray writeLongSet(Set<Long> values) {
+        JSONArray array = new JSONArray();
+        for (Long value : values) {
+            array.put(value.longValue());
+        }
+        return array;
+    }
+
+    private static void save(int account, State state) {
+        state.version++;
+        VERDICT_CACHE.clear();
+        try {
+            JSONObject json = new JSONObject();
+            json.put("masterEnabled", state.masterEnabled);
+            json.put("disposition", state.disposition);
+            json.put("matchMode", state.matchMode);
+            json.put("excludeWords", state.excludeWords);
+            json.put("whitelistContacts", state.whitelistContacts);
+            json.put("blacklist", writeLongSet(state.blacklist));
+            json.put("whitelist", writeLongSet(state.whitelist));
+            json.put("hiddenDialogs", writeLongSet(state.hiddenDialogs));
+            json.put("dialogWhitelist", writeLongSet(state.dialogWhitelist));
+            JSONObject categories = new JSONObject();
+            for (Map.Entry<String, CategoryState> entry : state.categories.entrySet()) {
+                JSONObject item = new JSONObject();
+                item.put("enabled", entry.getValue().enabled);
+                item.put("disposition", entry.getValue().disposition);
+                if (entry.getValue().words != null) {
+                    item.put("words", entry.getValue().words);
+                }
+                categories.put(entry.getKey(), item);
+            }
+            json.put("categories", categories);
+            JSONArray records = new JSONArray();
+            for (Record record : state.records) {
+                JSONObject item = new JSONObject();
+                item.put("key", record.key);
+                item.put("senderId", record.senderId);
+                item.put("senderName", record.senderName);
+                item.put("dialogId", record.dialogId);
+                item.put("dialogName", record.dialogName);
+                item.put("dialogKind", record.dialogKind);
+                item.put("joinedAt", record.joinedAt);
+                item.put("firstHitAt", record.firstHitAt);
+                item.put("blockedAt", record.blockedAt);
+                item.put("lastHitAt", record.lastHitAt);
+                item.put("hitCount", record.hitCount);
+                item.put("categoryName", record.categoryName);
+                item.put("keyword", record.keyword);
+                item.put("text", record.text);
+                item.put("disposition", record.disposition);
+                item.put("messageId", record.messageId);
+                item.put("messageDate", record.messageDate);
+                records.put(item);
+            }
+            json.put("records", records);
+            JSONObject offsets = new JSONObject();
+            for (Map.Entry<Long, long[]> entry : state.unreadOffsets.entrySet()) {
+                JSONArray pair = new JSONArray();
+                pair.put(entry.getValue()[0]);
+                pair.put(entry.getValue()[1]);
+                offsets.put(String.valueOf(entry.getKey()), pair);
+            }
+            json.put("unreadOffsets", offsets);
+            preferences(account).edit().putString("state_v1", json.toString()).apply();
+        } catch (Throwable error) {
+            FileLog.e(error);
+        }
+    }
+
+    public static void notifyChanged(int account) {
+        try {
+            NotificationCenter center = NotificationCenter.getInstance(account);
+            center.postNotificationName(NotificationCenter.huanghunMutualGroupMessageBlockChanged);
+            center.postNotificationName(NotificationCenter.dialogsNeedReload, true);
+            center.postNotificationName(NotificationCenter.needReloadRecentDialogsSearch);
+            MessagesController.getInstance(account).sortDialogs(null);
+        } catch (Throwable error) {
+            FileLog.e(error);
+        }
+    }
+
+    private static int clampDisposition(int value) {
+        return Math.max(0, Math.min(3, value));
+    }
+
+    public static String dispositionName(int disposition) {
+        switch (disposition) {
+            case DISPOSITION_HIDE: return "仅隐藏";
+            case DISPOSITION_DELETE: return "删除消息";
+            case DISPOSITION_BLOCK: return "拉黑";
+            case DISPOSITION_BOX:
+            default: return "隐藏进屏蔽箱";
+        }
+    }
+
+    public static String matchModeName(int mode) {
+        switch (mode) {
+            case MATCH_EXACT: return "精确";
+            case MATCH_REGEX: return "正则";
+            case MATCH_CONTAINS:
+            default: return "包含";
+        }
+    }
+
+    // ------------------------------------------------------------- settings
+
+    /** Master switch (消息屏蔽), default on; shared by news settings and the blocking zone. */
+    public static boolean isMasterEnabled(int account) {
+        return state(account).masterEnabled;
+    }
+
+    public static void setMasterEnabled(int account, boolean enabled) {
+        State state = state(account);
+        synchronized (state) {
+            state.masterEnabled = enabled;
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    /** Names of the currently enabled categories, for settings row values. */
+    public static List<String> enabledCategoryNames(int account) {
+        ArrayList<String> names = new ArrayList<>();
+        for (Category category : CATEGORIES) {
+            if (isCategoryEnabled(account, category.id)) {
+                names.add(category.name);
+            }
+        }
+        return names;
+    }
+
+    public static int getDisposition(int account) {
+        return state(account).disposition;
+    }
+
+    public static void setDisposition(int account, int disposition) {
+        State state = state(account);
+        synchronized (state) {
+            state.disposition = clampDisposition(disposition);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static int getMatchMode(int account) {
+        return state(account).matchMode;
+    }
+
+    public static void setMatchMode(int account, int mode) {
+        State state = state(account);
+        synchronized (state) {
+            state.matchMode = Math.max(0, Math.min(2, mode));
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static String getExcludeWords(int account) {
+        return state(account).excludeWords;
+    }
+
+    public static void setExcludeWords(int account, String words) {
+        State state = state(account);
+        synchronized (state) {
+            state.excludeWords = words == null ? "" : words.trim();
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static boolean isWhitelistContacts(int account) {
+        return state(account).whitelistContacts;
+    }
+
+    public static void setWhitelistContacts(int account, boolean enabled) {
+        State state = state(account);
+        synchronized (state) {
+            state.whitelistContacts = enabled;
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    private static CategoryState categoryState(State state, String categoryId) {
+        CategoryState categoryState = state.categories.get(categoryId);
+        if (categoryState == null) {
+            categoryState = new CategoryState();
+            categoryState.enabled = "gambling".equals(categoryId) || "fraud".equals(categoryId);
+            state.categories.put(categoryId, categoryState);
+        }
+        return categoryState;
+    }
+
+    public static Category findCategory(String categoryId) {
+        for (Category category : CATEGORIES) {
+            if (category.id.equals(categoryId)) {
+                return category;
+            }
+        }
+        return null;
+    }
+
+    public static boolean isCategoryEnabled(int account, String categoryId) {
+        State state = state(account);
+        synchronized (state) {
+            return categoryState(state, categoryId).enabled;
+        }
+    }
+
+    public static void setCategoryEnabled(int account, String categoryId, boolean enabled) {
+        State state = state(account);
+        synchronized (state) {
+            categoryState(state, categoryId).enabled = enabled;
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    /** -1 means follow the global disposition. */
+    public static int getCategoryDisposition(int account, String categoryId) {
+        State state = state(account);
+        synchronized (state) {
+            return categoryState(state, categoryId).disposition;
+        }
+    }
+
+    public static void setCategoryDisposition(int account, String categoryId, int disposition) {
+        State state = state(account);
+        synchronized (state) {
+            categoryState(state, categoryId).disposition =
+                    disposition < 0 ? -1 : clampDisposition(disposition);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static String getCategoryWords(int account, String categoryId) {
+        State state = state(account);
+        synchronized (state) {
+            CategoryState categoryState = categoryState(state, categoryId);
+            if (categoryState.words != null) {
+                return categoryState.words;
+            }
+        }
+        Category category = findCategory(categoryId);
+        return category == null ? "" : category.defaultWords;
+    }
+
+    public static void setCategoryWords(int account, String categoryId, String words) {
+        State state = state(account);
+        synchronized (state) {
+            categoryState(state, categoryId).words = words == null ? "" : words.trim();
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static void resetCategoryWords(int account, String categoryId) {
+        State state = state(account);
+        synchronized (state) {
+            categoryState(state, categoryId).words = null;
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    // ------------------------------------------------------------ lists
+
+    public static Set<Long> getBlacklist(int account) {
+        State state = state(account);
+        synchronized (state) {
+            return new LinkedHashSet<>(state.blacklist);
+        }
+    }
+
+    public static Set<Long> getWhitelist(int account) {
+        State state = state(account);
+        synchronized (state) {
+            return new LinkedHashSet<>(state.whitelist);
+        }
+    }
+
+    public static Set<Long> getHiddenDialogs(int account) {
+        State state = state(account);
+        synchronized (state) {
+            return new LinkedHashSet<>(state.hiddenDialogs);
+        }
+    }
+
+    public static Set<Long> getDialogWhitelist(int account) {
+        State state = state(account);
+        synchronized (state) {
+            return new LinkedHashSet<>(state.dialogWhitelist);
+        }
+    }
+
+    public static void addToBlacklist(int account, long userId) {
+        if (userId <= 0) {
+            return;
+        }
+        State state = state(account);
+        synchronized (state) {
+            state.whitelist.remove(userId);
+            state.blacklist.add(userId);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static void removeFromBlacklist(int account, long userId) {
+        State state = state(account);
+        synchronized (state) {
+            state.blacklist.remove(userId);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    /** One-tap restore + whitelist: exempt from every automatic and manual hiding. */
+    public static void addToWhitelist(int account, long userId) {
+        if (userId <= 0) {
+            return;
+        }
+        State state = state(account);
+        synchronized (state) {
+            state.blacklist.remove(userId);
+            state.whitelist.add(userId);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static void removeFromWhitelist(int account, long userId) {
+        State state = state(account);
+        synchronized (state) {
+            state.whitelist.remove(userId);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static void hideDialog(int account, long dialogId) {
+        if (dialogId == 0) {
+            return;
+        }
+        State state = state(account);
+        synchronized (state) {
+            state.dialogWhitelist.remove(dialogId);
+            state.hiddenDialogs.add(dialogId);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static void restoreDialog(int account, long dialogId) {
+        State state = state(account);
+        synchronized (state) {
+            state.hiddenDialogs.remove(dialogId);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    /** Restore a group/channel and whitelist it so auto category hiding never re-applies. */
+    public static void whitelistDialog(int account, long dialogId) {
+        if (dialogId == 0) {
+            return;
+        }
+        State state = state(account);
+        synchronized (state) {
+            state.hiddenDialogs.remove(dialogId);
+            state.dialogWhitelist.add(dialogId);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static void removeDialogWhitelist(int account, long dialogId) {
+        State state = state(account);
+        synchronized (state) {
+            state.dialogWhitelist.remove(dialogId);
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    // ------------------------------------------------------------ records
+
+    public static List<Record> getRecords(int account) {
+        State state = state(account);
+        synchronized (state) {
+            ArrayList<Record> copy = new ArrayList<>(state.records);
+            Collections.sort(copy, Comparator.comparingLong((Record r) -> r.lastHitAt).reversed());
+            return copy;
+        }
+    }
+
+    public static void removeRecord(int account, String key) {
+        State state = state(account);
+        synchronized (state) {
+            for (int i = state.records.size() - 1; i >= 0; i--) {
+                if (state.records.get(i).key.equals(key)) {
+                    state.records.remove(i);
+                }
+            }
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static void clearRecords(int account) {
+        State state = state(account);
+        synchronized (state) {
+            state.records.clear();
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    /** Batch restore: clear local blacklist + hidden dialogs (records kept for reference). */
+    public static void restoreAll(int account) {
+        State state = state(account);
+        synchronized (state) {
+            state.blacklist.clear();
+            state.hiddenDialogs.clear();
+            state.unreadOffsets.clear();
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    /** Batch official-block every recorded user sender. */
+    public static int blockAllRecorded(int account) {
+        Set<Long> senders = new LinkedHashSet<>();
+        State state = state(account);
+        synchronized (state) {
+            for (Record record : state.records) {
+                if (record.senderId > 0) {
+                    senders.add(record.senderId);
+                    state.whitelist.remove(record.senderId);
+                    state.blacklist.add(record.senderId);
+                }
+            }
+            save(account, state);
+        }
+        for (Long senderId : senders) {
+            try {
+                MessagesController.getInstance(account).blockPeer(senderId);
+            } catch (Throwable error) {
+                FileLog.e(error);
+            }
+        }
+        notifyChanged(account);
+        return senders.size();
+    }
+
+    public static String statisticsText(int account) {
+        State state = state(account);
+        synchronized (state) {
+            long dayStart = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+            int today = 0;
+            int hits = 0;
+            Map<String, Integer> byCategory = new LinkedHashMap<>();
+            for (Record record : state.records) {
+                hits += Math.max(1, record.hitCount);
+                if (record.lastHitAt >= dayStart) {
+                    today++;
+                }
+                String name = TextUtils.isEmpty(record.categoryName) ? "其他" : record.categoryName;
+                Integer count = byCategory.get(name);
+                byCategory.put(name, count == null ? 1 : count + 1);
+            }
+            StringBuilder builder = new StringBuilder();
+            builder.append("命中记录 ").append(state.records.size()).append(" 条（累计命中 ")
+                    .append(hits).append(" 次，近24小时 ").append(today).append(" 条）\n");
+            builder.append("本地黑名单 ").append(state.blacklist.size()).append(" 人，白名单 ")
+                    .append(state.whitelist.size()).append(" 人\n");
+            builder.append("已隐藏群/频道 ").append(state.hiddenDialogs.size()).append(" 个，群白名单 ")
+                    .append(state.dialogWhitelist.size()).append(" 个");
+            if (!byCategory.isEmpty()) {
+                builder.append("\n分类：");
+                boolean first = true;
+                for (Map.Entry<String, Integer> entry : byCategory.entrySet()) {
+                    if (!first) {
+                        builder.append("、");
+                    }
+                    first = false;
+                    builder.append(entry.getKey()).append(" ").append(entry.getValue());
+                }
+            }
+            return builder.toString();
+        }
+    }
+
+    // ------------------------------------------------------------ matching
+
+    public static List<String> parseWordLines(String raw) {
+        LinkedHashSet<String> words = new LinkedHashSet<>();
+        if (raw == null) {
+            return new ArrayList<>();
+        }
+        for (String line : raw.split("\\r?\\n")) {
+            String word = line.trim();
+            if (!word.isEmpty() && !word.startsWith("#")) {
+                words.add(word);
+            }
+        }
+        return new ArrayList<>(words);
+    }
+
+    private static String matchWord(String text, List<String> words, int mode) {
+        if (TextUtils.isEmpty(text) || words.isEmpty()) {
+            return null;
+        }
+        String lowerText = text.toLowerCase(Locale.ROOT);
+        String trimmed = text.trim();
+        for (String word : words) {
+            if (TextUtils.isEmpty(word)) {
+                continue;
+            }
+            try {
+                switch (mode) {
+                    case MATCH_EXACT:
+                        if (trimmed.equalsIgnoreCase(word.trim())) {
+                            return word;
+                        }
+                        break;
+                    case MATCH_REGEX:
+                        if (Pattern.compile(word, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                                .matcher(text).find()) {
+                            return word;
+                        }
+                        break;
+                    case MATCH_CONTAINS:
+                    default:
+                        // Normalized contains also catches separator evasions
+                        // (博 彩 / 博*彩 / 全角) without regex cost.
+                        if (lowerText.contains(word.toLowerCase(Locale.ROOT))
+                                || normalizeForMatch(text).contains(normalizeForMatch(word))) {
+                            return word;
+                        }
+                        break;
+                }
+            } catch (PatternSyntaxException ignored) {
+                // Invalid user regex never matches and never crashes rendering.
+            }
+        }
+        return null;
+    }
+
+    /** Lowercase, fullwidth->halfwidth, drop whitespace/punctuation/symbols/emoji separators. */
+    static String normalizeForMatch(String text) {
+        if (text == null) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= '\uFF01' && c <= '\uFF5E') {
+                c = (char) (c - 0xFEE0);
+            } else if (c == '\u3000') {
+                continue;
+            }
+            if (Character.isLetterOrDigit(c)) {
+                builder.append(Character.toLowerCase(c));
+            }
+        }
+        return builder.toString();
+    }
+
+    public static int countInvalidRegex(String raw) {
+        int invalid = 0;
+        for (String word : parseWordLines(raw)) {
+            try {
+                Pattern.compile(word);
+            } catch (PatternSyntaxException error) {
+                invalid++;
+            }
+        }
+        return invalid;
+    }
+
+    private static boolean isExcluded(State state, String text) {
+        if (TextUtils.isEmpty(text) || TextUtils.isEmpty(state.excludeWords)) {
+            return false;
+        }
+        String lowerText = text.toLowerCase(Locale.ROOT);
+        for (String word : parseWordLines(state.excludeWords.replace(',', '\n').replace('，', '\n'))) {
+            if (lowerText.contains(word.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static String messageText(MessageObject message) {
+        if (message == null) {
+            return "";
+        }
+        String text = "";
+        if (message.messageOwner != null && !TextUtils.isEmpty(message.messageOwner.message)) {
+            text = message.messageOwner.message;
+        } else if (!TextUtils.isEmpty(message.messageText)) {
+            text = message.messageText.toString();
+        }
+        return text == null ? "" : text;
+    }
+
+    private static boolean isContact(int account, long userId) {
+        try {
+            return userId > 0 && ContactsController.getInstance(account).isContact(userId);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isOfficiallyBlocked(int account, long userId) {
+        try {
+            return userId > 0
+                    && MessagesController.getInstance(account).blockePeers.indexOfKey(userId) >= 0;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Pure keyword/category evaluation (no side effects). Returns null when the
+     * message does not hit, is excluded, or the sender is exempt.
+     */
+    public static Hit evaluateHit(int account, MessageObject message) {
+        if (!isMasterEnabled(account)) {
+            return null;
+        }
+        if (message == null || message.messageOwner == null || message.isOutOwner()) {
+            return null;
+        }
+        long senderId = message.getFromChatId();
+        long selfId = UserConfig.getInstance(account).getClientUserId();
+        if (senderId == selfId) {
+            return null;
+        }
+        State state = state(account);
+        synchronized (state) {
+            if (senderId > 0 && state.whitelist.contains(senderId)) {
+                return null;
+            }
+            if (state.whitelistContacts && isContact(account, senderId)) {
+                return null;
+            }
+            String text = messageText(message);
+            if (TextUtils.isEmpty(text) || isExcluded(state, text)) {
+                return null;
+            }
+            // Custom keywords: legacy switch gates them, now in every dialog kind
+            // (private, group, channel comments) for non-contact senders.
+            if (NekoConfig.huanghunBlockNonContacts.Bool()
+                    && (senderId < 0 || !isContact(account, senderId))) {
+                String keyword = matchWord(text,
+                        HuanghunExtensionHelper.getKeywords(), state.matchMode);
+                if (keyword != null) {
+                    Hit hit = new Hit();
+                    hit.categoryId = "";
+                    hit.categoryName = "自定义关键词";
+                    hit.keyword = keyword;
+                    hit.disposition = state.disposition;
+                    return hit;
+                }
+            }
+            for (Category category : CATEGORIES) {
+                CategoryState categoryState = categoryState(state, category.id);
+                if (!categoryState.enabled) {
+                    continue;
+                }
+                String words = categoryState.words != null ? categoryState.words : category.defaultWords;
+                // Category words always use contains matching; the global mode
+                // (exact/regex) applies to the custom keyword list.
+                String keyword = matchWord(text, parseWordLines(words), MATCH_CONTAINS);
+                if (keyword != null) {
+                    Hit hit = new Hit();
+                    hit.categoryId = category.id;
+                    hit.categoryName = category.name;
+                    hit.keyword = keyword;
+                    hit.disposition = categoryState.disposition >= 0
+                            ? categoryState.disposition : state.disposition;
+                    return hit;
+                }
+            }
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------ verdicts
+
+    public static boolean isHiddenSender(int account, long senderId) {
+        if (!isMasterEnabled(account) || senderId == 0) {
+            return false;
+        }
+        long selfId = UserConfig.getInstance(account).getClientUserId();
+        if (senderId == selfId) {
+            return false;
+        }
+        State state = state(account);
+        synchronized (state) {
+            if (senderId > 0 && state.whitelist.contains(senderId)) {
+                return false;
+            }
+            if (senderId > 0 && state.blacklist.contains(senderId)) {
+                return true;
+            }
+            if (senderId < 0 && state.hiddenDialogs.contains(senderId)
+                    && !state.dialogWhitelist.contains(senderId)) {
+                return true;
+            }
+        }
+        // Official blacklist + mutual-group switch hides that person everywhere.
+        return NekoConfig.huanghunBlockMutualGroupMessages.Bool()
+                && isOfficiallyBlocked(account, senderId);
+    }
+
+    public static boolean isHiddenMessage(int account, MessageObject message) {
+        if (!isMasterEnabled(account)) {
+            return false;
+        }
+        if (message == null || message.messageOwner == null || message.isOutOwner()) {
+            return false;
+        }
+        long senderId = message.getFromChatId();
+        long dialogId = message.getDialogId();
+        State state = state(account);
+        String cacheKey = accountKey(account) + ':' + state.version + ':'
+                + dialogId + ':' + message.getId() + ':' + senderId + ':'
+                + messageText(message).hashCode() + ':'
+                + NekoConfig.huanghunBlockNonContacts.Bool() + ':'
+                + NekoConfig.huanghunBlockMutualGroupMessages.Bool();
+        Boolean cached = VERDICT_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        boolean hidden;
+        synchronized (state) {
+            boolean whitelisted = senderId > 0 && state.whitelist.contains(senderId);
+            hidden = !whitelisted && (state.blacklist.contains(senderId)
+                    || (dialogId < 0 && state.hiddenDialogs.contains(dialogId)
+                            && !state.dialogWhitelist.contains(dialogId))
+                    || (dialogId > 0 && state.blacklist.contains(dialogId)
+                            && !state.whitelist.contains(dialogId)));
+        }
+        if (!hidden && NekoConfig.huanghunBlockMutualGroupMessages.Bool()
+                && isOfficiallyBlocked(account, senderId)) {
+            State current = state(account);
+            synchronized (current) {
+                hidden = !(senderId > 0 && current.whitelist.contains(senderId));
+            }
+        }
+        if (!hidden && isHiddenDialog(account, dialogId)) {
+            hidden = true;
+        }
+        if (!hidden) {
+            hidden = evaluateHit(account, message) != null;
+        }
+        if (VERDICT_CACHE.size() > 8000) {
+            VERDICT_CACHE.clear();
+        }
+        VERDICT_CACHE.put(cacheKey, hidden);
+        return hidden;
+    }
+
+    /**
+     * Whole-dialog verdict. A group is never hidden merely because one member
+     * is blacklisted or spammed once; see class doc for the conservative rule.
+     */
+    public static boolean isHiddenDialog(int account, long dialogId) {
+        if (!isMasterEnabled(account) || dialogId == 0) {
+            return false;
+        }
+        long selfId = UserConfig.getInstance(account).getClientUserId();
+        if (dialogId == selfId) {
+            return false;
+        }
+        State state = state(account);
+        synchronized (state) {
+            if (dialogId > 0) {
+                return state.blacklist.contains(dialogId) && !state.whitelist.contains(dialogId);
+            }
+            if (state.dialogWhitelist.contains(dialogId)) {
+                return false;
+            }
+            if (state.hiddenDialogs.contains(dialogId)) {
+                return true;
+            }
+        }
+        return autoCategoryDialog(account, dialogId, state) != null;
+    }
+
+    /** Score at/above which a group/channel itself counts as a category group. */
+    public static final int CATEGORY_DIALOG_SCORE_THRESHOLD = 50;
+
+    /** Scoring breakdown for one dialog, shown in the blocking box / hidden list. */
+    public static final class DialogScore {
+        public String categoryName = "";
+        public int score;
+        public int titleScore;
+        public int aboutScore;
+        public int ownerScore;
+        public int memberScore;
+        public String detail = "";
+
+        public boolean isCategoryDialog() {
+            return score >= CATEGORY_DIALOG_SCORE_THRESHOLD;
+        }
+    }
+
+    /**
+     * Scoring rule separating a category group from a lone spammer:
+     * title/username category word +50 each (cap 100) and about words +15 each
+     * (cap 60) describe the group itself; owner/anonymous-admin/channel posts
+     * hitting a category are owner-directed (+10 per hit, cap 60, only from
+     * the 3rd hit); ordinary member hits are auxiliary only (distinct senders
+     * and volume, hard cap 30) so member messages alone can never reach the
+     * 50 threshold. One spammer in somebody else's group therefore only gets
+     * that person hidden, never the group.
+     */
+    public static DialogScore dialogCategoryScore(int account, long dialogId) {
+        DialogScore best = new DialogScore();
+        if (dialogId >= 0) {
+            return best;
+        }
+        TLRPC.Chat chat;
+        try {
+            chat = MessagesController.getInstance(account).getChat(-dialogId);
+        } catch (Throwable ignored) {
+            return best;
+        }
+        if (chat == null) {
+            return best;
+        }
+        String title = chat.title == null ? "" : chat.title;
+        String username = chat.username == null ? "" : chat.username;
+        String about = "";
+        try {
+            TLRPC.ChatFull full = MessagesController.getInstance(account).getChatFull(-dialogId);
+            if (full != null && full.about != null) {
+                about = full.about;
+            }
+        } catch (Throwable ignored) {
+        }
+        State state = state(account);
+        synchronized (state) {
+            for (Category category : CATEGORIES) {
+                CategoryState categoryState = categoryState(state, category.id);
+                if (!categoryState.enabled) {
+                    continue;
+                }
+                String wordsRaw = categoryState.words != null
+                        ? categoryState.words : category.defaultWords;
+                List<String> words = parseWordLines(wordsRaw);
+                if (isExcluded(state, title + " " + about)) {
+                    continue;
+                }
+                DialogScore current = new DialogScore();
+                current.categoryName = category.name;
+                StringBuilder detail = new StringBuilder();
+                String lowerTitle = normalizeForMatch(title);
+                String lowerUsername = normalizeForMatch(username);
+                String lowerAbout = normalizeForMatch(about);
+                for (String word : words) {
+                    String lowerWord = normalizeForMatch(word);
+                    if (lowerTitle.contains(lowerWord)) {
+                        current.titleScore += 50;
+                        detail.append("群名命中「").append(word).append("」+50；");
+                    } else if (lowerUsername.contains(lowerWord)) {
+                        current.titleScore += 40;
+                        detail.append("用户名命中「").append(word).append("」+40；");
+                    }
+                    if (lowerAbout.contains(lowerWord)) {
+                        current.aboutScore += 15;
+                        detail.append("简介命中「").append(word).append("」+15；");
+                    }
+                }
+                current.titleScore = Math.min(100, current.titleScore);
+                current.aboutScore = Math.min(60, current.aboutScore);
+                int ownerHits = 0;
+                int memberHits = 0;
+                Set<Long> memberSenders = new HashSet<>();
+                for (Record record : state.records) {
+                    if (record.dialogId != dialogId
+                            || !category.name.equals(record.categoryName)) {
+                        continue;
+                    }
+                    if (record.senderId == dialogId) {
+                        // Channel posts / anonymous-admin posts: owner-directed.
+                        ownerHits += Math.max(1, record.hitCount);
+                    } else if (record.senderId > 0) {
+                        memberHits += Math.max(1, record.hitCount);
+                        memberSenders.add(record.senderId);
+                    }
+                }
+                if (ownerHits >= 3) {
+                    current.ownerScore = Math.min(60, ownerHits * 10);
+                    detail.append("群主/频道导向命中").append(ownerHits)
+                            .append("次+").append(current.ownerScore).append("；");
+                }
+                if (memberSenders.size() >= GROUP_DISTINCT_SENDER_THRESHOLD && memberHits >= GROUP_MESSAGE_HIT_THRESHOLD) {
+                    current.memberScore = Math.min(30,
+                            memberSenders.size() * 5 + Math.min(10, memberHits));
+                    detail.append("多成员命中").append(memberSenders.size()).append("人/")
+                            .append(memberHits).append("次+").append(current.memberScore)
+                            .append("（辅助分，单靠成员消息不整群隐藏）；");
+                } else if (memberHits > 0) {
+                    detail.append("个别成员命中").append(memberHits)
+                            .append("次，只屏蔽其本人、不计整群分；");
+                }
+                current.score = current.titleScore + current.aboutScore
+                        + current.ownerScore + current.memberScore;
+                current.detail = detail.toString();
+                if (current.score > best.score) {
+                    best = current;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Returns the category name when the group/channel itself is a category group. */
+    private static String autoCategoryDialog(int account, long dialogId, State state) {
+        DialogScore score = dialogCategoryScore(account, dialogId);
+        return score.isCategoryDialog() ? score.categoryName : null;
+    }
+
+    /** Display unread count after local hiding; server counts stay untouched. */
+    public static int adjustUnread(int account, TLRPC.Dialog dialog, int unreadCount) {
+        if (dialog == null || unreadCount <= 0) {
+            return Math.max(0, unreadCount);
+        }
+        if (isHiddenDialog(account, dialog.id)) {
+            return 0;
+        }
+        State state = state(account);
+        synchronized (state) {
+            long[] offset = state.unreadOffsets.get(dialog.id);
+            if (offset == null) {
+                return unreadCount;
+            }
+            // Offset expires once the user has read past the hidden messages.
+            if (dialog.read_inbox_max_id >= offset[1] && offset[1] > 0) {
+                return unreadCount;
+            }
+            return (int) Math.max(0, unreadCount - offset[0]);
+        }
+    }
+
+    // ------------------------------------------------------------ incoming
+
+    private static String senderName(int account, long senderId) {
+        try {
+            if (senderId > 0) {
+                TLRPC.User user = MessagesController.getInstance(account).getUser(senderId);
+                if (user != null) {
+                    String name = UserObject.getUserName(user);
+                    if (!TextUtils.isEmpty(name)) {
+                        return name;
+                    }
+                }
+            } else if (senderId < 0) {
+                TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-senderId);
+                if (chat != null && !TextUtils.isEmpty(chat.title)) {
+                    return chat.title;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "ID " + senderId;
+    }
+
+    private static String dialogName(int account, long dialogId) {
+        try {
+            if (dialogId > 0) {
+                return senderName(account, dialogId);
+            }
+            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+            if (chat != null && !TextUtils.isEmpty(chat.title)) {
+                return chat.title;
+            }
+        } catch (Throwable ignored) {
+        }
+        return "ID " + dialogId;
+    }
+
+    private static String dialogKind(int account, long dialogId) {
+        if (dialogId > 0) {
+            return "私聊";
+        }
+        try {
+            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+            if (chat != null) {
+                return ChatObject.isChannel(chat) && !chat.megagroup ? "频道" : "群组";
+            }
+        } catch (Throwable ignored) {
+        }
+        return "群组/频道";
+    }
+
+    /** Join date from already-loaded participant data; 0 when unavailable. */
+    private static long joinedAt(int account, long dialogId, long senderId) {
+        if (dialogId >= 0 || senderId <= 0) {
+            return 0;
+        }
+        try {
+            TLRPC.ChatFull full = MessagesController.getInstance(account).getChatFull(-dialogId);
+            if (full == null) {
+                return 0;
+            }
+            if (full.participants != null && full.participants.participants != null) {
+                for (TLRPC.ChatParticipant participant : full.participants.participants) {
+                    if (participant != null && participant.user_id == senderId && participant.date > 0) {
+                        return participant.date;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0;
+    }
+
+    /**
+     * Records a hit and applies its disposition. Returns true when the message
+     * must be hidden from notifications. Safe to call for every incoming batch;
+     * state is saved once per call and records merge per sender+dialog.
+     */
+    public static boolean processIncoming(int account, MessageObject message) {
+        if (message == null || message.messageOwner == null || message.isOutOwner()) {
+            return false;
+        }
+        long senderId = message.getFromChatId();
+        long dialogId = message.getDialogId();
+        Hit hit = evaluateHit(account, message);
+        boolean alreadyHidden = isHiddenMessage(account, message);
+        if (hit == null && !alreadyHidden) {
+            return false;
+        }
+        State state = state(account);
+        boolean changed = false;
+        boolean deleteMessage = false;
+        boolean blockSender = false;
+        synchronized (state) {
+            // Local unread offset so a blacklisted member does not raise the
+            // group badge; expires when read past the hidden message.
+            if (dialogId < 0 && !isHiddenDialog(account, dialogId)) {
+                long[] offset = state.unreadOffsets.get(dialogId);
+                if (offset == null) {
+                    offset = new long[]{0, 0};
+                    state.unreadOffsets.put(dialogId, offset);
+                }
+                if (message.getId() > offset[1]) {
+                    offset[0]++;
+                    offset[1] = message.getId();
+                    changed = true;
+                }
+            }
+            if (hit != null) {
+                long now = System.currentTimeMillis();
+                String key = senderId + ":" + dialogId;
+                Record record = null;
+                for (Record existing : state.records) {
+                    if (existing.key.equals(key)) {
+                        record = existing;
+                        break;
+                    }
+                }
+                if (record == null) {
+                    record = new Record();
+                    record.key = key;
+                    record.senderId = senderId;
+                    record.dialogId = dialogId;
+                    record.firstHitAt = now;
+                    state.records.add(0, record);
+                    while (state.records.size() > MAX_RECORDS) {
+                        state.records.remove(state.records.size() - 1);
+                    }
+                }
+                record.senderName = senderName(account, senderId);
+                record.dialogName = dialogName(account, dialogId);
+                record.dialogKind = dialogKind(account, dialogId);
+                long joined = joinedAt(account, dialogId, senderId);
+                if (joined > 0) {
+                    record.joinedAt = joined;
+                }
+                record.lastHitAt = now;
+                record.hitCount++;
+                record.categoryName = hit.categoryName;
+                record.keyword = hit.keyword;
+                String text = messageText(message);
+                record.text = text.length() > 500 ? text.substring(0, 500) : text;
+                record.disposition = hit.disposition;
+                record.messageId = message.getId();
+                record.messageDate = message.messageOwner.date;
+                changed = true;
+
+                switch (hit.disposition) {
+                    case DISPOSITION_BOX:
+                    case DISPOSITION_BLOCK:
+                        // Only a person is blacklisted. An anonymous-admin /
+                        // channel sender (negative id) never hides the group.
+                        if (senderId > 0 && !state.whitelist.contains(senderId)) {
+                            if (state.blacklist.add(senderId) || record.blockedAt == 0) {
+                                record.blockedAt = now;
+                            }
+                        }
+                        blockSender = hit.disposition == DISPOSITION_BLOCK && senderId > 0;
+                        break;
+                    case DISPOSITION_DELETE:
+                        deleteMessage = true;
+                        break;
+                    case DISPOSITION_HIDE:
+                    default:
+                        break;
+                }
+                // Conservative whole-group rule, evaluated with fresh evidence.
+                if (dialogId < 0 && !state.dialogWhitelist.contains(dialogId)
+                        && !state.hiddenDialogs.contains(dialogId)
+                        && autoCategoryDialog(account, dialogId, state) != null) {
+                    state.hiddenDialogs.add(dialogId);
+                    if (record.blockedAt == 0) {
+                        record.blockedAt = now;
+                    }
+                    changed = true;
+                }
+            }
+            if (changed) {
+                save(account, state);
+            }
+        }
+        if (blockSender) {
+            try {
+                MessagesController.getInstance(account).blockPeer(senderId);
+            } catch (Throwable error) {
+                FileLog.e(error);
+            }
+        }
+        if (deleteMessage) {
+            final int messageId = message.getId();
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    ArrayList<Integer> ids = new ArrayList<>();
+                    ids.add(messageId);
+                    MessagesController.getInstance(account)
+                            .deleteMessages(ids, null, null, dialogId, 0, false, 0);
+                } catch (Throwable error) {
+                    FileLog.e(error);
+                }
+            });
+        }
+        if (changed) {
+            notifyChanged(account);
+        }
+        return true;
+    }
+
+    /** Removes hidden messages from a notification batch, applying dispositions. */
+    public static void filterIncomingMessages(int account, ArrayList<MessageObject> messageObjects) {
+        if (messageObjects == null || messageObjects.isEmpty()) {
+            return;
+        }
+        for (int i = messageObjects.size() - 1; i >= 0; i--) {
+            MessageObject message = messageObjects.get(i);
+            try {
+                if (processIncoming(account, message)) {
+                    messageObjects.remove(i);
+                }
+            } catch (Throwable error) {
+                FileLog.e(error);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ import/export
+
+    public static String exportText(int account) {
+        State state = state(account);
+        StringBuilder builder = new StringBuilder();
+        builder.append("# 黄昏屏蔽配置 v1（粘贴到导入即可恢复）\n");
+        synchronized (state) {
+            builder.append("处置=").append(dispositionName(state.disposition)).append('\n');
+            builder.append("匹配=").append(matchModeName(state.matchMode)).append('\n');
+            builder.append("联系人白名单=").append(state.whitelistContacts ? "开" : "关").append('\n');
+            builder.append("[排除词]\n").append(state.excludeWords).append('\n');
+            builder.append("[自定义关键词]\n")
+                    .append(NekoConfig.huanghunBlockedKeywords.String()).append('\n');
+            for (Category category : CATEGORIES) {
+                CategoryState categoryState = categoryState(state, category.id);
+                builder.append("[分类:").append(category.name).append("] 开关=")
+                        .append(categoryState.enabled ? "开" : "关")
+                        .append(" 处置=").append(categoryState.disposition < 0
+                                ? "跟随全局" : dispositionName(categoryState.disposition))
+                        .append('\n');
+                builder.append(categoryState.words != null
+                        ? categoryState.words : category.defaultWords).append('\n');
+            }
+            builder.append("[黑名单ID]\n").append(joinIds(state.blacklist)).append('\n');
+            builder.append("[白名单ID]\n").append(joinIds(state.whitelist)).append('\n');
+            builder.append("[隐藏群频道ID]\n").append(joinIds(state.hiddenDialogs)).append('\n');
+            builder.append("[群白名单ID]\n").append(joinIds(state.dialogWhitelist)).append('\n');
+        }
+        return builder.toString();
+    }
+
+    private static String joinIds(Set<Long> ids) {
+        StringBuilder builder = new StringBuilder();
+        for (Long id : ids) {
+            if (builder.length() > 0) {
+                builder.append('\n');
+            }
+            builder.append(id);
+        }
+        return builder.toString();
+    }
+
+    private static int parseDisposition(String value, int fallback) {
+        if (value == null) {
+            return fallback;
+        }
+        if (value.contains("拉黑")) return DISPOSITION_BLOCK;
+        if (value.contains("删除")) return DISPOSITION_DELETE;
+        if (value.contains("屏蔽箱")) return DISPOSITION_BOX;
+        if (value.contains("仅隐藏")) return DISPOSITION_HIDE;
+        return fallback;
+    }
+
+    /** Imports the text produced by {@link #exportText}; returns a summary line. */
+    public static String importText(int account, String raw) {
+        if (TextUtils.isEmpty(raw)) {
+            return "导入内容为空";
+        }
+        State state = state(account);
+        String section = "";
+        Map<String, StringBuilder> sections = new LinkedHashMap<>();
+        synchronized (state) {
+            for (String line : raw.split("\\r?\\n")) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("[") && trimmed.endsWith("]")
+                        || trimmed.startsWith("[分类:")) {
+                    section = trimmed;
+                    sections.put(section, new StringBuilder());
+                    // Category header carries switch/disposition on the same line.
+                    if (trimmed.startsWith("[分类:")) {
+                        int close = trimmed.indexOf(']');
+                        String name = close > 4 ? trimmed.substring(4, close) : "";
+                        for (Category category : CATEGORIES) {
+                            if (category.name.equals(name)) {
+                                CategoryState categoryState = categoryState(state, category.id);
+                                categoryState.enabled = !trimmed.contains("开关=关");
+                                categoryState.disposition = trimmed.contains("跟随全局")
+                                        ? -1 : parseDisposition(trimmed, -1);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if (section.isEmpty()) {
+                    if (trimmed.startsWith("处置=")) {
+                        state.disposition = parseDisposition(trimmed, state.disposition);
+                    } else if (trimmed.startsWith("匹配=")) {
+                        state.matchMode = trimmed.contains("正则") ? MATCH_REGEX
+                                : trimmed.contains("精确") ? MATCH_EXACT : MATCH_CONTAINS;
+                    } else if (trimmed.startsWith("联系人白名单=")) {
+                        state.whitelistContacts = !trimmed.contains("关");
+                    }
+                    continue;
+                }
+                StringBuilder content = sections.get(section);
+                if (content != null) {
+                    if (content.length() > 0) {
+                        content.append('\n');
+                    }
+                    content.append(line);
+                }
+            }
+            for (Map.Entry<String, StringBuilder> entry : sections.entrySet()) {
+                String name = entry.getKey();
+                String content = entry.getValue().toString().trim();
+                if (name.equals("[排除词]")) {
+                    state.excludeWords = content;
+                } else if (name.equals("[自定义关键词]")) {
+                    HuanghunExtensionHelper.setKeywords(content, state.matchMode == MATCH_REGEX);
+                } else if (name.startsWith("[分类:")) {
+                    int close = name.indexOf(']');
+                    String categoryName = close > 4 ? name.substring(4, close) : "";
+                    for (Category category : CATEGORIES) {
+                        if (category.name.equals(categoryName)) {
+                            categoryState(state, category.id).words = content;
+                        }
+                    }
+                } else if (name.equals("[黑名单ID]")) {
+                    readIds(content, state.blacklist);
+                } else if (name.equals("[白名单ID]")) {
+                    readIds(content, state.whitelist);
+                    state.blacklist.removeAll(state.whitelist);
+                } else if (name.equals("[隐藏群频道ID]")) {
+                    readIds(content, state.hiddenDialogs);
+                } else if (name.equals("[群白名单ID]")) {
+                    readIds(content, state.dialogWhitelist);
+                    state.hiddenDialogs.removeAll(state.dialogWhitelist);
+                }
+            }
+            save(account, state);
+        }
+        notifyChanged(account);
+        return "导入完成：黑名单 " + getBlacklist(account).size() + " 人，隐藏群/频道 "
+                + getHiddenDialogs(account).size() + " 个";
+    }
+
+    private static void readIds(String content, Set<Long> out) {
+        if (TextUtils.isEmpty(content)) {
+            return;
+        }
+        for (String token : content.split("[^0-9\\-]+")) {
+            if (TextUtils.isEmpty(token) || "-".equals(token)) {
+                continue;
+            }
+            try {
+                long id = Long.parseLong(token);
+                if (id != 0) {
+                    out.add(id);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+    }
+}

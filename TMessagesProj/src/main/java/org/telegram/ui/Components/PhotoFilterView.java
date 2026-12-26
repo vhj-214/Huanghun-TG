@@ -506,6 +506,7 @@ public class PhotoFilterView extends FrameLayout implements FilterShaders.Filter
         toolsView.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM | Gravity.LEFT));
 
         cancelTextView = new TextView(context);
+        cancelTextView.setTypeface(AndroidUtilities.regular());
         cancelTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         cancelTextView.setTextColor(0xffffffff);
         cancelTextView.setGravity(Gravity.CENTER);
@@ -516,6 +517,7 @@ public class PhotoFilterView extends FrameLayout implements FilterShaders.Filter
         frameLayout.addView(cancelTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
 
         doneTextView = new TextView(context);
+        doneTextView.setTypeface(AndroidUtilities.regular());
         doneTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         doneTextView.setTextColor(getThemedColor(Theme.key_chat_editMediaButton));
         doneTextView.setGravity(Gravity.CENTER);
@@ -597,6 +599,7 @@ public class PhotoFilterView extends FrameLayout implements FilterShaders.Filter
             frameLayout1.addView(curveRadioButton[a], LayoutHelper.createFrame(30, 30, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
             TextView curveTextView = new TextView(context);
+            curveTextView.setTypeface(AndroidUtilities.regular());
             curveTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             curveTextView.setGravity(Gravity.CENTER_VERTICAL);
             if (a == 0) {
@@ -638,6 +641,7 @@ public class PhotoFilterView extends FrameLayout implements FilterShaders.Filter
         toolsView.addView(blurLayout, LayoutHelper.createFrame(280, 60, Gravity.CENTER_HORIZONTAL, 0, 40 + (!ownLayout ? 40 : 0), 0, 0));
 
         blurOffButton = new TextView(context);
+        blurOffButton.setTypeface(AndroidUtilities.regular());
         blurOffButton.setCompoundDrawablePadding(AndroidUtilities.dp(2));
         blurOffButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         blurOffButton.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -653,6 +657,7 @@ public class PhotoFilterView extends FrameLayout implements FilterShaders.Filter
         });
 
         blurRadialButton = new TextView(context);
+        blurRadialButton.setTypeface(AndroidUtilities.regular());
         blurRadialButton.setCompoundDrawablePadding(AndroidUtilities.dp(2));
         blurRadialButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         blurRadialButton.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -669,6 +674,7 @@ public class PhotoFilterView extends FrameLayout implements FilterShaders.Filter
         });
 
         blurLinearButton = new TextView(context);
+        blurLinearButton.setTypeface(AndroidUtilities.regular());
         blurLinearButton.setCompoundDrawablePadding(AndroidUtilities.dp(2));
         blurLinearButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         blurLinearButton.setGravity(Gravity.CENTER_HORIZONTAL);

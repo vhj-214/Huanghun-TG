@@ -80,6 +80,7 @@ public class BotAdView extends FrameLayout {
         NotificationCenter.listenEmojiLoading(titleView);
 
         removeView = new TextView(context);
+        removeView.setTypeface(AndroidUtilities.regular());
         removeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         removeView.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
         ScaleStateListAnimator.apply(removeView, .1f, 1.5f);

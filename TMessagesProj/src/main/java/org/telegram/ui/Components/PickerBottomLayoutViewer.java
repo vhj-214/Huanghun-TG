@@ -44,6 +44,7 @@ public class PickerBottomLayoutViewer extends FrameLayout {
         setBackgroundColor(isDarkTheme ? 0xff1a1a1a : 0xffffffff);
 
         cancelButton = new TextView(context);
+        cancelButton.setTypeface(AndroidUtilities.regular());
         cancelButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         cancelButton.setTextColor(isDarkTheme ? 0xffffffff : 0xff19a7e8);
         cancelButton.setGravity(Gravity.CENTER);
@@ -55,6 +56,7 @@ public class PickerBottomLayoutViewer extends FrameLayout {
 
         if (needOriginal) {
             originalButton = new TextView(context);
+            originalButton.setTypeface(AndroidUtilities.regular());
             originalButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             originalButton.setTextColor(isDarkTheme ? 0xffffffff : 0xff19a7e8);
             originalButton.setGravity(Gravity.CENTER);
@@ -66,6 +68,7 @@ public class PickerBottomLayoutViewer extends FrameLayout {
         }
 
         doneButton = new TextView(context);
+        doneButton.setTypeface(AndroidUtilities.regular());
         doneButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         doneButton.setTextColor(isDarkTheme ? 0xffffffff : 0xff19a7e8);
         doneButton.setGravity(Gravity.CENTER);

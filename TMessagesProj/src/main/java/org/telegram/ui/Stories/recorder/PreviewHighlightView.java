@@ -108,6 +108,7 @@ public class PreviewHighlightView extends FrameLayout {
         editLayout.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(22), ColorUtils.setAlphaComponent(Color.BLACK, 122)));
 
         TextView editText = new TextView(context);
+        editText.setTypeface(AndroidUtilities.regular());
         editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         editText.setTextColor(1694498815);
         editText.setText(LocaleController.getString(R.string.ReplyPrivately));

@@ -80,6 +80,7 @@ public class CodeNumberField extends EditTextBoldCursor {
 
     public CodeNumberField(Context context) {
         super(context);
+        setTypeface(AndroidUtilities.regular());
         setBackground(null);
         setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         setMovementMethod(null);

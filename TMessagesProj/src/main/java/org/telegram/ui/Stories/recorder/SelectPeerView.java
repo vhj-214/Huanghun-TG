@@ -53,6 +53,7 @@ public class SelectPeerView extends FrameLayout {
         addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 53, 11.33f, 12, 0));
 
         subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         subtitleView.setTextColor(Theme.multAlpha(0xFFFFFFFF, 0.85f));
         addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 53, 29.33f, 12, 0));

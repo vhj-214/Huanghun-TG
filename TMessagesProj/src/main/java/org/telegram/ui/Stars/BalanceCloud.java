@@ -52,6 +52,7 @@ public class BalanceCloud extends LinearLayout implements NotificationCenter.Not
         setBackground(Theme.createRoundRectDrawable(dp(24), Theme.getColor(Theme.key_undo_background, resourcesProvider)));
 
         textView1 = new TextView(context);
+        textView1.setTypeface(AndroidUtilities.regular());
         textView1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         textView1.setTextColor(Theme.getColor(Theme.key_undo_infoColor, resourcesProvider));
         textView1.setGravity(Gravity.CENTER);

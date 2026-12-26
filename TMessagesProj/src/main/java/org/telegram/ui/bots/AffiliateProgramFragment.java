@@ -288,6 +288,7 @@ public class AffiliateProgramFragment extends GradientHeaderActivity implements 
         layout.setPadding(dp(24), 0, dp(24), 0);
 
         TextView textView = new TextView(getContext());
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
         textView.setText(AndroidUtilities.replaceTags(getString(R.string.AffiliateProgramStopText)));
@@ -583,6 +584,7 @@ public class AffiliateProgramFragment extends GradientHeaderActivity implements 
             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 0, 0, 0, 1));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 0, 0, 0, 0));
@@ -663,6 +665,7 @@ public class AffiliateProgramFragment extends GradientHeaderActivity implements 
             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 0, 0, 0, 0));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
             textLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 0, 3, 0, 0));
@@ -692,7 +695,7 @@ public class AffiliateProgramFragment extends GradientHeaderActivity implements 
             if (TextUtils.isEmpty(text)) {
                 imageViewLayoutParams.topMargin = dp(10);
                 imageViewLayoutParams.bottomMargin = dp(10);
-                titleView.setTypeface(null);
+                titleView.setTypeface(AndroidUtilities.regular());
                 titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 textLayoutLayoutParams.topMargin = 0;
                 textLayoutLayoutParams.bottomMargin = 0;

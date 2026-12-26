@@ -107,6 +107,7 @@ public class WalletSecretPhraseFragment extends BaseFragment {
         root.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 10));
 
         TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setGravity(Gravity.CENTER_HORIZONTAL);
         ThemeBind.textColor(subtitleView, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);

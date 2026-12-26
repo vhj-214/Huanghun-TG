@@ -86,6 +86,7 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
 
     /*private void addTextView(ButtonHolder button, String text, @DrawableRes int iconRes, boolean iconLeft) {
         TextView forwardButton = new TextView(getContext());
+        forwardButton.setTypeface(AndroidUtilities.regular());
         forwardButton.setText(text);
         forwardButton.setGravity(Gravity.CENTER_VERTICAL);
         forwardButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -106,6 +107,7 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
 
     private void addTextView(ButtonHolder button, String text, @DrawableRes int iconRes, boolean iconLeft) {
         TextView textView = new TextView(getContext());
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setGravity(Gravity.CENTER_VERTICAL);
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         textView.setPadding(AndroidUtilities.dp(21), 0, AndroidUtilities.dp(21), 0);

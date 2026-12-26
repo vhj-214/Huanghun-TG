@@ -363,6 +363,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             }
             recyclerListView.setPadding(0, 0, 0, 0);
             actionBtn = new TextView(context);
+            actionBtn.setTypeface(AndroidUtilities.regular());
             actionBtn.setGravity(Gravity.CENTER);
             actionBtn.setEllipsize(TextUtils.TruncateAt.END);
             actionBtn.setSingleLine(true);
@@ -587,6 +588,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     containerLayout.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 60, Gravity.CENTER_HORIZONTAL));
                     containerLayout.setClipChildren(false);
                     TextView textView = new TextView(context);
+                    textView.setTypeface(AndroidUtilities.regular());
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         textView.setLetterSpacing(0.025f);
                     }
@@ -1351,6 +1353,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                         FrameLayout frameLayout = new FrameLayout(getContext());
                         frameLayout.setPadding(backgroundPaddingLeft + dp(6), 0, backgroundPaddingLeft + dp(6), 0);
                         TextView linkView = new TextView(context);
+                        linkView.setTypeface(AndroidUtilities.regular());
 
                         if (statisticClickRunnable == null && ChatObject.hasAdminRights(getChat())) {
                             statisticClickRunnable = () -> getBaseFragment().presentFragment(StatisticActivity.create(getChat()));
@@ -1869,6 +1872,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 9));
 
                 TextView description = new TextView(context);
+                description.setTypeface(AndroidUtilities.regular());
                 description.setGravity(Gravity.CENTER);
                 description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 description.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
@@ -1955,6 +1959,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 9));
 
                     description = new TextView(context);
+                    description.setTypeface(AndroidUtilities.regular());
                     description.setGravity(Gravity.CENTER);
                     description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     description.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
@@ -2109,6 +2114,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     backupImageView.setForUserOrChat(chat, avatarDrawable);
                     frameLayout.addView(backupImageView, LayoutHelper.createFrame(28, 28));
                     TextView textView = new TextView(getContext());
+                    textView.setTypeface(AndroidUtilities.regular());
                     if (chat != null) {
                         textView.setText(chat.title);
                     }
@@ -2138,6 +2144,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, premiumLocked ? 8 : 22, 0, 10));
             }
             description = new TextView(context);
+            description.setTypeface(AndroidUtilities.regular());
             description.setText(AndroidUtilities.replaceTags(descriptionStr));
             description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             description.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -2192,6 +2199,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
 
             removeView(description);
             description = new TextView(getContext());
+            description.setTypeface(AndroidUtilities.regular());
             description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             description.setLineSpacing(description.getLineSpacingExtra(), description.getLineSpacingMultiplier() * 1.1f);
             description.setGravity(Gravity.CENTER_HORIZONTAL);

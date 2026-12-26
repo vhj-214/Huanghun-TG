@@ -142,6 +142,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
         };
         recyclerContainer.setOrientation(LinearLayout.VERTICAL);
         headerText = new TextView(context);
+        headerText.setTypeface(AndroidUtilities.regular());
         headerText.setTextColor(Theme.getColor(Theme.key_dialogTextBlue, resourcesProvider));
         headerText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         headerText.setText(LocaleController.getString(R.string.SendMessageAsTitle));
@@ -559,6 +560,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
             addView(textRow, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, 12, 0, 0, 0));
 
             title = new TextView(context);
+            title.setTypeface(AndroidUtilities.regular());
             title.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider));
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             title.setTag(this.title);
@@ -566,6 +568,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
             textRow.addView(title);
 
             subtitle = new TextView(context);
+            subtitle.setTypeface(AndroidUtilities.regular());
             subtitle.setTextColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0x66));
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             subtitle.setTag(this.subtitle);

@@ -145,6 +145,7 @@ import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.filters.ReactionFilter;
 import tw.nekomimi.nekogram.helpers.ChatsHelper;
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
 import tw.nekomimi.nekogram.helpers.LocalNameHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.utils.AlertUtil;
@@ -10257,6 +10258,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
         for (int a = 0, N = dialogs.size(); a < N; a++) {
             TLRPC.Dialog dialog = dialogs.get(a);
+            if (HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id)) {
+                continue;
+            }
 
             if (dialog.id < 0) {
                 final TLRPC.Chat chat = getChat(-dialog.id);
@@ -22787,7 +22791,8 @@ public class MessagesController extends BaseController implements NotificationCe
                         dialogId = encryptedChat.user_id;
                     }
                 }
-                if (filter.includesDialog(getAccountInstance(), dialogId, d)) {
+                if (filter.includesDialog(getAccountInstance(), dialogId, d)
+                        && !HuanghunBlockHelper.isHiddenDialog(currentAccount, d.id)) {
                     if (canAddToForward(d)) {
                         dialogsForward.add(d);
                     }
@@ -23023,7 +23028,8 @@ public class MessagesController extends BaseController implements NotificationCe
                                 dialogId = encryptedChat.user_id;
                             }
                         }
-                        if (sortingDialogFilter.includesDialog(getAccountInstance(), dialogId, d)) {
+                        if (sortingDialogFilter.includesDialog(getAccountInstance(), dialogId, d)
+                                && !HuanghunBlockHelper.isHiddenDialog(currentAccount, d.id)) {
                             if (canAddToForward(d)) {
                                 dialogsForward.add(d);
                             }
@@ -23123,7 +23129,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 dialogsForward.add(d);
             }
-            if ((getDialogUnreadCount(d) != 0 || d.unread_mark) && !isDialogMuted(d.id, 0)) {
+            boolean huanghunHiddenDialog = HuanghunBlockHelper.isHiddenDialog(currentAccount, d.id);
+            if (!huanghunHiddenDialog && (getDialogUnreadCount(d) != 0 || d.unread_mark) && !isDialogMuted(d.id, 0)) {
                 unreadUnmutedDialogs++;
             }
             if (promoDialog != null && d.id == promoDialog.id && isLeftPromoChannel) {
@@ -23133,8 +23140,11 @@ public class MessagesController extends BaseController implements NotificationCe
                 continue;
             }
 
-            boolean addToFolder = true;
-            if (addDialogToItsCommunity(d)) {
+            // Huanghun blocking: hidden user/group/channel dialogs leave the
+            // chat list (folder + filters) but stay in dialogs_dict/allDialogs
+            // so restoring them brings the row back with history intact.
+            boolean addToFolder = !huanghunHiddenDialog;
+            if (!huanghunHiddenDialog && addDialogToItsCommunity(d)) {
                 if (ChatObject.isCollapsedInCommunity(currentAccount, d.id)) {
                     addToFolder = false;
                 }
@@ -24123,7 +24133,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (chatLocal != null && (chatLocal.forum || chatLocal.monoforum)) {
             unreadCount = topicsController.getForumUnreadCount(-d.id)[0];
         }
-        return unreadCount;
+        return HuanghunBlockHelper.adjustUnread(currentAccount, d, unreadCount);
     }
 
     private boolean requestingContactToken;

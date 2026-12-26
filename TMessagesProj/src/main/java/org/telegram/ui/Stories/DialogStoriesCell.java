@@ -229,6 +229,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             LinearLayout topView = new LinearLayout(getContext());
             topView.setOrientation(LinearLayout.VERTICAL);
             TextView overscrollTextView = new TextView(getContext());
+            overscrollTextView.setTypeface(AndroidUtilities.regular());
             overscrollTextView.setText("Screen oversrcoll: " + overScrollCoef);
             overscrollTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
             SeekBarView seekBar = new SeekBarView(getContext());
@@ -250,6 +251,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
 
             topView.addView(seekBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38, 0, 5, 0, 20, 0));
             TextView collapsedSpringTextView = new TextView(getContext());
+            collapsedSpringTextView.setTypeface(AndroidUtilities.regular());
             collapsedSpringTextView.setText("Collapsed spring: " + collapsedSpringCoef);
             collapsedSpringTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
             topView.addView(collapsedSpringTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38, 0, 20, 0, 20, 0));
@@ -270,6 +272,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             topView.addView(collapsedSpringSeekBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38, 0, 5, 0, 20, 0));
 
             TextView expandedSpringTextView = new TextView(getContext());
+            expandedSpringTextView.setTypeface(AndroidUtilities.regular());
             expandedSpringTextView.setText("Expanded X spring: " + expandedSpringCoef);
             expandedSpringTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
             topView.addView(expandedSpringTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38, 0, 20, 0, 20, 0));

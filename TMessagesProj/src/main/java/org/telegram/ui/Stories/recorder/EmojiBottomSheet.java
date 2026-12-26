@@ -2837,6 +2837,7 @@ public class EmojiBottomSheet extends BottomSheet implements NotificationCenter.
             addView(imageView, LayoutHelper.createFrame(36, 36, Gravity.CENTER));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView.setTextColor(-8553090); // Theme.getColor(Theme.key_chat_emojiPanelEmptyText, resourcesProvider)
             textView.setText(emoji ? LocaleController.getString(R.string.NoEmojiFound) : LocaleController.getString(R.string.NoStickersFound));

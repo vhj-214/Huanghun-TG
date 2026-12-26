@@ -163,6 +163,7 @@ public class ProximitySheet extends FrameLayout {
         customView.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(LocaleController.getString(R.string.LocationNotifiation));
         titleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -180,6 +181,7 @@ public class ProximitySheet extends FrameLayout {
         FrameLayout buttonContainer = new FrameLayout(context);
 
         infoTextView = new TextView(context);
+        infoTextView.setTypeface(AndroidUtilities.regular());
 
         buttonTextView = new TextView(context) {
             @Override

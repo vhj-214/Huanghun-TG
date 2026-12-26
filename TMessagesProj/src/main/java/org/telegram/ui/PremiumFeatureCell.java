@@ -59,6 +59,7 @@ public class PremiumFeatureCell extends FrameLayout {
         linearLayout.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         description = new TextView(context);
+        description.setTypeface(AndroidUtilities.regular());
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         description.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
         description.setLineSpacing(AndroidUtilities.dp(2), 1f);

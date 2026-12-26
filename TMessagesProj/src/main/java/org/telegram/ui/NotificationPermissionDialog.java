@@ -275,6 +275,7 @@ public class NotificationPermissionDialog extends BottomSheet implements Notific
             addView(imageView, LayoutHelper.createFrame(24, 24, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 22, 0, LocaleController.isRTL ? 22 : 0, 0));
 
             TextView textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);

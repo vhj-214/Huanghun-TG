@@ -1949,6 +1949,7 @@ public class StickerMasksAlert extends BottomSheet implements NotificationCenter
                     frameLayout.addView(imageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 0, 0, 50));
 
                     TextView textView = new TextView(context);
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setText(LocaleController.getString(R.string.NoStickersFound));
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     textView.setTextColor(0xff949ba1);

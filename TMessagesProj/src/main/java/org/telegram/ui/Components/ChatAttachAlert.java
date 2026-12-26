@@ -215,6 +215,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     public static final int LAYOUT_TYPE_LINK = 15;
     public static final int LAYOUT_TYPE_RICH = 16;
     public static final int LAYOUT_TYPE_MONEY = 17;
+    public static final int LAYOUT_TYPE_VIDEO = 18;
 
     private static final int ANIMATOR_ID_CAPTION_ABOVE = 0;
     private static final int ANIMATOR_ID_CAPTION_VISIBLE = 1;
@@ -1298,9 +1299,10 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     private ChatAttachAlertEmojiLayout stickersLayout;
     private ChatAttachAlertRichLayout richLayout;
     private ChatAttachAlertGramLayout gramLayout;
+    private ChatAttachAlertVideoLayout videoLayout;
     private boolean gramSendDismissalInProgress;
     private float gramSendExitTranslationY;
-    private AttachAlertLayout[] layouts = new AttachAlertLayout[12];
+    private AttachAlertLayout[] layouts = new AttachAlertLayout[13];
     private LongSparseArray<ChatAttachAlertBotWebViewLayout> botAttachLayouts = new LongSparseArray<>();
     private AttachAlertLayout currentAttachLayout;
     private AttachAlertLayout nextAttachLayout;
@@ -3149,6 +3151,12 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                         layouts[10] = richLayout = new ChatAttachAlertRichLayout(this, getContext(), currentAccount, resourcesProvider);
                     }
                     showLayout(richLayout);
+                } else if (num == LAYOUT_TYPE_VIDEO) {
+                    if (videoLayout == null) {
+                        layouts[12] = videoLayout = new ChatAttachAlertVideoLayout(this, getContext(), currentAccount, resourcesProvider);
+                    }
+                    videoLayout.refresh();
+                    showLayout(videoLayout);
                 } else if (num == LAYOUT_TYPE_MONEY) {
                     if (gramLayout == null && baseFragment instanceof ChatActivity) {
                         final TLRPC.User recipient = ((ChatActivity) baseFragment).getCurrentUser();
@@ -4886,6 +4894,8 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             newId = LAYOUT_TYPE_RICH;
         } else if (layout == gramLayout) {
             newId = LAYOUT_TYPE_MONEY;
+        } else if (layout == videoLayout) {
+            newId = LAYOUT_TYPE_VIDEO;
         }
         showLayout(layout, newId);
     }
@@ -6859,6 +6869,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         private int linksButton;
         private int richButton;
         private int moneyButton;
+        private int videoButton;
         private int buttonsCount;
 
         public ButtonsAdapter(Context context) {
@@ -6935,6 +6946,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                         attachButton.setTextAndIcon(LAYOUT_TYPE_RICH, getString(R.string.AttachArticle), GlassTabView.TabAnimation.ARTICLE);
                         attachButton.setTag(LAYOUT_TYPE_RICH);
                         needPremium = !MessagesController.getInstance(currentAccount).storyEntitiesAllowed();
+                    } else if (position == videoButton) {
+                        attachButton.setTextAndIcon(LAYOUT_TYPE_VIDEO, "视频", GlassTabView.TabAnimation.GALLERY);
+                        attachButton.setTag(LAYOUT_TYPE_VIDEO);
                     } else if (position == moneyButton) {
                         // Official TabAnimation.GRAM does not exist in the host GlassTabView yet.
                         attachButton.setTextAndIcon(LAYOUT_TYPE_MONEY, getString(R.string.WalletAttachMoney), GlassTabView.TabAnimation.WALLET);
@@ -6995,6 +7009,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             linksButton = -1;
             richButton = -1;
             moneyButton = -1;
+            videoButton = -1;
             emojiButton = -1;
             attachBotsStartRow = -1;
             attachBotsEndRow = -1;
@@ -7046,6 +7061,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 TLRPC.Chat chat = baseFragment instanceof ChatActivity ? ((ChatActivity) baseFragment).getCurrentChat() : null;
                 final boolean paidUser = user != null && ((ChatActivity) baseFragment).getMessagesController().getSendPaidMessagesStars(user.id) > 0;
                 galleryButton = buttonsCount++;
+                videoButton = buttonsCount++;
                 if (MessagesController.getInstance(currentAccount).config.walletAvailable.get() && baseFragment instanceof ChatActivity && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT && isMoneyTabRecipient(user)) {
                     moneyButton = buttonsCount++;
                 }

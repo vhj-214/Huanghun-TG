@@ -147,6 +147,7 @@ public class AddressBarList extends FrameLayout {
         currentTextContainer.addView(currentTitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 0, 0, 0, 2));
 
         currentLinkView = new TextView(context);
+        currentLinkView.setTypeface(AndroidUtilities.regular());
         currentLinkView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         currentLinkView.setMaxLines(3);
         currentLinkView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
@@ -548,6 +549,7 @@ public class AddressBarList extends FrameLayout {
             addView(iconView, LayoutHelper.createFrame(32, 32, Gravity.CENTER_VERTICAL | Gravity.LEFT, 10, 8, 8, 8));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 64, 8, 64, 8));
 
@@ -665,12 +667,14 @@ public class AddressBarList extends FrameLayout {
             textLayout.setOrientation(LinearLayout.VERTICAL);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setMaxLines(1);
             textView.setEllipsize(TextUtils.TruncateAt.END);
             textLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
 
             subtextView = new TextView(context);
+            subtextView.setTypeface(AndroidUtilities.regular());
             subtextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             subtextView.setMaxLines(1);
             subtextView.setEllipsize(TextUtils.TruncateAt.END);
@@ -679,6 +683,7 @@ public class AddressBarList extends FrameLayout {
             addView(textLayout, textLayoutParams = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 64, 0, 70, 0));
 
             timeView = new TextView(context);
+            timeView.setTypeface(AndroidUtilities.regular());
             timeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             timeView.setMaxLines(1);
             timeView.setEllipsize(TextUtils.TruncateAt.END);

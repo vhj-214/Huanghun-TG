@@ -87,6 +87,7 @@ public class WebPagePreviewView extends FrameLayout {
 
         if (webPage.description != null) {
             final TextView descView = new TextView(getContext());
+            descView.setTypeface(AndroidUtilities.regular());
             descView.setText(webPage.description);
             descView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             descView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));

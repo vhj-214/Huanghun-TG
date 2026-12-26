@@ -561,6 +561,7 @@ public class GroupCallMiniTextureView extends FrameLayout implements GroupCallSt
         addView(stopSharingTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 38, Gravity.LEFT | Gravity.TOP));
 
         noRtmpStreamTextView = new TextView(parentContainer.getContext());
+        noRtmpStreamTextView.setTypeface(AndroidUtilities.regular());
         noRtmpStreamTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         noRtmpStreamTextView.setPadding(dp(21), 0, dp(21), 0);
         noRtmpStreamTextView.setTextColor(Theme.getColor(Theme.key_voipgroup_lastSeenText));

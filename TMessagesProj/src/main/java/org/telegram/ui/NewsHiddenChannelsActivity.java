@@ -11,6 +11,8 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.SimpleActionBar;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_feed;
 import org.telegram.ui.ActionBar.Theme;
@@ -138,6 +140,20 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
             if (listView != null) listView.adapter.update(true);
             updateSearchVisibility();
         }));
+    }
+
+    @Override
+    protected boolean useFadeDrawableForActionBar() {
+        return false;
+    }
+
+    /** Transparent glass pills over the wallpaper, not near-opaque white. */
+    @Override
+    public SimpleActionBar createSimpleActionBar(Context context) {
+        SimpleActionBar bar = super.createSimpleActionBar(context);
+        bar.setButtonsGlassColorProvider(BlurredBackgroundProviderImpl.lightHeaderGlass(getResourceProvider()));
+        bar.setBackground(null);
+        return bar;
     }
 
     @Override

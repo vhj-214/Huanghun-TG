@@ -113,6 +113,7 @@ public class CloudSettingsHelper {
         TextViewSwitcher syncedDate = new TextViewSwitcher(context);
         syncedDate.setFactory(() -> {
             TextView tv = new TextView(context);
+            tv.setTypeface(AndroidUtilities.regular());
             tv.setGravity(Gravity.START);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             tv.setTextColor(Theme.getColor(Theme.key_dialogTextGray3, resourcesProvider));
@@ -433,6 +434,7 @@ public class CloudSettingsHelper {
             linearLayout.setOrientation(LinearLayout.VERTICAL);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView.setLines(1);
@@ -443,6 +445,7 @@ public class CloudSettingsHelper {
             linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             valueTextView = new TextView(context);
+            valueTextView.setTypeface(AndroidUtilities.regular());
             valueTextView.setTextColor(Theme.getColor(Theme.key_dialogIcon, resourcesProvider));
             valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);

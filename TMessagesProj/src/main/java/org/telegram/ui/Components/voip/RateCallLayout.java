@@ -248,12 +248,14 @@ public class RateCallLayout extends FrameLayout {
             backgroundProvider.attach(this);
             setWillNotDraw(false);
             titleTextView = new TextView(context);
+            titleTextView.setTypeface(AndroidUtilities.regular());
             titleTextView.setTextColor(Color.WHITE);
             titleTextView.setText(LocaleController.getString(R.string.VoipRateCallTitle));
             titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
             titleTextView.setTypeface(AndroidUtilities.bold());
             messageTextView = new TextView(context);
+            messageTextView.setTypeface(AndroidUtilities.regular());
             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             messageTextView.setTextColor(Color.WHITE);
             messageTextView.setGravity(Gravity.CENTER_HORIZONTAL);

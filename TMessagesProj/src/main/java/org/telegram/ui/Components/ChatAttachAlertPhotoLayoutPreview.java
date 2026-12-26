@@ -110,6 +110,7 @@ public class ChatAttachAlertPhotoLayoutPreview extends ChatAttachAlert.AttachAle
 
         ActionBarMenu menu = parentAlert.actionBar.createMenu();
         header = new TextView(context);
+        header.setTypeface(AndroidUtilities.regular());
         ActionBarMenuItem dropDownContainer = new ActionBarMenuItem(context, menu, 0, 0, resourcesProvider) {
             @Override
             public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {

@@ -87,6 +87,7 @@ import tw.nekomimi.nekogram.helpers.UserHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
 import xyz.nextalone.nagram.NaConfig;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public abstract class BaseFragment {
     protected SimpleActionBar simpleActionBar;
@@ -321,6 +322,7 @@ public abstract class BaseFragment {
             }
         }
         if (view != null) {
+            TypefaceHelper.applyToViewTree(view);
             onViewCreated(view);
         }
         return view;

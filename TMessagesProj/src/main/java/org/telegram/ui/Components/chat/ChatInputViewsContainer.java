@@ -29,6 +29,15 @@ public class ChatInputViewsContainer extends FrameLayout {
 
     public static final int INPUT_BUBBLE_BOTTOM = 9;
 
+    // Apple (iOS) three-segment bottom bar: [attach circle] gap [input capsule] gap [voice/send circle].
+    // Segment glass diameter equals the 44dp button row; the capsule is inset by diameter+gap on both
+    // sides of the island's visual rect (island bounds inset by the 7dp drawable padding).
+    // ChatActivityEnterView mirrors this: its message container gets 52dp side margins and the attach
+    // button sits at -52dp inside it, so buttons and glass segments stay aligned.
+    public static final int APPLE_SEGMENT_DIAMETER = 44;
+    public static final int APPLE_SEGMENT_GAP = 8;
+    public static final int APPLE_CAPSULE_INSET = APPLE_SEGMENT_DIAMETER + APPLE_SEGMENT_GAP;
+
     private WindowInsetsProvider windowInsetsProvider;
 
     private final View fadeView;
@@ -118,9 +127,104 @@ public class ChatInputViewsContainer extends FrameLayout {
     }
 
     public void updateColors() {
-        blurredBackgroundDrawable.updateColors();
-        underKeyboardBackgroundDrawable.updateColors();
+        if (blurredBackgroundDrawable != null) {
+            blurredBackgroundDrawable.updateColors();
+        }
+        if (appleLeftDrawable != null) {
+            appleLeftDrawable.updateColors();
+        }
+        if (appleCenterDrawable != null) {
+            appleCenterDrawable.updateColors();
+        }
+        if (appleRightDrawable != null) {
+            appleRightDrawable.updateColors();
+        }
+        if (underKeyboardBackgroundDrawable != null) {
+            underKeyboardBackgroundDrawable.updateColors();
+        }
         invalidate();
+    }
+
+    /* Apple three-segment glass (separate drawables: one blur source registration per segment) */
+
+    private BlurredBackgroundDrawable appleLeftDrawable;
+    private BlurredBackgroundDrawable appleCenterDrawable;
+    private BlurredBackgroundDrawable appleRightDrawable;
+    private boolean appleSegmentedEnabled;
+    private boolean appleSegmentsSuspended;
+
+    public void setAppleSegmentDrawables(BlurredBackgroundDrawable left,
+                                         BlurredBackgroundDrawable center,
+                                         BlurredBackgroundDrawable right) {
+        appleLeftDrawable = left;
+        appleCenterDrawable = center;
+        appleRightDrawable = right;
+        for (BlurredBackgroundDrawable d : new BlurredBackgroundDrawable[] {left, center, right}) {
+            if (d != null) {
+                d.setPadding(dp(7));
+                d.setRadius(dp(INPUT_BUBBLE_RADIUS));
+            }
+        }
+        applyInputBubbleAlpha();
+        invalidate();
+    }
+
+    /** Apple style on: draw attach circle / input capsule / voice-send circle as separated glass. */
+    public void setAppleSegmentedEnabled(boolean enabled) {
+        if (appleSegmentedEnabled != enabled) {
+            appleSegmentedEnabled = enabled;
+            invalidate();
+        }
+    }
+
+    /**
+     * Temporarily fall back to the single island (recording, dictation, voice preview, bot webview,
+     * live comments...): those flows animate across the whole island and must not be split.
+     */
+    public void setAppleSegmentsSuspended(boolean suspended) {
+        if (appleSegmentsSuspended != suspended) {
+            appleSegmentsSuspended = suspended;
+            invalidate();
+        }
+    }
+
+    private boolean isAppleSegmentedActive() {
+        // Channel side buttons shrink the island via offsets while the enter view keeps its own
+        // geometry, so segments would misalign there: single island in that state.
+        return appleSegmentedEnabled && !appleSegmentsSuspended
+            && appleLeftDrawable != null && appleCenterDrawable != null && appleRightDrawable != null
+            && inputBubbleOffsetLeft == 0 && inputBubbleOffsetRight == 0
+            && getMeasuredWidth() > dp(APPLE_CAPSULE_INSET * 2 + 80);
+    }
+
+    private final Rect appleSegmentRect = new Rect();
+
+    private void drawAppleSegments(Canvas canvas, Rect islandBounds) {
+        final int pad = dp(7);
+        final int visualLeft = islandBounds.left + pad;
+        final int visualRight = islandBounds.right - pad;
+        final int visualBottom = islandBounds.bottom - pad;
+        final int diameter = Math.min(dp(APPLE_SEGMENT_DIAMETER),
+            Math.max(0, islandBounds.height() - pad * 2));
+        final int capsuleInset = dp(APPLE_CAPSULE_INSET);
+
+        // Left circle (attach), bottom-aligned so multiline capsules keep it on the button row.
+        appleSegmentRect.set(visualLeft - pad, visualBottom - diameter - pad,
+            visualLeft + diameter + pad, visualBottom + pad);
+        appleLeftDrawable.setBounds(appleSegmentRect);
+        appleLeftDrawable.draw(canvas);
+
+        // Center capsule (emoji + text + in-capsule buttons), full island height.
+        appleSegmentRect.set(visualLeft + capsuleInset - pad, islandBounds.top,
+            visualRight - capsuleInset + pad, islandBounds.bottom);
+        appleCenterDrawable.setBounds(appleSegmentRect);
+        appleCenterDrawable.draw(canvas);
+
+        // Right circle (voice / send).
+        appleSegmentRect.set(visualRight - diameter - pad, visualBottom - diameter - pad,
+            visualRight + pad, visualBottom + pad);
+        appleRightDrawable.setBounds(appleSegmentRect);
+        appleRightDrawable.draw(canvas);
     }
 
 
@@ -296,16 +400,25 @@ public class ChatInputViewsContainer extends FrameLayout {
         tmpRect.offset(0, blurTop + (int) bubbleInputTranlationY);
 
         blurredBackgroundDrawable.setBounds(tmpRect);
-        if (drawInputBackground)
+        final boolean appleSegmented = drawInputBackground && isAppleSegmentedActive();
+        if (appleSegmented) {
+            drawAppleSegments(canvas, tmpRect);
+        } else if (drawInputBackground) {
             blurredBackgroundDrawable.draw(canvas);
+        }
+        // Rim/glow drawers follow the capsule when segmented, the whole island otherwise
+        // (dictation suspends segmentation, so its glow keeps the single-island rect).
+        final Rect drawerRect = appleSegmented
+            ? appleCenterDrawable.getPaddedBounds()
+            : blurredBackgroundDrawable.getPaddedBounds();
         if (dictationDrawer != null && drawInputBackground) { // [DICTATION] glow above the island's glass, under its content
-            dictationDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+            dictationDrawer.draw(canvas, drawerRect);
         }
         if (voiceRimDrawer != null && drawInputBackground) { // [VOICE-RIM-WAVES] the same slot: above the glass, under the content
-            voiceRimDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+            voiceRimDrawer.draw(canvas, drawerRect);
         }
         if (aiGlowDrawer != null && drawInputBackground) { // [AI-ALWAYS]
-            aiGlowDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+            aiGlowDrawer.draw(canvas, drawerRect);
         }
 
         if (needDrawInAppKeyboard) {
@@ -375,8 +488,18 @@ public class ChatInputViewsContainer extends FrameLayout {
     }
 
     private void applyInputBubbleAlpha() {
+        final int alpha = Math.round(inputBubbleBaseAlpha * inputBubbleAnimatedAlpha / 255f * inputBubbleExtraAlpha);
         if (blurredBackgroundDrawable != null) {
-            blurredBackgroundDrawable.setAlpha(Math.round(inputBubbleBaseAlpha * inputBubbleAnimatedAlpha / 255f * inputBubbleExtraAlpha));
+            blurredBackgroundDrawable.setAlpha(alpha);
+        }
+        if (appleLeftDrawable != null) {
+            appleLeftDrawable.setAlpha(alpha);
+        }
+        if (appleCenterDrawable != null) {
+            appleCenterDrawable.setAlpha(alpha);
+        }
+        if (appleRightDrawable != null) {
+            appleRightDrawable.setAlpha(alpha);
         }
     }
 

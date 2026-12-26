@@ -396,6 +396,7 @@ public class AuctionJoinSheet extends BottomSheetWithRecyclerListView implements
 
 
             TextView giftStatusTextView = new TextView(context);
+            giftStatusTextView.setTypeface(AndroidUtilities.regular());
             giftStatusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             giftStatusTextView.setText(replaceArrows(getString(R.string.Gift2AuctionLearnMore2), false, dp(8f / 3f), dp(1)));
             giftStatusTextView.setPadding(dp(8), dp(8), dp(8), dp(8));
@@ -574,6 +575,7 @@ public class AuctionJoinSheet extends BottomSheetWithRecyclerListView implements
         linearLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 20, 0, 20, 6));
 
         final TextView titleView2 = new TextView(context);
+        titleView2.setTypeface(AndroidUtilities.regular());
         titleView2.setGravity(Gravity.CENTER);
         titleView2.setText(getString(R.string.GiftAuctionInfoText));
         titleView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -725,6 +727,7 @@ public class AuctionJoinSheet extends BottomSheetWithRecyclerListView implements
         }
         {
             final TextView textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setText(AndroidUtilities.replaceTags(

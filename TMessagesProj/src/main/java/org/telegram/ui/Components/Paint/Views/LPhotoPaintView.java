@@ -575,6 +575,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
         topLayout.addView(zoomOutButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 32, Gravity.CENTER));
 
         undoAllButton = new TextView(context);
+        undoAllButton.setTypeface(AndroidUtilities.regular());
         undoAllButton.setBackground(Theme.createSelectorDrawable(0x30ffffff, Theme.RIPPLE_MASK_ROUNDRECT_6DP));
         undoAllButton.setPadding(dp(8), 0, dp(8), 0);
         undoAllButton.setText(LocaleController.getString(R.string.PhotoEditorClearAll));
@@ -599,6 +600,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
         topLayout.addView(undoAllButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 32, Gravity.RIGHT, 0, 0, 4, 0));
 
         cancelTextButton = new TextView(context);
+        cancelTextButton.setTypeface(AndroidUtilities.regular());
         cancelTextButton.setBackground(Theme.createSelectorDrawable(0x30ffffff, Theme.RIPPLE_MASK_ROUNDRECT_6DP));
         cancelTextButton.setText(LocaleController.getString(R.string.Clear));
         cancelTextButton.setPadding(dp(8), 0, dp(8), 0);
@@ -621,6 +623,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
         topLayout.addView(cancelTextButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 32, Gravity.LEFT | Gravity.TOP, 4, 0, 0, 0));
 
         doneTextButton = new TextView(context);
+        doneTextButton.setTypeface(AndroidUtilities.regular());
         doneTextButton.setBackground(Theme.createSelectorDrawable(0x30ffffff, Theme.RIPPLE_MASK_ROUNDRECT_6DP));
         doneTextButton.setText(LocaleController.getString(R.string.Done));
         doneTextButton.setPadding(dp(8), 0, dp(8), 0);
@@ -1174,6 +1177,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
         bottomLayout.addView(tabsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 32 + 8, Gravity.BOTTOM, 52, 0, 52, 0));
 
         drawTab = new TextView(context);
+        drawTab.setTypeface(AndroidUtilities.regular());
         drawTab.setText(LocaleController.getString(R.string.PhotoEditorDraw).toUpperCase());
         drawTab.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ROUNDRECT_6DP));
         drawTab.setPadding(0, dp(8), 0, dp(8));
@@ -1192,6 +1196,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
         tabsLayout.addView(drawTab, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
         stickerTab = new TextView(context);
+        stickerTab.setTypeface(AndroidUtilities.regular());
         stickerTab.setText(LocaleController.getString(R.string.PhotoEditorSticker).toUpperCase());
         stickerTab.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ROUNDRECT_6DP));
         stickerTab.setPadding(0, dp(8), 0, dp(8));
@@ -1205,6 +1210,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
         tabsLayout.addView(stickerTab, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
         textTab = new TextView(context);
+        textTab.setTypeface(AndroidUtilities.regular());
         textTab.setText(LocaleController.getString(R.string.PhotoEditorText).toUpperCase());
         textTab.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ROUNDRECT_6DP));
         textTab.setPadding(0, dp(8), 0, dp(8));
@@ -2414,6 +2420,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
             imagesView.addView(image2View, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             addView(textView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL, 0, 0, 16, 0));
@@ -2611,6 +2618,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
             parent.setOrientation(LinearLayout.HORIZONTAL);
 
             TextView deleteView = new TextView(getContext());
+            deleteView.setTypeface(AndroidUtilities.regular());
             deleteView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
             deleteView.setBackground(Theme.getSelectorDrawable(false));
             deleteView.setGravity(Gravity.CENTER_VERTICAL);
@@ -2630,6 +2638,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
 
             if (entityView instanceof TextPaintView) {
                 TextView editView = new TextView(getContext());
+                editView.setTypeface(AndroidUtilities.regular());
                 editView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
                 editView.setBackground(Theme.getSelectorDrawable(false));
                 editView.setGravity(Gravity.CENTER_VERTICAL);
@@ -2650,6 +2659,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
 
             if (entityView instanceof StickerView) {
                 TextView flipView = new TextView(getContext());
+                flipView.setTypeface(AndroidUtilities.regular());
                 flipView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
                 flipView.setBackgroundDrawable(Theme.getSelectorDrawable(false));
                 flipView.setGravity(Gravity.CENTER_VERTICAL);
@@ -2670,6 +2680,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
 
             if (!(entityView instanceof PhotoView)) {
                 TextView duplicateView = new TextView(getContext());
+                duplicateView.setTypeface(AndroidUtilities.regular());
                 duplicateView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
                 duplicateView.setBackgroundDrawable(Theme.getSelectorDrawable(false));
                 duplicateView.setGravity(Gravity.CENTER_VERTICAL);
@@ -2691,6 +2702,7 @@ public class LPhotoPaintView extends SizeNotifierFrameLayoutPhoto implements IPh
             if (entityView instanceof PhotoView && ((PhotoView) entityView).hasSegmentedImage()) {
                 PhotoView photoView = (PhotoView) entityView;
                 TextView cutView = new TextView(getContext());
+                cutView.setTypeface(AndroidUtilities.regular());
                 cutView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
                 cutView.setBackgroundDrawable(Theme.getSelectorDrawable(false));
                 cutView.setGravity(Gravity.CENTER_VERTICAL);

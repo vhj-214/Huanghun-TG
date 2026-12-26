@@ -272,6 +272,7 @@ public class NewContactBottomSheet extends BottomSheet implements AdapterView.On
         linearLayout.addView(countryContainer, LayoutHelper.createLinear(42, LayoutHelper.MATCH_PARENT));
 
         plusTextView = new TextView(context);
+        plusTextView.setTypeface(AndroidUtilities.regular());
         plusTextView.setText("+");
         plusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         plusTextView.setFocusable(false);
@@ -589,6 +590,7 @@ public class NewContactBottomSheet extends BottomSheet implements AdapterView.On
         checkBox.setDrawBackgroundAsArc(10);
 
         checkTextView = new TextView(context);
+        checkTextView.setTypeface(AndroidUtilities.regular());
         checkTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         checkTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         checkTextView.setText(getString(R.string.AddContactSync));

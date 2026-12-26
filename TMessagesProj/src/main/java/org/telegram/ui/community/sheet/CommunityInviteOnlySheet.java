@@ -129,6 +129,7 @@ public class CommunityInviteOnlySheet extends BottomSheetWithRecyclerListView {
             addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.NO_GRAVITY, 0, 11.33f, 0, 1 + 6));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView.setLineSpacing(dp(2), 1);
             textView.setGravity(Gravity.CENTER);

@@ -454,6 +454,7 @@ public class BotCommandsMenuView extends View {
             addView(description, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL, 0, 0, AndroidUtilities.dp(8), 0));
 
             command = new TextView(context);
+            command.setTypeface(AndroidUtilities.regular());
             command.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             command.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             command.setTag(Theme.key_windowBackgroundWhiteGrayText);

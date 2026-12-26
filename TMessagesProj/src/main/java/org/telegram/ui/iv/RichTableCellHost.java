@@ -84,7 +84,7 @@ public class RichTableCellHost extends FrameLayout {
         if (cell.header) {
             editText.setTypeface(AndroidUtilities.bold());
         } else {
-            editText.setTypeface(null);
+            editText.setTypeface(AndroidUtilities.regular());
         }
     }
 }

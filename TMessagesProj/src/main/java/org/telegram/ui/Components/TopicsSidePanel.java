@@ -258,6 +258,7 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
         headerView.addView(titleView, LayoutHelper.createFrameMarginPx(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, dp(58), dp(7), dp(6), 0));
 
         final TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         subtitleView.setSingleLine();
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -292,6 +293,7 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
         searchIcon.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteGrayText), PorterDuff.Mode.SRC_IN));
         searchContainer.addView(searchIcon, LayoutHelper.createFrame(20, 20, Gravity.LEFT | Gravity.CENTER_VERTICAL, 14, 0, 0, 0));
         searchField = new EditText(context);
+        searchField.setTypeface(AndroidUtilities.regular());
         searchField.setBackground(null);
         searchField.setPadding(0, 0, 0, 0);
         searchField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);

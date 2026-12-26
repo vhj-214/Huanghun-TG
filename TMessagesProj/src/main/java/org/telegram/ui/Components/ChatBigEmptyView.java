@@ -47,6 +47,7 @@ public class ChatBigEmptyView extends LinearLayout {
 
         if (type == EMPTY_VIEW_TYPE_SECRET) {
             statusTextView = new TextView(context);
+            statusTextView.setTypeface(AndroidUtilities.regular());
             statusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             statusTextView.setTextColor(getThemedColor(Theme.key_chat_serviceText));
             statusTextView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -55,6 +56,7 @@ public class ChatBigEmptyView extends LinearLayout {
             addView(statusTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
         } else if (type == EMPTY_VIEW_TYPE_GROUP) {
             statusTextView = new TextView(context);
+            statusTextView.setTypeface(AndroidUtilities.regular());
             statusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             statusTextView.setTextColor(getThemedColor(Theme.key_chat_serviceText));
             statusTextView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -70,6 +72,7 @@ public class ChatBigEmptyView extends LinearLayout {
         }
 
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         if (type == EMPTY_VIEW_TYPE_SECRET) {
             textView.setText(LocaleController.getString(R.string.EncryptedDescriptionTitle));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -104,6 +107,7 @@ public class ChatBigEmptyView extends LinearLayout {
             imageViews.add(imageView);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             textView.setTextColor(getThemedColor(Theme.key_chat_serviceText));
             textViews.add(textView);

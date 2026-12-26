@@ -622,6 +622,7 @@ public class ColorPickerBottomSheet extends BottomSheet {
             addView(hexLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 64));
 
             TextView hexTitle = new TextView(context);
+            hexTitle.setTypeface(AndroidUtilities.regular());
             hexTitle.setTextColor(0x99ffffff);
             hexTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             hexTitle.setText(LocaleController.getString(R.string.PaintPaletteSlidersHexColor).toUpperCase());

@@ -47,6 +47,7 @@ public class PickerBottomLayout extends FrameLayout {
         setBackgroundColor(Theme.getColor(darkTheme ? Theme.key_dialogBackground : Theme.key_windowBackgroundWhite, resourcesProvider));
 
         cancelButton = new TextView(context);
+        cancelButton.setTypeface(AndroidUtilities.regular());
         cancelButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         cancelButton.setTextColor(Theme.getColor(Theme.key_picker_enabledButton, resourcesProvider));
         cancelButton.setGravity(Gravity.CENTER);
@@ -69,6 +70,7 @@ public class PickerBottomLayout extends FrameLayout {
         rightLayout.addView(middleButton);
 
         middleButtonTextView = new TextView(context);
+        middleButtonTextView.setTypeface(AndroidUtilities.regular());
         middleButtonTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         middleButtonTextView.setTextColor(Theme.getColor(Theme.key_picker_enabledButton, resourcesProvider));
         middleButtonTextView.setGravity(Gravity.CENTER);
@@ -94,6 +96,7 @@ public class PickerBottomLayout extends FrameLayout {
         doneButton.addView(doneButtonBadgeTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 23, Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
 
         doneButtonTextView = new TextView(context);
+        doneButtonTextView.setTypeface(AndroidUtilities.regular());
         doneButtonTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         doneButtonTextView.setTextColor(Theme.getColor(Theme.key_picker_enabledButton, resourcesProvider));
         doneButtonTextView.setGravity(Gravity.CENTER);

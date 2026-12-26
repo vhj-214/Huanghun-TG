@@ -91,6 +91,7 @@ public class FeaturedStickerSetInfoCell extends FrameLayout {
         addView(nameTextView, lp);
 
         infoTextView = new TextView(context);
+        infoTextView.setTypeface(AndroidUtilities.regular());
         infoTextView.setTextColor(getThemedColor(Theme.key_chat_emojiPanelTrendingDescription));
         infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         infoTextView.setEllipsize(TextUtils.TruncateAt.END);
@@ -114,6 +115,7 @@ public class FeaturedStickerSetInfoCell extends FrameLayout {
             addView(addButton, lp);
 
             delButton = new TextView(context);
+            delButton.setTypeface(AndroidUtilities.regular());
             delButton.setGravity(Gravity.CENTER);
             delButton.setTextColor(getThemedColor(Theme.key_featuredStickers_removeButtonText));
             delButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

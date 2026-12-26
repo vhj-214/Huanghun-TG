@@ -2862,6 +2862,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         LinearLayout alignContainer = new LinearLayout(getContext());
         alignContainer.setOrientation(LinearLayout.VERTICAL);
         TextView alignTitle = new TextView(getContext());
+        alignTitle.setTypeface(AndroidUtilities.regular());
         alignTitle.setText(getString(R.string.ArticleAlignment));
         alignTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         alignTitle.setGravity(Gravity.CENTER);

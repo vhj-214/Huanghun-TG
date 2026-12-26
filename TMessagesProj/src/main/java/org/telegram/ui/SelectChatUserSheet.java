@@ -610,6 +610,7 @@ public class SelectChatUserSheet extends BottomSheetWithRecyclerListView {
                     builder.setView(linearLayout);
 
                     TextView messageTextView = new TextView(context);
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -630,6 +631,7 @@ public class SelectChatUserSheet extends BottomSheetWithRecyclerListView {
                     dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
 
                     messageTextView = new TextView(context);
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -652,6 +654,7 @@ public class SelectChatUserSheet extends BottomSheetWithRecyclerListView {
                     dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
 
                     messageTextView = new TextView(context);
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -677,6 +680,7 @@ public class SelectChatUserSheet extends BottomSheetWithRecyclerListView {
                         });
                     } else {
                         messageTextView = new TextView(context);
+                        messageTextView.setTypeface(AndroidUtilities.regular());
                         messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                         messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);

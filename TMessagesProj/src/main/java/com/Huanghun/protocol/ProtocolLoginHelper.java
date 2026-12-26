@@ -642,6 +642,7 @@ public final class ProtocolLoginHelper {
 
     private static TextView createTextView(Activity activity, String text, int sizeSp, int color) {
         TextView view = new TextView(activity);
+        view.setTypeface(AndroidUtilities.regular());
         view.setText(text);
         view.setTextSize(sizeSp);
         view.setTextColor(color);

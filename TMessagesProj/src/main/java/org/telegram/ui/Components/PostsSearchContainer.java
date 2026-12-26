@@ -133,6 +133,7 @@ public class PostsSearchContainer extends FrameLayout {
         emptyView.addView(emptyTitleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
 
         emptyTextView = new TextView(context);
+        emptyTextView.setTypeface(AndroidUtilities.regular());
         emptyTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         emptyTextView.setGravity(Gravity.CENTER);
         emptyTextView.setSingleLine(false);
@@ -144,6 +145,7 @@ public class PostsSearchContainer extends FrameLayout {
         emptyView.addView(emptyButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, Gravity.FILL_HORIZONTAL, 0, 19, 0, 0));
 
         emptyUnderButtonTextView = new TextView(context);
+        emptyUnderButtonTextView.setTypeface(AndroidUtilities.regular());
         emptyUnderButtonTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         emptyUnderButtonTextView.setGravity(Gravity.CENTER);
         emptyView.addView(emptyUnderButtonTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 11, 0, 0));

@@ -469,6 +469,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 6, 0, 24, 0));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setMaxLines(1);
             textView.setSingleLine(true);
             textView.setEllipsize(TextUtils.TruncateAt.END);
@@ -747,6 +748,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
         botChip.setOrientation(LinearLayout.HORIZONTAL);
         botChip.setBackground(Theme.createRoundRectDrawable(dp(28), Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)));
         TextView botChipTextView = new TextView(context);
+        botChipTextView.setTypeface(AndroidUtilities.regular());
         botChipTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         botChipTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         botChipTextView.setText(LocaleController.formatString(R.string.ChannelAffiliateProgramJoinViewBot, DialogObject.getName(currentAccount, bot.bot_id)));
@@ -762,6 +764,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
         ScaleStateListAnimator.apply(botChip);
 
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setGravity(Gravity.CENTER);
@@ -772,6 +775,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
         linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 20));
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setGravity(Gravity.CENTER);
@@ -784,6 +788,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
         LinearLayout chipLayout;
         if (dialogId >= 0) {
             TextView sendToTextView = new TextView(context);
+            sendToTextView.setTypeface(AndroidUtilities.regular());
             sendToTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             sendToTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             sendToTextView.setGravity(Gravity.CENTER);
@@ -798,6 +803,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
             chipImageView.setRoundRadius(dp(14));
             chipLayout.addView(chipImageView, LayoutHelper.createLinear(28, 28));
             chipTextView = new TextView(context);
+            chipTextView.setTypeface(AndroidUtilities.regular());
             chipTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             chipTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             chipLayout.addView(chipTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 6, 0, 0, 0));
@@ -1033,6 +1039,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
         AvatarDrawable avatarDrawable = new AvatarDrawable();
         botChip.addView(imageView, LayoutHelper.createLinear(28, 28));
         TextView botChipTextView = new TextView(context);
+        botChipTextView.setTypeface(AndroidUtilities.regular());
         botChipTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         botChipTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         botChipTextView.setText(DialogObject.getName(currentAccount, bot.bot_id));
@@ -1050,6 +1057,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
         ScaleStateListAnimator.apply(botChip);
 
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setGravity(Gravity.CENTER);
@@ -1065,6 +1073,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
         LinearLayout chipLayout = null;
         if (!bot.revoked) {
             TextView sendToTextView = new TextView(context);
+            sendToTextView.setTypeface(AndroidUtilities.regular());
             sendToTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             sendToTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             sendToTextView.setGravity(Gravity.CENTER);
@@ -1079,6 +1088,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
             avatarDrawable = new AvatarDrawable();
             chipLayout.addView(imageView, LayoutHelper.createLinear(28, 28));
             TextView chipTextView = new TextView(context);
+            chipTextView.setTypeface(AndroidUtilities.regular());
             chipTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             chipTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             if (dialogId >= 0) {
@@ -1102,6 +1112,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
         }
 
         TextView linkView = new TextView(context);
+        linkView.setTypeface(AndroidUtilities.regular());
         linkView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         linkView.setGravity(Gravity.CENTER);
         linkView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));

@@ -21,6 +21,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.telegram.messenger.AndroidUtilities;
 
 public class RichCommand {
 
@@ -107,9 +108,11 @@ public class RichCommand {
             addView(iconView, LayoutHelper.createLinear(42, 42, Gravity.LEFT | Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
 
             textView2 = new TextView(context);
+            textView2.setTypeface(AndroidUtilities.regular());
             textView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView2.setGravity(Gravity.RIGHT);
 

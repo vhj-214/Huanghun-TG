@@ -1018,6 +1018,7 @@ public class ItemOptions {
         userButton.addView(imageView, LayoutHelper.createFrame(34, 34, Gravity.LEFT | Gravity.CENTER_VERTICAL, 13, 0, 0, 0));
 
         final TextView titleText = new TextView(context);
+        titleText.setTypeface(AndroidUtilities.regular());
         titleText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         titleText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         titleText.setEllipsize(TextUtils.TruncateAt.END);
@@ -1031,6 +1032,7 @@ public class ItemOptions {
         userButton.addView(titleText, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 59, 6, 16, 0));
 
         final TextView subtitleText = new TextView(context);
+        subtitleText.setTypeface(AndroidUtilities.regular());
         subtitleText.setTextColor(Theme.getColor(Theme.key_dialogTextGray2, resourcesProvider));
         subtitleText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         subtitleText.setText(AndroidUtilities.replaceArrows(subtitle, false, dp(1), dp(.66f)));
@@ -1059,6 +1061,7 @@ public class ItemOptions {
         userButton.addView(imageView, LayoutHelper.createFrame(34, 34, Gravity.LEFT | Gravity.TOP, 13, 11, 0, 11));
 
         final TextView titleText = new TextView(context);
+        titleText.setTypeface(AndroidUtilities.regular());
         titleText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         titleText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         titleText.setText(text);
@@ -1096,7 +1099,7 @@ public class ItemOptions {
         textView.setPadding(dp(13), dp(8), dp(13), dp(8));
         textView.setText(Emoji.replaceEmoji(text, textView.getPaint().getFontMetricsInt(), false));
         textView.setTag(R.id.fit_width_tag, 1);
-        textView.setTypeface(typeface);
+        textView.setTypeface(typeface != null ? typeface : AndroidUtilities.regular());
         NotificationCenter.listenEmojiLoading(textView);
         if (maxWidth > 0) {
             textView.setMaxWidth(maxWidth);

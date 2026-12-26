@@ -52,6 +52,7 @@ public class ChecksHintView extends FrameLayout {
             backgroundView.addView(imageView[a], LayoutHelper.createFrame(24, 24, Gravity.LEFT | Gravity.TOP, 0, a == 0 ? 0 : 24, 0, 0));
 
             textView[a] = new TextView(context);
+            textView[a].setTypeface(AndroidUtilities.regular());
             textView[a].setTextColor(getThemedColor(Theme.key_chat_gifSaveHintText));
             textView[a].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView[a].setMaxLines(1);

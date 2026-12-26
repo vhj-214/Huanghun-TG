@@ -59,65 +59,32 @@ public final class HuanghunExtensionHelper {
     }
 
     public static void setKeywords(String rawKeywords) {
-        LinkedHashSet<String> keywords = parseKeywords(rawKeywords);
+        setKeywords(rawKeywords, false);
+    }
+
+    /**
+     * @param preserveLines true in regex mode: each line is one pattern and must
+     *                      not be split on punctuation. Otherwise the legacy
+     *                      behaviour splits pasted text on punctuation/space.
+     */
+    public static void setKeywords(String rawKeywords, boolean preserveLines) {
+        LinkedHashSet<String> keywords = preserveLines
+                ? new LinkedHashSet<>(HuanghunBlockHelper.parseWordLines(rawKeywords))
+                : parseKeywords(rawKeywords);
         NekoConfig.huanghunBlockedKeywords.setConfigString(TextUtils.join("\n", keywords));
     }
 
     public static boolean shouldBlockIncomingMessage(int account, MessageObject messageObject) {
-        if (!NekoConfig.huanghunBlockNonContacts.Bool() || messageObject == null || messageObject.messageOwner == null) {
-            return false;
-        }
-        if (messageObject.isOutOwner() || messageObject.getDialogId() <= 0) {
-            return false;
-        }
-        long userId = messageObject.getDialogId();
-        if (userId == UserConfig.getInstance(account).getClientUserId()) {
-            return false;
-        }
-        MessagesController messagesController = MessagesController.getInstance(account);
-        TLRPC.User user = messagesController.getUser(userId);
-        if (user == null || ContactsController.getInstance(account).isContact(userId)) {
-            return false;
-        }
-
-        CharSequence messageText = messageObject.messageText;
-        if (TextUtils.isEmpty(messageText)) {
-            return false;
-        }
-        String normalizedMessage = messageText.toString().toLowerCase(Locale.ROOT);
-        for (String keyword : getKeywords()) {
-            if (TextUtils.isEmpty(keyword)) {
-                continue;
-            }
-            if (normalizedMessage.contains(keyword.toLowerCase(Locale.ROOT))) {
-                return true;
-            }
-        }
-        return false;
+        return HuanghunBlockHelper.isHiddenMessage(account, messageObject);
     }
 
     /**
-     * Removes keyword-matching private messages from notification processing and blocks the
-     * non-contact sender. Message and dialog history must never be deleted automatically.
+     * Removes hidden messages from notification processing and applies the
+     * configured disposition (default: hide into the blocking box, no official
+     * block and no history deletion). See HuanghunBlockHelper.
      */
     public static void filterIncomingMessages(int account, ArrayList<MessageObject> messageObjects) {
-        if (messageObjects == null || messageObjects.isEmpty() || !NekoConfig.huanghunBlockNonContacts.Bool()) {
-            return;
-        }
-        Set<Long> handledDialogs = new LinkedHashSet<>();
-        for (int index = messageObjects.size() - 1; index >= 0; index--) {
-            MessageObject messageObject = messageObjects.get(index);
-            if (!shouldBlockIncomingMessage(account, messageObject)) {
-                continue;
-            }
-            long dialogId = messageObject.getDialogId();
-            messageObjects.remove(index);
-            if (!handledDialogs.add(dialogId)) {
-                continue;
-            }
-            MessagesController controller = MessagesController.getInstance(account);
-            controller.blockPeer(dialogId);
-        }
+        HuanghunBlockHelper.filterIncomingMessages(account, messageObjects);
     }
 
     public static void runCleanup(int account, CleanupAction action, CleanupCallback callback) {

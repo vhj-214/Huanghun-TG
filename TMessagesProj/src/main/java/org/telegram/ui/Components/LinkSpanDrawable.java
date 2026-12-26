@@ -568,6 +568,7 @@ public class LinkSpanDrawable<S extends CharacterStyle> {
 
         public LinksTextView(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
+            setTypeface(AndroidUtilities.regular());
             this.isCustomLinkCollector = false;
             this.links = new LinkCollector(this);
             this.resourcesProvider = resourcesProvider;
@@ -575,6 +576,7 @@ public class LinkSpanDrawable<S extends CharacterStyle> {
 
         public LinksTextView(Context context, LinkCollector customLinkCollector, Theme.ResourcesProvider resourcesProvider) {
             super(context);
+            setTypeface(AndroidUtilities.regular());
             this.isCustomLinkCollector = true;
             this.links = customLinkCollector;
             this.resourcesProvider = resourcesProvider;

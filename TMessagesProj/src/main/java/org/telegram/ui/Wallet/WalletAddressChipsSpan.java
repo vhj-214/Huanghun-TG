@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.ui.ActionBar.Theme;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 /**
  * A shortened wallet address in the transactions list as three grey chips of monospace text (designs
@@ -75,7 +76,9 @@ public class WalletAddressChipsSpan extends ReplacementSpan {
 
     private static Typeface getTypeface() {
         if (typeface == null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (TypefaceHelper.isHuanghunTypefaceSelected()) {
+                typeface = TypefaceHelper.monospace();
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 typeface = new Typeface.Builder(ApplicationLoader.applicationContext.getAssets(), "fonts/rmono_var.ttf")
                     .setFontVariationSettings("'wght' 500")
                     .setWeight(500)

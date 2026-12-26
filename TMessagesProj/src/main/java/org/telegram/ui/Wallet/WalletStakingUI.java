@@ -160,6 +160,7 @@ public class WalletStakingUI {
         final String note = info.halted ? getString(R.string.WalletStakingHalted) : info.deposits_closed ? getString(R.string.WalletStakingDepositsClosed) : null;
         if (note != null) {
             final TextView noteView = new TextView(context);
+            noteView.setTypeface(AndroidUtilities.regular());
             noteView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             noteView.setGravity(Gravity.CENTER);
             ThemeBind.textColor(noteView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
@@ -309,6 +310,7 @@ public class WalletStakingUI {
         texts.addView(headerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 2));
 
         final TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
         textView.setText(text);
@@ -368,6 +370,7 @@ public class WalletStakingUI {
             texts.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             subtitleView = new TextView(context);
+            subtitleView.setTypeface(AndroidUtilities.regular());
             subtitleView.setSingleLine(true);
             subtitleView.setEllipsize(TextUtils.TruncateAt.END);
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

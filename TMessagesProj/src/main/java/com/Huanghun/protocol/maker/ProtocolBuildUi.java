@@ -347,6 +347,7 @@ public final class ProtocolBuildUi {
         content.setPadding(sidePadding, AndroidUtilities.dp(8), sidePadding, AndroidUtilities.dp(12));
 
         TextView description = new TextView(activity);
+        description.setTypeface(AndroidUtilities.regular());
         description.setText("如果当前 Telegram 账号已设置两步验证密码，可在下方填写。此密码会写入生成的 Passkey 凭据，之后登录时可自动使用。");
         description.setTextSize(14);
         description.setTextColor(0xFF667085);
@@ -370,6 +371,7 @@ public final class ProtocolBuildUi {
         content.addView(field, fieldParams);
 
         TextView prefix = new TextView(activity);
+        prefix.setTypeface(AndroidUtilities.regular());
         prefix.setText("2FA");
         prefix.setTextSize(11);
         prefix.setTextColor(0xFF5C67B7);
@@ -384,6 +386,7 @@ public final class ProtocolBuildUi {
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         EditText input = new EditText(activity);
+        input.setTypeface(AndroidUtilities.regular());
         input.setSingleLine(true);
         input.setHint("请输入密码");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -398,6 +401,7 @@ public final class ProtocolBuildUi {
         field.addView(input, inputParams);
 
         TextView visibilityToggle = new TextView(activity);
+        visibilityToggle.setTypeface(AndroidUtilities.regular());
         visibilityToggle.setText("显示");
         visibilityToggle.setTextSize(13);
         visibilityToggle.setTextColor(0xFF5967C2);
@@ -419,6 +423,7 @@ public final class ProtocolBuildUi {
         });
 
         TextView optionalHint = new TextView(activity);
+        optionalHint.setTypeface(AndroidUtilities.regular());
         optionalHint.setText("可留空，非强制要求。留空时可直接创建 Passkey。");
         optionalHint.setTextSize(12);
         optionalHint.setTextColor(0xFF8A92A2);
@@ -722,6 +727,7 @@ public final class ProtocolBuildUi {
             return;
         }
         EditText input = new EditText(activity);
+        input.setTypeface(AndroidUtilities.regular());
         input.setSingleLine(true);
         input.setHint("Telegram Desktop 本地密码");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);

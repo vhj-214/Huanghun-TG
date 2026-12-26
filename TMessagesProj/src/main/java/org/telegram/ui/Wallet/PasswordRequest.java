@@ -182,6 +182,7 @@ public class PasswordRequest {
                                 builder.setView(linearLayout);
 
                                 TextView messageTextView = new TextView(parentActivity);
+                                messageTextView.setTypeface(AndroidUtilities.regular());
                                 ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
                                 messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                                 messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -198,6 +199,7 @@ public class PasswordRequest {
                                 ThemeBind.colorFilter(dotImageView, Theme.key_dialogTextBlack, PorterDuff.Mode.MULTIPLY);
 
                                 messageTextView = new TextView(parentActivity);
+                                messageTextView.setTypeface(AndroidUtilities.regular());
                                 ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
                                 messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                                 messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -220,6 +222,7 @@ public class PasswordRequest {
                                 ThemeBind.colorFilter(dotImageView, Theme.key_dialogTextBlack, PorterDuff.Mode.MULTIPLY);
 
                                 messageTextView = new TextView(parentActivity);
+                                messageTextView.setTypeface(AndroidUtilities.regular());
                                 ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
                                 messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                                 messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -237,6 +240,7 @@ public class PasswordRequest {
                                     builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                                 } else {
                                     messageTextView = new TextView(parentActivity);
+                                    messageTextView.setTypeface(AndroidUtilities.regular());
                                     ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
                                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);

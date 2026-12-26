@@ -484,6 +484,7 @@ public class DocumentSelectActivity extends BaseFragment {
         emptyView.addView(emptyTitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 11, 0, 0));
 
         emptySubtitleTextView = new TextView(context);
+        emptySubtitleTextView.setTypeface(AndroidUtilities.regular());
         emptySubtitleTextView.setTextColor(Theme.getColor(Theme.key_dialogEmptyText));
         emptySubtitleTextView.setGravity(Gravity.CENTER);
         emptySubtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);

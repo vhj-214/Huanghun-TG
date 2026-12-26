@@ -57,10 +57,12 @@ public class CommunityRequestsCell extends LinearLayout implements Theme.Colorab
         textLayout.setOrientation(VERTICAL);
 
         titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
 
         valueView = new TextView(context);
+        valueView.setTypeface(AndroidUtilities.regular());
         valueView.setGravity(Gravity.CENTER);
         valueView.setMinWidth(dp(20.66f));
         valueView.setPadding(dp(6.33f), 0, dp(6.33f), 0);

@@ -159,6 +159,7 @@ public class StoryLinkPreviewDialog extends Dialog {
         previewContainer.addView(actionBarContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
         titleTextView = new TextView(context);
+        titleTextView.setTypeface(AndroidUtilities.regular());
         titleTextView.setText(LocaleController.getString(R.string.StoryLinkPreviewTitle));
         titleTextView.setTextColor(0xFFFFFFFF);
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
@@ -166,6 +167,7 @@ public class StoryLinkPreviewDialog extends Dialog {
         actionBarContainer.addView(titleTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 18, 8.33f, 18, 0));
 
         subtitleTextView = new TextView(context);
+        subtitleTextView.setTypeface(AndroidUtilities.regular());
         subtitleTextView.setText(LocaleController.getString(R.string.StoryLinkPreviewSubtitle));
         subtitleTextView.setTextColor(0xFF7F7F7F);
         subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

@@ -302,6 +302,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         addView(flickerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
 
         webViewNotAvailableText = new TextView(context);
+        webViewNotAvailableText.setTypeface(AndroidUtilities.regular());
         webViewNotAvailableText.setText(getString(R.string.BotWebViewNotAvailablePlaceholder));
         webViewNotAvailableText.setTextColor(getColor(Theme.key_windowBackgroundWhiteGrayText));
         webViewNotAvailableText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);

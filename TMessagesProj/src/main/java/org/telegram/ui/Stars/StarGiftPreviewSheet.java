@@ -365,6 +365,7 @@ public class StarGiftPreviewSheet extends BottomSheetWithRecyclerListView {
 
 
         giftStatusTextView = new TextView(context);
+        giftStatusTextView.setTypeface(AndroidUtilities.regular());
         giftStatusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         giftStatusTextView.setText(getString(R.string.Gift2PreviewRandomTraits));
         giftStatusTextView.setGravity(Gravity.CENTER);
@@ -910,6 +911,7 @@ public class StarGiftPreviewSheet extends BottomSheetWithRecyclerListView {
             addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 16, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 4, 6, 4, 0));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             textView.setTextColor(0x8FFFFFFF);
             textView.setGravity(Gravity.CENTER);

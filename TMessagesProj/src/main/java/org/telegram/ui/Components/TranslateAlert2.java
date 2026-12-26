@@ -279,6 +279,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         buttonView.addView(buttonShadowView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, AndroidUtilities.getShadowHeight() / dpf2(1), Gravity.TOP | Gravity.FILL_HORIZONTAL));
 
         buttonTextView = new TextView(context);
+        buttonTextView.setTypeface(AndroidUtilities.regular());
         buttonTextView.setLines(1);
         buttonTextView.setSingleLine(true);
         buttonTextView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1243,6 +1244,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             subtitleView.setPivotY(0);
             if (!TextUtils.isEmpty(fromLanguage) && !"und".equals(fromLanguage)) {
                 fromLanguageTextView = new TextView(context);
+                fromLanguageTextView.setTypeface(AndroidUtilities.regular());
                 fromLanguageTextView.setLines(1);
                 fromLanguageTextView.setTextColor(getThemedColor(Theme.key_player_actionBarSubtitle));
                 fromLanguageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

@@ -294,6 +294,7 @@ import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.MainTabsHelper;
 import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunPrivacyFolderHelper;
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunSpecialAttentionHelper;
 import tw.nekomimi.nekogram.helpers.DynamicVideoWallpaperHelper;
 import tw.nekomimi.nekogram.helpers.TypefaceHelper;
@@ -8918,6 +8919,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         heading.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         hero.addView(heading, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 4));
         TextView hint = new TextView(getContext());
+        hint.setTypeface(AndroidUtilities.regular());
         hint.setText("当前聊天记录已加入本机隐私文件夹。验证密码后才会进入；取消不会打开聊天。");
         hint.setTextSize(13);
         hint.setLineSpacing(dp(2), 1f);
@@ -8927,6 +8929,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         int policy = HuanghunPrivacyFolderHelper.getPolicy(getContext(), currentAccount);
         TextView rule = new TextView(getContext());
+        rule.setTypeface(AndroidUtilities.regular());
         rule.setText("验证规则：" + HuanghunPrivacyFolderHelper.policyHint(policy) + "  连续输错 3 次将锁定 30 分钟。");
         rule.setTextSize(13);
         rule.setLineSpacing(dp(2), 1f);
@@ -8934,6 +8937,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         content.addView(rule, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 14, 0, 9));
 
         EditText password = new EditText(getContext());
+        password.setTypeface(AndroidUtilities.regular());
         password.setHint("输入访问密码后继续");
         password.setSingleLine(true);
         password.setTextSize(16);
@@ -8946,6 +8950,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         content.addView(password, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
         TextView state = new TextView(getContext());
+        state.setTypeface(AndroidUtilities.regular());
         state.setText("密码仅在当前设备验证，不会上传或同步。");
         state.setTextSize(13);
         state.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
@@ -11821,6 +11826,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 filter = HuanghunSpecialAttentionHelper.getFilter(currentAccount);
             }
             for (TLRPC.Dialog dialog : messagesController.getAllDialogs()) {
+                if (HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id)) {
+                    continue;
+                }
                 if (markedDialogs.contains(dialog.id) && matchesSpecialAttentionFilter(dialog.id, filter, messagesController)) {
                     filteredDialogs.add(dialog);
                 }
@@ -15508,6 +15516,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         avatarContainer.addView(avatarView, LayoutHelper.createLinear(32, 32, Gravity.CENTER, 1, 1, 1, 1));
 
         final TextView textView = new TextView(getContext());
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         textView.setText(UserObject.getUserName(user));

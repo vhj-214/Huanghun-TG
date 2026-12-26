@@ -387,12 +387,14 @@ public class PhotoViewerWebView extends FrameLayout {
         addView(errorLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
         errorMessage = new TextView(context);
+        errorMessage.setTypeface(AndroidUtilities.regular());
         errorMessage.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         errorMessage.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         errorMessage.setGravity(Gravity.CENTER);
         errorLayout.addView(errorMessage, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
 
         errorButton = new TextView(context);
+        errorButton.setTypeface(AndroidUtilities.regular());
         errorButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         errorButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
         errorButton.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(8));

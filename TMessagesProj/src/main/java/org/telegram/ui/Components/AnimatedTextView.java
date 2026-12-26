@@ -191,6 +191,7 @@ public class AnimatedTextView extends View {
             this.startFromEnd = startFromEnd;
             this.enforceByLetter = enforceByLetter;
             this.startEndDiff = startEndDiff;
+            textPaint.setTypeface(AndroidUtilities.regular());
         }
 
         private Runnable onAnimationFinishListener;

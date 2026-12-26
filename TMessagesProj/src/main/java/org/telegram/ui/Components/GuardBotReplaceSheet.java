@@ -82,6 +82,7 @@ public class GuardBotReplaceSheet extends BottomSheetWithRecyclerListView {
         final String newName     = DialogObject.getShortName(newBot);
 
         TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setGravity(Gravity.CENTER);
         subtitleView.setText(buildSubtitle(currentName, newName));
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

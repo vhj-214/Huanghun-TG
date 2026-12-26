@@ -527,6 +527,7 @@ public class VoIPHelper {
         alertView.setPadding(pad, pad, pad, 0);
 
 		TextView text = new TextView(context);
+		text.setTypeface(AndroidUtilities.regular());
 		text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
 		text.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
 		text.setGravity(Gravity.CENTER);
@@ -614,6 +615,7 @@ public class VoIPHelper {
 		alertView.addView(checkbox, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, -8, 0, -8, 0));
 
 		final TextView logsText = new TextView(context);
+		logsText.setTypeface(AndroidUtilities.regular());
 		logsText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
 		logsText.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
 		logsText.setText(LocaleController.getString(R.string.CallReportLogsExplain));
@@ -737,6 +739,7 @@ public class VoIPHelper {
         ll.setOrientation(LinearLayout.VERTICAL);
 
         TextView warning = new TextView(context);
+        warning.setTypeface(AndroidUtilities.regular());
         warning.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         warning.setText("Please only change these settings if you know exactly what they do.");
         warning.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));

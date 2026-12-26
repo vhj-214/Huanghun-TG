@@ -409,6 +409,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
         if (hasRestorableHiddenAccounts()) {
             restoreHiddenAccountsTextView = new TextView(context);
+            restoreHiddenAccountsTextView.setTypeface(AndroidUtilities.regular());
             restoreHiddenAccountsTextView.setGravity(Gravity.CENTER);
             restoreHiddenAccountsTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             restoreHiddenAccountsTextView.setText(LocaleController.getString(R.string.RestoreHiddenAccount));
@@ -421,6 +422,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         frameContainerView.addView(bottomPages, LayoutHelper.createFrame(66, 5, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, ICON_HEIGHT_DP + 200, 0, 0));
 
         switchLanguageTextView = new TextView(context);
+        switchLanguageTextView.setTypeface(AndroidUtilities.regular());
         switchLanguageTextView.setGravity(Gravity.CENTER);
         switchLanguageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         frameContainerView.addView(switchLanguageTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 30, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 20));
@@ -711,6 +713,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             TextView headerTextView = new TextView(container.getContext());
             headerTextView.setTag(pagerHeaderTag);
             TextView messageTextView = new TextView(container.getContext());
+            messageTextView.setTypeface(AndroidUtilities.regular());
             messageTextView.setTag(pagerMessageTag);
 
             FrameLayout frameLayout = new FrameLayout(container.getContext()) {

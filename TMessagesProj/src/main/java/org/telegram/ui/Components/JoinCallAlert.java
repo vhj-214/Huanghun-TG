@@ -540,6 +540,7 @@ public class JoinCallAlert extends BottomSheet {
         }
 
         messageTextView = new TextView(getContext());
+        messageTextView.setTypeface(AndroidUtilities.regular());
         if (type == TYPE_DISPLAY) {
             messageTextView.setTextColor(Theme.getColor(Theme.key_voipgroup_lastSeenText));
         } else {

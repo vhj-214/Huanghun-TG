@@ -248,6 +248,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
         contentLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
 
         TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setGravity(Gravity.CENTER_HORIZONTAL);
         ThemeBind.textColor(subtitleView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
@@ -345,6 +346,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
             row.setGravity(Gravity.CENTER_VERTICAL);
 
             TextView numberView = new TextView(context);
+            numberView.setTypeface(AndroidUtilities.regular());
             numberView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             numberView.setGravity(Gravity.END);
             numberView.setIncludeFontPadding(false);
@@ -380,6 +382,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
         bullet.addView(imageView, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
 
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
         textView.setText(AndroidUtilities.replaceTags(text));
@@ -438,6 +441,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
                 updatePhraseCell.setPadding(LocaleController.isRTL ? dp(4) : 0, dp(12), LocaleController.isRTL ? 0 : dp(4), dp(12));
 
                 final TextView updatePhraseInfo = new TextView(context);
+                updatePhraseInfo.setTypeface(AndroidUtilities.regular());
                 updatePhraseInfo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 ThemeBind.textColor(updatePhraseInfo, Theme.key_dialogTextBlack, getResourceProvider());
                 updatePhraseInfo.setGravity(Gravity.CENTER);
@@ -749,6 +753,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
             layout.addView(addressView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 0, 0, 0, 2));
 
             statusView = new TextView(context);
+            statusView.setTypeface(AndroidUtilities.regular());
             statusView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             layout.addView(statusView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 0, 0, 0, 0));
 

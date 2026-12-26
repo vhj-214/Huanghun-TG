@@ -99,12 +99,14 @@ public class QRCodeBottomSheet extends BottomSheet {
         linearLayout.addView(frameLayout, LayoutHelper.createLinear(220, 220, Gravity.CENTER_HORIZONTAL, 30, 0, 30, 0));
 
         help = new TextView(context);
+        help.setTypeface(AndroidUtilities.regular());
         help.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         help.setText(helpMessage);
         help.setGravity(Gravity.CENTER_HORIZONTAL);
         linearLayout.addView(help, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 40, 8, 40, 8));
 
         buttonTextView = new TextView(context);
+        buttonTextView.setTypeface(AndroidUtilities.regular());
         buttonTextView.setPadding(AndroidUtilities.dp(34), 0, AndroidUtilities.dp(34), 0);
         buttonTextView.setGravity(Gravity.CENTER);
         buttonTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -128,6 +130,7 @@ public class QRCodeBottomSheet extends BottomSheet {
 
         if (includeShareLink) {
             button2TextView = new TextView(context);
+            button2TextView.setTypeface(AndroidUtilities.regular());
             button2TextView.setPadding(AndroidUtilities.dp(34), 0, AndroidUtilities.dp(34), 0);
             button2TextView.setGravity(Gravity.CENTER);
             button2TextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

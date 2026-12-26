@@ -335,6 +335,7 @@ public class GroupCallRenderersContainer extends FrameLayout {
 
 
         speakingMembersText = new TextView(context);
+        speakingMembersText.setTypeface(AndroidUtilities.regular());
         speakingMembersText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         speakingMembersText.setTextColor(Color.WHITE);
         speakingMembersText.setLines(1);

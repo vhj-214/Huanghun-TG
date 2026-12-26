@@ -57,6 +57,7 @@ public class VoIpSwitchLayout extends FrameLayout {
         addView(voIpButtonView, LayoutHelper.createFrame(VoIpButtonView.ITEM_SIZE + 1.5f, VoIpButtonView.ITEM_SIZE + 1.5f, Gravity.CENTER_HORIZONTAL));
 
         currentTextView = new TextView(context);
+        currentTextView.setTypeface(AndroidUtilities.regular());
         currentTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         currentTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         currentTextView.setTextColor(Color.WHITE);
@@ -64,6 +65,7 @@ public class VoIpSwitchLayout extends FrameLayout {
         addView(currentTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, VoIpButtonView.ITEM_SIZE + 6, 0, 2));
 
         newTextView = new TextView(context);
+        newTextView.setTypeface(AndroidUtilities.regular());
         newTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         newTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         newTextView.setTextColor(Color.WHITE);

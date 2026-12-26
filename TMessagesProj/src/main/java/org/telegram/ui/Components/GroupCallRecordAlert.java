@@ -92,6 +92,7 @@ public class GroupCallRecordAlert extends BottomSheet {
         containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);
 
         TextView titleTextView = new TextView(getContext());
+        titleTextView.setTypeface(AndroidUtilities.regular());
         if (ChatObject.isChannelOrGiga(chat)) {
             titleTextView.setText(LocaleController.getString(R.string.VoipChannelRecordVoiceChat));
         } else {
@@ -104,6 +105,7 @@ public class GroupCallRecordAlert extends BottomSheet {
         containerView.addView(titleTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 24, 29, 24, 0));
 
         TextView infoTextView = new TextView(getContext());
+        infoTextView.setTypeface(AndroidUtilities.regular());
         infoTextView.setText(LocaleController.getString(R.string.VoipRecordVoiceChatInfo));
         infoTextView.setTextColor(0xffffffff);
         infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

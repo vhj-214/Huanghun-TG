@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.messenger.AndroidUtilities;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -45,6 +47,7 @@ public class PhotoViewerPollAttachButtons extends LinearLayout {
         button.addView(icon, LayoutHelper.createLinear(24, 24, 0, 0, 8, 0));
 
         TextView tv = new TextView(context);
+        tv.setTypeface(AndroidUtilities.regular());
         tv.setGravity(Gravity.CENTER_VERTICAL);
         tv.setText(text);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);

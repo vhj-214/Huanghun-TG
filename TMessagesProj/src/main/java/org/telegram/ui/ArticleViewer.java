@@ -2687,7 +2687,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
 
         public void updatePaintFonts(int selectedFont) {
             ApplicationLoader.applicationContext.getSharedPreferences("articles", Activity.MODE_PRIVATE).edit().putInt("font_type", selectedFont).commit();
-            Typeface typefaceNormal = selectedFont == 0 ? Typeface.DEFAULT : Typeface.SERIF;
+            Typeface typefaceNormal = selectedFont == 0 ? AndroidUtilities.regular() : Typeface.SERIF;
             Typeface typefaceItalic = selectedFont == 0 ? AndroidUtilities.getTypeface("fonts/ritalic.ttf") : Typeface.create("serif", Typeface.ITALIC);
             Typeface typefaceBold = selectedFont == 0 ? AndroidUtilities.bold() : Typeface.create("serif", Typeface.BOLD);
             Typeface typefaceBoldItalic = selectedFont == 0 ? AndroidUtilities.getTypeface("fonts/rmediumitalic.ttf") : Typeface.create("serif", Typeface.BOLD_ITALIC);
@@ -4940,7 +4940,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                         fontCells[a] = new FontCell(parentActivity);
                         switch (a) {
                             case 0:
-                                fontCells[a].setTextAndTypeface(LocaleController.getString(R.string.Default), Typeface.DEFAULT);
+                                fontCells[a].setTextAndTypeface(LocaleController.getString(R.string.Default), AndroidUtilities.regular());
                                 break;
                             case 1:
                                 fontCells[a].setTextAndTypeface("Serif", Typeface.SERIF);
@@ -7213,6 +7213,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                 case 100:
                 default: {
                     TextView textView = new TextView(context);
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setBackgroundColor(0xffff0000);
                     textView.setTextColor(0xff000000);
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -14385,6 +14386,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             setTag(90);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setText(LocaleController.getString(web ? R.string.PreviewFeedbackAuto : R.string.PreviewFeedback2));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             textView.setGravity(Gravity.CENTER);
@@ -14392,6 +14394,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 34, Gravity.LEFT | Gravity.TOP, 0, 10, 0, 0));
 
             viewsTextView = new TextView(context);
+            viewsTextView.setTypeface(AndroidUtilities.regular());
             viewsTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             viewsTextView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
             viewsTextView.setPadding(dp(18), 0, dp(18), 0);
@@ -16497,6 +16500,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             layout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT, 0, 4, 0, 2));
 
             descriptionView = new TextView(context);
+            descriptionView.setTypeface(AndroidUtilities.regular());
             descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP,  15);
             descriptionView.setTextColor(0xFFFFFFFF);
             descriptionView.setSingleLine(false);
@@ -16504,6 +16508,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             layout.addView(descriptionView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT, 0, 0, 0, 1));
 
             codeView = new TextView(context);
+            codeView.setTypeface(AndroidUtilities.regular());
             codeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP,  12);
             codeView.setTextColor(0xFFFFFFFF);
             codeView.setAlpha(.4f);

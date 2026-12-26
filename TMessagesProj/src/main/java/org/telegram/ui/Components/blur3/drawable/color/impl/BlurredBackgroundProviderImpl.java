@@ -248,8 +248,10 @@ public class BlurredBackgroundProviderImpl {
      */
     public static BlurredBackgroundProvider appleGlass(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> isDark ? 0x8C2C2C2E : 0xB3FFFFFF)
-                .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(0xFFFFFFFF, isDark ? 0.10f : 0.14f))
+                // True transparent glass: no milky fill, wallpaper shows through;
+                // only a faint tint plus edge stroke/shadow define the capsule.
+                .setBackgroundColor((r, isDark) -> 0x00000000)
+                .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(0xFFFFFFFF, isDark ? 0.06f : 0.08f))
                 .setStrokeColorTop(0x99FFFFFF, 0x59FFFFFF)
                 .setStrokeColorBottom(0x1F000000, 0x1A000000)
                 .setShadowColor(0x26000000, 0x4D000000)

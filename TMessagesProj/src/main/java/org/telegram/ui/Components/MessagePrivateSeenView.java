@@ -103,6 +103,7 @@ public class MessagePrivateSeenView extends FrameLayout {
         iconView.setImageDrawable(drawable);
 
         loadingView = new TextView(context);
+        loadingView.setTypeface(AndroidUtilities.regular());
         SpannableStringBuilder text = new SpannableStringBuilder("loading text ");
         text.setSpan(new LoadingSpan(loadingView, dp(96), dp(2), resourcesProvider), 0, text.length() - 1, Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
         loadingView.setTextColor(Theme.multAlpha(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider), .7f));
@@ -116,11 +117,13 @@ public class MessagePrivateSeenView extends FrameLayout {
         addView(valueLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL, 38, 0, 8, 0));
 
         valueTextView = new TextView(context);
+        valueTextView.setTypeface(AndroidUtilities.regular());
         valueTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         valueLayout.addView(valueTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL, 0, -1, 0, 0));
 
         premiumTextView = new TextView(context);
+        premiumTextView.setTypeface(AndroidUtilities.regular());
         premiumTextView.setBackground(Theme.createRoundRectDrawable(dp(20), Theme.multAlpha(Theme.getColor(Theme.key_divider, resourcesProvider), .75f)));
         premiumTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         premiumTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
@@ -215,6 +218,7 @@ public class MessagePrivateSeenView extends FrameLayout {
         layout.addView(headerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 0, 12, 0));
 
         TextView descriptionView = new TextView(context);
+        descriptionView.setTypeface(AndroidUtilities.regular());
         descriptionView.setGravity(Gravity.CENTER);
         descriptionView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -305,6 +309,7 @@ public class MessagePrivateSeenView extends FrameLayout {
             layout.addView(headerView2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 0, 12, 0));
 
             TextView descriptionView2 = new TextView(context);
+            descriptionView2.setTypeface(AndroidUtilities.regular());
             descriptionView2.setGravity(Gravity.CENTER);
             descriptionView2.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
             descriptionView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

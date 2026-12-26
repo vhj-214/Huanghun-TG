@@ -690,6 +690,7 @@ public class PremiumFeatureBottomSheet extends BottomSheet implements Notificati
             topHeader = (PagerHeaderView) topView;
 
             title = new TextView(context);
+            title.setTypeface(AndroidUtilities.regular());
             title.setGravity(Gravity.CENTER_HORIZONTAL);
             title.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);

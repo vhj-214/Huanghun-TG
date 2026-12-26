@@ -1595,6 +1595,7 @@ public class LiveCommentsView extends FrameLayout implements NotificationCenter.
             textLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
             starsView = new TextView(context);
+            starsView.setTypeface(AndroidUtilities.regular());
             starsView.setTextColor(0xFFFFFFFF);
             starsView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             starsView.setPadding(dp(4.66f), 0, dp(4.66f), 0);
@@ -1602,6 +1603,7 @@ public class LiveCommentsView extends FrameLayout implements NotificationCenter.
             layout.addView(starsView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 16, 0, Gravity.RIGHT | Gravity.CENTER_VERTICAL, -3, 0, 6, 0));
 
             smallStarsView = new TextView(context);
+            smallStarsView.setTypeface(AndroidUtilities.regular());
             smallStarsView.setTextColor(0xFFFFFFFF);
             smallStarsView.setAlpha(0.65f);
             smallStarsView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);

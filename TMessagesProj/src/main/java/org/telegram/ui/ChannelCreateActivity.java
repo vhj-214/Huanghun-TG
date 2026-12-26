@@ -704,6 +704,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             });
 
             helpTextView = new TextView(context);
+            helpTextView.setTypeface(AndroidUtilities.regular());
             helpTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             helpTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText8));
             helpTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);

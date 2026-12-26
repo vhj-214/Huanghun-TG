@@ -759,6 +759,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             valuesView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 
             leftTextView = new TextView(context);
+            leftTextView.setTypeface(AndroidUtilities.regular());
             leftTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             leftTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             leftTextView.setGravity(Gravity.LEFT);
@@ -791,6 +792,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             batteryText.setSpan(new ImageSpan(batteryIcon, DynamicDrawableSpan.ALIGN_BOTTOM), 0, batteryText.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
             rightTextView = new TextView(context);
+            rightTextView.setTypeface(AndroidUtilities.regular());
             rightTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             rightTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             rightTextView.setGravity(Gravity.RIGHT);

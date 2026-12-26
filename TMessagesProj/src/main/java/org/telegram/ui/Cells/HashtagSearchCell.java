@@ -23,6 +23,7 @@ public class HashtagSearchCell extends TextView {
 
     public HashtagSearchCell(Context context) {
         super(context);
+        setTypeface(AndroidUtilities.regular());
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);

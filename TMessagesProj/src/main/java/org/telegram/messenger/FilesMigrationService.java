@@ -268,6 +268,7 @@ public class FilesMigrationService extends Service {
             linearLayout.addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 21, 30, 21, 0));
 
             TextView description = new TextView(context);
+            description.setTypeface(AndroidUtilities.regular());
             description.setGravity(Gravity.START);
             description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             description.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));

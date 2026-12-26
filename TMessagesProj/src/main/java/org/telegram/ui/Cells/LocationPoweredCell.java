@@ -38,6 +38,7 @@ public class LocationPoweredCell extends FrameLayout {
         addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText3));
         textView.setText("Powered by");
@@ -50,6 +51,7 @@ public class LocationPoweredCell extends FrameLayout {
         linearLayout.addView(imageView, LayoutHelper.createLinear(35, LayoutHelper.WRAP_CONTENT));
 
         textView2 = new TextView(context);
+        textView2.setTypeface(AndroidUtilities.regular());
         textView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView2.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText3));
         textView2.setText("Foursquare");

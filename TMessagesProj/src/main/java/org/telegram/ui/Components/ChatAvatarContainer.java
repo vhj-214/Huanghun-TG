@@ -65,6 +65,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Business.BusinessLinksController;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.Forum.ForumUtilities;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.BotProfileWidgetActivity;
 import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.Stories.StoriesUtilities;
@@ -564,6 +565,42 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         return false;
     }
 
+    /** Public view of {@link #isCentered()} for the ActionBar glass layout. */
+    public boolean isCenteredLayout() {
+        return isCentered();
+    }
+
+    /**
+     * Extra horizontal room the Apple three-segment header needs beside
+     * the centered title: the back+unread capsule on the left and the
+     * avatar circle on the right are separate glass segments, so the
+     * name/status capsule between them must stay narrower than in the
+     * classic centered layout. Zero outside Apple style, so the classic
+     * layout measures exactly as before.
+     */
+    private int appleCenteredReserve() {
+        return isCentered() && BlurredBackgroundProviderImpl.isAppleStyleEnabled() ? dp(88) : 0;
+    }
+
+    /**
+     * Visible width of the centered name/status text (the wider of the
+     * two lines, drawables included, capped at the measured width so an
+     * ellipsized/scrolling line reports what is actually on screen).
+     * The ActionBar sizes the middle Apple glass capsule from this.
+     */
+    public int getCenteredTitleContentWidth() {
+        float width = 0;
+        if (titleTextView != null && titleTextView.getVisibility() == VISIBLE) {
+            width = Math.max(width, Math.min(titleTextView.getExactWidthIncludeDrawables(), titleTextView.getMeasuredWidth()));
+        }
+        if (subtitleTextView != null && subtitleTextView.getVisibility() == VISIBLE) {
+            width = Math.max(width, Math.min(subtitleTextView.getExactWidthIncludeDrawables(), subtitleTextView.getMeasuredWidth()));
+        } else if (animatedSubtitleTextView != null && animatedSubtitleTextView.getVisibility() == VISIBLE) {
+            width = Math.max(width, animatedSubtitleTextView.getMeasuredWidth());
+        }
+        return (int) Math.ceil(width);
+    }
+
     protected boolean isPreviewMode() {
         return false;
     }
@@ -782,7 +819,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int padding = isCentered() ? dp(isPreviewMode() ? 35 : 10) : 0;
+        int padding = (isCentered() ? dp(isPreviewMode() ? 35 : 10) : 0) + appleCenteredReserve();
         final int width = MeasureSpec.getSize(widthMeasureSpec);
         final int availableWidth = width - dp(((avatarImageView.getVisibility() == VISIBLE || isCentered()) ? 54 : 0) + 16);
         avatarImageView.measure(MeasureSpec.makeMeasureSpec(dp(avatarSizeInDp) - 2, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(avatarSizeInDp) - 2, MeasureSpec.EXACTLY));
@@ -897,6 +934,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         avatarImageView.layout(avatarLeft, 1 + viewTop, avatarLeft + avatarImageView.getMeasuredWidth(), 1 + viewTop + avatarImageView.getMeasuredHeight());
 
         int l = leftPadding + (avatarImageView.getVisibility() == VISIBLE && !isCentered() ? dp(glassMode ? 49.66f : 55) : (isCentered() ? 0 : dp(glassMode ? 13 : 1))) + (isCentered() ? 0 : rightAvatarPadding);
+        // The Apple reserve narrows the title/subtitle views; shift them
+        // right by half of it so their centered text stays at the same
+        // screen center as in the classic centered layout.
+        l += appleCenteredReserve() / 2;
         if (isPreviewMode() && isCentered()) {
             l += dp(AndroidUtilities.isTablet() ? 80 : 72) / 2;
         }

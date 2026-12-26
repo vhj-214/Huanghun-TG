@@ -220,6 +220,7 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         private OSMDroidMapImpl(MapView mapView) {
             this.mapView = mapView;
             attributionOverlay = new TextView(mapView.getContext());
+            attributionOverlay.setTypeface(AndroidUtilities.regular());
             attributionOverlay.setText(Html.fromHtml("© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"));
             attributionOverlay.setShadowLayer(1, -1, -1, Color.WHITE);
             attributionOverlay.setLinksClickable(true);

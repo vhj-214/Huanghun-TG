@@ -60,6 +60,7 @@ public class ShareTopicCell extends FrameLayout {
         addView(imageView, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 7, 0, 0));
 
         nameTextView = new TextView(context);
+        nameTextView.setTypeface(AndroidUtilities.regular());
         nameTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         nameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         nameTextView.setMaxLines(2);

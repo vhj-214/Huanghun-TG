@@ -336,6 +336,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         balanceLayout.addView(starBalanceTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.CENTER, 24, 0, 24, 0));
 
         starBalanceTitleView = new TextView(getContext());
+        starBalanceTitleView.setTypeface(AndroidUtilities.regular());
         starBalanceTitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         starBalanceTitleView.setGravity(Gravity.CENTER);
         starBalanceTitleView.setText(LocaleController.getString(R.string.YourStarsBalance));
@@ -1566,6 +1567,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             textLayout.addView(subtitleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, .33f));
 
             dateTextView = new TextView(context);
+            dateTextView.setTypeface(AndroidUtilities.regular());
             dateTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
             dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             dateTextView.setEllipsize(TextUtils.TruncateAt.END);
@@ -1929,12 +1931,14 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 2));
 
             productView = new TextView(context);
+            productView.setTypeface(AndroidUtilities.regular());
             productView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             productView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             productView.setVisibility(View.GONE);
             textLayout.addView(productView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 1));
 
             subtitleView = new TextView(context);
+            subtitleView.setTypeface(AndroidUtilities.regular());
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
@@ -1951,6 +1955,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             priceLayout.addView(priceTitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT, 0, 0, 0, 1));
 
             priceSubtitleView = new TextView(context);
+            priceSubtitleView.setTypeface(AndroidUtilities.regular());
             priceSubtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
             priceSubtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             priceSubtitleView.setGravity(Gravity.RIGHT);
@@ -2232,6 +2237,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             imageView.setForUserOrChat(user, avatarDrawable);
             chipLayout.addView(imageView, LayoutHelper.createLinear(28, 28));
             TextView textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             textView.setText(UserObject.getUserName(user));
@@ -2240,6 +2246,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         }
 
         TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.media instanceof TLRPC.TL_messageMediaPaidMedia) {
@@ -2425,6 +2432,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         linearLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 8, 0, 0));
 
         TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         if (chatInvite.subscription_pricing.period == StarsController.PERIOD_MONTHLY) {
@@ -2439,6 +2447,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
         if (!TextUtils.isEmpty(chatInvite.about)) {
             TextView aboutView = new TextView(context);
+            aboutView.setTypeface(AndroidUtilities.regular());
             aboutView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             aboutView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
             aboutView.setText(Emoji.replaceEmoji(chatInvite.about, aboutView.getPaint().getFontMetricsInt(), false));
@@ -3030,6 +3039,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                 addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 2, 0, 0));
 
                 subtitleView = new TextView(context);
+                subtitleView.setTypeface(AndroidUtilities.regular());
                 subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 subtitleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
                 subtitleView.setGravity(Gravity.CENTER);
@@ -4113,6 +4123,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                 linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 36, 0, 36, 4));
             } else if (transaction.description != null && transaction.extended_media.isEmpty()) {
                 textView = new TextView(context);
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 textView.setGravity(Gravity.CENTER);
@@ -4707,6 +4718,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 20, 0, 20, 4));
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setGravity(Gravity.CENTER);
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4, resourcesProvider));
@@ -5163,7 +5175,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         int padding = AndroidUtilities.dp(16);
         editText.setPadding(dp(6), padding, padding, padding);
         editText.setInputType(InputType.TYPE_CLASS_NUMBER);
-        editText.setTypeface(Typeface.DEFAULT);
+        editText.setTypeface(AndroidUtilities.regular());
         editText.setSelectAllOnFocus(true);
         editText.setHighlightColor(Theme.getColor(Theme.key_chat_inTextSelectionHighlight, resourcesProvider));
         editText.setHandlesColor(Theme.getColor(Theme.key_chat_TextSelectionCursor, resourcesProvider));
@@ -5181,6 +5193,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         linearLayout.addView(editTextContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView subPriceView = new TextView(context);
+        subPriceView.setTypeface(AndroidUtilities.regular());
         subPriceView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         subPriceView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3));
         editTextContainer.addView(subPriceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 14, 0));
@@ -5384,7 +5397,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         int padding = AndroidUtilities.dp(16);
         editText.setPadding(dp(6), padding, padding, padding);
         editText.setInputType(InputType.TYPE_CLASS_NUMBER);
-        editText.setTypeface(Typeface.DEFAULT);
+        editText.setTypeface(AndroidUtilities.regular());
         editText.setSelectAllOnFocus(true);
         editText.setHighlightColor(Theme.getColor(Theme.key_chat_inTextSelectionHighlight, resourcesProvider));
         editText.setHandlesColor(Theme.getColor(Theme.key_chat_TextSelectionCursor, resourcesProvider));

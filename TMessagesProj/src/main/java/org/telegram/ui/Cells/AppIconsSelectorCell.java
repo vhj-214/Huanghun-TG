@@ -225,6 +225,7 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
             addView(iconView, LayoutHelper.createLinear(58, 58, Gravity.CENTER_HORIZONTAL));
 
             titleView = new TextView(context);
+            titleView.setTypeface(AndroidUtilities.regular());
             titleView.setSingleLine();
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));

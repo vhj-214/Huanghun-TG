@@ -153,6 +153,7 @@ import me.vkryl.android.animator.BoolAnimator;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.filters.ReactionFilter;
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
 import xyz.nextalone.nagram.NaConfig;
@@ -3307,7 +3308,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                                     needsReplyTargetCheck = true;
                                 }
                             }
-                            boolean hardFiltered = blocked || replyBlocked || mutualGroupOfficialBlocked || AyuFilter.isFiltered(message, null);
+                            boolean hardFiltered = blocked || replyBlocked || mutualGroupOfficialBlocked || AyuFilter.isFiltered(message, null)
+                                || HuanghunBlockHelper.isHiddenMessage(currentAccount, message);
                             boolean softReplyCheckPending = needsReplyTargetCheck && !hardFiltered;
                             boolean inNullRetryCooldown = lastFilteredNullMessageId == currentMessageId && System.currentTimeMillis() - lastFilteredNullTime < FILTERED_NULL_RETRY_COOLDOWN_MS;
                             if (hardFiltered || softReplyCheckPending) {
@@ -3390,7 +3392,17 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         if (ChatObject.isMonoForum(localChat)) {
                             mentionCount = 0;
                         }
-                        markUnread = dialog.unread_mark;
+                        // Huanghun blocking: hidden dialogs show no unread;
+                        // a hidden member does not raise the group badge.
+                        unreadCount = HuanghunBlockHelper.adjustUnread(currentAccount, dialog, unreadCount);
+                        if (HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id)) {
+                            mentionCount = 0;
+                            reactionMentionCount = 0;
+                            pollVotesMentionCount = 0;
+                            markUnread = false;
+                        } else {
+                            markUnread = dialog.unread_mark;
+                        }
                         currentEditDate = message != null ? message.messageOwner.edit_date : 0;
                         lastMessageDate = message != null ? message.messageOwner.date : dialog.last_message_date; // Show time of the preview message we actually display
                         if (dialogsType == 7 || dialogsType == 8) {

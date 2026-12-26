@@ -227,6 +227,7 @@ public class HuanghunBubbleCatalogActivity extends BaseFragment {
             addView(preview, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 112, Gravity.TOP));
 
             title = new TextView(context);
+            title.setTypeface(AndroidUtilities.regular());
             title.setTextSize(12);
             title.setSingleLine(true);
             title.setGravity(Gravity.CENTER);
@@ -234,6 +235,7 @@ public class HuanghunBubbleCatalogActivity extends BaseFragment {
             addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 28, Gravity.BOTTOM));
 
             check = new TextView(context);
+            check.setTypeface(AndroidUtilities.regular());
             check.setText("✓");
             check.setTextSize(15);
             check.setGravity(Gravity.CENTER);

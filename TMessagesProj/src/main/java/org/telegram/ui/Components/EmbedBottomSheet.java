@@ -706,6 +706,7 @@ public class EmbedBottomSheet extends BottomSheet {
 
         if (hasDescription) {
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
             textView.setText(description);
@@ -717,6 +718,7 @@ public class EmbedBottomSheet extends BottomSheet {
         }
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextGray));
         textView.setText(title);
@@ -740,6 +742,7 @@ public class EmbedBottomSheet extends BottomSheet {
         frameLayout.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.RIGHT));
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue4));
         textView.setGravity(Gravity.CENTER);
@@ -849,6 +852,7 @@ public class EmbedBottomSheet extends BottomSheet {
         copyButton.setOnClickListener(copyClickListener);
 
         copyTextButton = new TextView(context);
+        copyTextButton.setTypeface(AndroidUtilities.regular());
         copyTextButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         copyTextButton.setTextColor(Theme.getColor(Theme.key_dialogTextBlue4));
         copyTextButton.setGravity(Gravity.CENTER);
@@ -862,6 +866,7 @@ public class EmbedBottomSheet extends BottomSheet {
         copyTextButton.setOnClickListener(copyClickListener);
 
         TextView openInButton = new TextView(context);
+        openInButton.setTypeface(AndroidUtilities.regular());
         openInButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         openInButton.setTextColor(Theme.getColor(Theme.key_dialogTextBlue4));
         openInButton.setGravity(Gravity.CENTER);

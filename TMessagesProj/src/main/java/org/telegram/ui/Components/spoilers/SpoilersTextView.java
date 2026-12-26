@@ -82,6 +82,7 @@ public class SpoilersTextView extends TextView implements TextSelectionHelper.Si
 
     public SpoilersTextView(Context context, boolean revealOnClick, Theme.ResourcesProvider resourcesProvider) {
         super(context);
+        setTypeface(AndroidUtilities.regular());
         this.links = new LinkSpanDrawable.LinkCollector(this);
         this.resourcesProvider = resourcesProvider;
 

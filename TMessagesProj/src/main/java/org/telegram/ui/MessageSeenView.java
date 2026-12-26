@@ -383,6 +383,7 @@ public class MessageSeenView extends FrameLayout {
             nameView.setDrawablePadding(AndroidUtilities.dp(3));
 
             readView = new TextView(context);
+            readView.setTypeface(AndroidUtilities.regular());
             readView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             readView.setLines(1);
             readView.setEllipsize(TextUtils.TruncateAt.END);

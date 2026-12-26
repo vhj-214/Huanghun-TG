@@ -37,6 +37,7 @@ public class ArchiveHintInnerCell extends FrameLayout {
         addView(headerTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 52, 75, 52, 0));
 
         messageTextView = new TextView(context);
+        messageTextView.setTypeface(AndroidUtilities.regular());
         messageTextView.setTextColor(Theme.getColor(Theme.key_chats_message));
         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         messageTextView.setGravity(Gravity.CENTER);

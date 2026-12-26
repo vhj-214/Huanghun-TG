@@ -59,6 +59,7 @@ public class PhotoPickerAlbumsCell extends FrameLayout {
             addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 60, Gravity.LEFT | Gravity.BOTTOM));
 
             nameTextView = new TextView(context);
+            nameTextView.setTypeface(AndroidUtilities.regular());
             nameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             nameTextView.setTextColor(0xffffffff);
             nameTextView.setSingleLine(true);
@@ -68,6 +69,7 @@ public class PhotoPickerAlbumsCell extends FrameLayout {
             linearLayout.addView(nameTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, 8, 0, 0, 5));
 
             countTextView = new TextView(context);
+            countTextView.setTypeface(AndroidUtilities.regular());
             countTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             countTextView.setTextColor(0xffffffff);
             countTextView.setSingleLine(true);

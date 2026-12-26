@@ -261,6 +261,7 @@ public class PollItemMenu extends Dialog {
             .setRadius(dp(16)));
 
         hintTextView = new TextView(context);
+        hintTextView.setTypeface(AndroidUtilities.regular());
         hintTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         hintTextView.setTextColor(tabsView.getColor());
         hintTextView.setText(LocaleController.getString(R.string.PollMenuHint));

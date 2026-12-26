@@ -289,6 +289,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
             });
 
             TextView nameTextView = new TextView(context);
+            nameTextView.setTypeface(AndroidUtilities.regular());
             nameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             nameTextView.setMaxLines(1);
             nameTextView.setEllipsize(TextUtils.TruncateAt.END);
@@ -299,6 +300,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
             lastPressedMarkerView.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), 18, 10, 18, 0));
 
             TextView addressTextView = new TextView(context);
+            addressTextView.setTypeface(AndroidUtilities.regular());
             addressTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             addressTextView.setMaxLines(1);
             addressTextView.setEllipsize(TextUtils.TruncateAt.END);
@@ -692,6 +694,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
         emptyView.addView(emptyTitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 11, 0, 0));
 
         emptySubtitleTextView = new TextView(context);
+        emptySubtitleTextView.setTypeface(AndroidUtilities.regular());
         emptySubtitleTextView.setTextColor(getThemedColor(Theme.key_dialogEmptyText));
         emptySubtitleTextView.setGravity(Gravity.CENTER);
         emptySubtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -1930,6 +1933,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
     // NekoX: OpenStreetMap
     private TextView getAttributionOverlay(Context context) {
         attributionOverlay = new TextView(context);
+        attributionOverlay.setTypeface(AndroidUtilities.regular());
         attributionOverlay.setText(Html.fromHtml("© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"));
         attributionOverlay.setShadowLayer(1, -1, -1, Color.WHITE);
         attributionOverlay.setLinksClickable(true);

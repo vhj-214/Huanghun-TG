@@ -25,6 +25,7 @@ public class GLIconSettingsView extends LinearLayout {
         setOrientation(VERTICAL);
 
         TextView saturationTextView = new TextView(context);
+        saturationTextView.setTypeface(AndroidUtilities.regular());
         saturationTextView.setText("Spectral top ");
         saturationTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
         saturationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -54,6 +55,7 @@ public class GLIconSettingsView extends LinearLayout {
 
 
         saturationTextView = new TextView(context);
+        saturationTextView.setTypeface(AndroidUtilities.regular());
         saturationTextView.setText("Spectral bottom ");
         saturationTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
         saturationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -83,6 +85,7 @@ public class GLIconSettingsView extends LinearLayout {
 
 
         saturationTextView = new TextView(context);
+        saturationTextView.setTypeface(AndroidUtilities.regular());
         saturationTextView.setText("Setup spec color");
         saturationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         saturationTextView.setLines(1);
@@ -120,6 +123,7 @@ public class GLIconSettingsView extends LinearLayout {
 
 
         saturationTextView = new TextView(context);
+        saturationTextView.setTypeface(AndroidUtilities.regular());
         saturationTextView.setText("Diffuse ");
         saturationTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
         saturationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -148,6 +152,7 @@ public class GLIconSettingsView extends LinearLayout {
         addView(seekBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, 0, 5, 4, 5, 0));
 
         saturationTextView = new TextView(context);
+        saturationTextView.setTypeface(AndroidUtilities.regular());
         saturationTextView.setText("Normal map spectral");
         saturationTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
         saturationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -177,6 +182,7 @@ public class GLIconSettingsView extends LinearLayout {
 
 
         saturationTextView = new TextView(context);
+        saturationTextView.setTypeface(AndroidUtilities.regular());
         saturationTextView.setText("Setup normal spec color");
         saturationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         saturationTextView.setLines(1);
@@ -218,6 +224,7 @@ public class GLIconSettingsView extends LinearLayout {
 
 
         saturationTextView = new TextView(context);
+        saturationTextView.setTypeface(AndroidUtilities.regular());
         saturationTextView.setText("Small starts size");
         saturationTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
         saturationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);

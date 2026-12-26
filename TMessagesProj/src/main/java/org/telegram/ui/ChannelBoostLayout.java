@@ -205,6 +205,7 @@ public class ChannelBoostLayout extends FrameLayout {
                         }
                     };
                     TextView textView = new TextView(getContext());
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setText(LocaleController.getString(isChannel() ? R.string.NoBoostersHint : R.string.NoBoostersGroupHint));
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
@@ -650,6 +651,7 @@ public class ChannelBoostLayout extends FrameLayout {
         loadingTitle.setGravity(Gravity.CENTER_HORIZONTAL);
 
         TextView loadingSubtitle = new TextView(context);
+        loadingSubtitle.setTypeface(AndroidUtilities.regular());
         loadingSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         loadingSubtitle.setTextColor(Theme.getColor(Theme.key_player_actionBarSubtitle));
         loadingSubtitle.setTag(Theme.key_player_actionBarSubtitle);

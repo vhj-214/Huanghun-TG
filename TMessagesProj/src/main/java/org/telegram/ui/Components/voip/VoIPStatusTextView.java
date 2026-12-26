@@ -51,6 +51,7 @@ public class VoIPStatusTextView extends FrameLayout {
 
         for (int i = 0; i < 2; i++) {
             textView[i] = new TextView(context);
+            textView[i].setTypeface(AndroidUtilities.regular());
             textView[i].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             textView[i].setTextColor(Color.WHITE);
             textView[i].setGravity(Gravity.CENTER_HORIZONTAL);
@@ -86,6 +87,7 @@ public class VoIPStatusTextView extends FrameLayout {
         addView(badConnectionLayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 44, 0, 0));
 
         reconnectTextView = new TextView(context);
+        reconnectTextView.setTypeface(AndroidUtilities.regular());
         reconnectTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         reconnectTextView.setTextColor(Color.WHITE);
         reconnectTextView.setGravity(Gravity.CENTER_HORIZONTAL);

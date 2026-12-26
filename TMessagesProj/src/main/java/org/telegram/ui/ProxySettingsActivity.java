@@ -129,6 +129,7 @@ public class ProxySettingsActivity extends BaseFragment {
             setWillNotDraw(false);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setLines(1);
@@ -443,7 +444,7 @@ public class ProxySettingsActivity extends BaseFragment {
                 });
             } else if (a == FIELD_PASSWORD) {
                 inputFields[a].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                inputFields[a].setTypeface(Typeface.DEFAULT);
+                inputFields[a].setTypeface(AndroidUtilities.regular());
                 inputFields[a].setTransformationMethod(PasswordTransformationMethod.getInstance());
             } else {
                 inputFields[a].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);

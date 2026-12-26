@@ -1163,6 +1163,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             card.addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, 93 - 4, 0, 0));
 
             subtitleView = new TextView(context);
+            subtitleView.setTypeface(AndroidUtilities.regular());
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             subtitleView.setGravity(Gravity.CENTER);
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
@@ -1195,6 +1196,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             priceBackground.setBackground(new StarsBackground(Theme.isCurrentThemeDark() ? 0x1EEBA52D : 0x40E8AB02));
 
             starsPriceView = new TextView(context);
+            starsPriceView.setTypeface(AndroidUtilities.regular());
             starsPriceView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.66f);
             starsPriceView.setGravity(Gravity.CENTER);
             starsPriceView.setTextColor(Theme.isCurrentThemeDark() ? 0xFFEBA52D : 0xFFD67722);

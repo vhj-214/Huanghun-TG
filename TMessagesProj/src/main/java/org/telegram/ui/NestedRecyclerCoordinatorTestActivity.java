@@ -19,6 +19,7 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.RecyclerPagerView;
 import org.telegram.ui.Components.SiblingRecyclerPagerLayout;
 import org.telegram.ui.Components.ViewPagerFixed;
+import org.telegram.messenger.AndroidUtilities;
 
 /** Isolated manual test. No dependency on the previous nested-pager coordinator. */
 public class NestedRecyclerCoordinatorTestActivity extends BaseFragment {
@@ -126,6 +127,7 @@ public class NestedRecyclerCoordinatorTestActivity extends BaseFragment {
             // Coordinator adds negative vertical margins and compensates them in padding.
 
             TextView button = new TextView(context);
+            button.setTypeface(AndroidUtilities.regular());
             button.setTextSize(16);
             button.setTextColor(Color.WHITE);
             button.setBackgroundColor(0xff2678b6);
@@ -158,6 +160,7 @@ public class NestedRecyclerCoordinatorTestActivity extends BaseFragment {
 
     private static TextView row(Context context) {
         TextView text = new TextView(context);
+        text.setTypeface(AndroidUtilities.regular());
         text.setTextSize(16);
         text.setTextColor(Color.BLACK);
         text.setGravity(Gravity.CENTER_VERTICAL);

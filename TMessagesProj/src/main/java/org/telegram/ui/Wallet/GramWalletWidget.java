@@ -43,6 +43,7 @@ import org.telegram.ui.Wallet.GramWallet.SecretPhrase;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Objects;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 /**
  * A widget's wallet call (widget-sandbox docs/sdk-v1.md §2.18, §5.13): TON Connect's `sendTransaction` or `signData`
@@ -365,7 +366,7 @@ public final class GramWalletWidget {
         TextView content = GramWalletTonConnect.requestText(context, text ? payload.optString("text")
                 : LocaleController.getString(R.string.WalletBinaryDataWarning), text ? 14 : 16, resourcesProvider);
         content.setGravity(Gravity.LEFT);
-        if (text) content.setTypeface(android.graphics.Typeface.MONOSPACE);
+        if (text) content.setTypeface(TypefaceHelper.monospace());
         card.addView(content, LayoutHelper.createLinear(-1, -2));
         ScrollView scroll = limited(context, 320);
         scroll.addView(card);

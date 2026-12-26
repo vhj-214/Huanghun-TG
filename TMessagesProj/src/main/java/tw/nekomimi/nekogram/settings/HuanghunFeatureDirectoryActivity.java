@@ -404,6 +404,7 @@ public class HuanghunFeatureDirectoryActivity extends BaseNekoSettingsActivity {
             textLayout.addView(title, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             description = new TextView(context);
+            description.setTypeface(AndroidUtilities.regular());
             description.setTextSize(12);
             description.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
             description.setMaxLines(1);
@@ -465,6 +466,7 @@ public class HuanghunFeatureDirectoryActivity extends BaseNekoSettingsActivity {
             textLayout.addView(title, titleParams);
 
             description = new TextView(context);
+            description.setTypeface(AndroidUtilities.regular());
             description.setTextSize(12);
             description.setTextColor(0xE8FFFFFF);
             description.setMaxLines(2);

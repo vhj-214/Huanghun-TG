@@ -89,6 +89,7 @@ public class VoIPToggleButton extends FrameLayout {
 
         for (int i = 0; i < 2; i++) {
             TextView textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setGravity(Gravity.CENTER_HORIZONTAL);
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             textView.setTextColor(Color.WHITE);

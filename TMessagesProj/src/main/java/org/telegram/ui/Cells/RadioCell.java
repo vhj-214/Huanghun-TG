@@ -53,6 +53,7 @@ public class RadioCell extends FrameLayout {
         this.resourcesProvider = resourcesProvider;
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         if (dialog) {
             textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         } else {

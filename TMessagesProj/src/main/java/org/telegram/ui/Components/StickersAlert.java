@@ -1191,6 +1191,7 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
         stickerPreviewLayout.addView(stickerEmojiTextView);
 
         previewSendButton = new TextView(context);
+        previewSendButton.setTypeface(AndroidUtilities.regular());
         previewSendButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         previewSendButton.setTextColor(getThemedColor(Theme.key_dialogTextBlue2));
         previewSendButton.setBackground(Theme.createSelectorWithBackgroundDrawable(getThemedColor(Theme.key_dialogBackground), getThemedColor(Theme.key_listSelector)));
@@ -1725,8 +1726,10 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
         linearLayout.addView(fieldLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, Gravity.TOP | Gravity.LEFT, 24, 6, 24, 0));
 
         TextView message = new TextView(context);
+        message.setTypeface(AndroidUtilities.regular());
 
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setTextColor(getThemedColor(Theme.key_dialogTextHint));
         textView.setMaxLines(1);

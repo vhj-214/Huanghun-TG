@@ -18,6 +18,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Premium.PremiumButtonView;
+import org.telegram.messenger.AndroidUtilities;
 
 public class UnlockPremiumView extends FrameLayout {
 
@@ -33,6 +34,7 @@ public class UnlockPremiumView extends FrameLayout {
 
 
         TextView descriptionTextView = new TextView(context);
+        descriptionTextView.setTypeface(AndroidUtilities.regular());
         descriptionTextView.setTextColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 100));
         descriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         descriptionTextView.setGravity(Gravity.CENTER);

@@ -908,6 +908,7 @@ public class AuctionBidSheet extends BottomSheetWithRecyclerListView implements 
             layout.addView(infoView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 23, Gravity.CENTER_HORIZONTAL));
 
             titleView = new TextView(context);
+            titleView.setTypeface(AndroidUtilities.regular());
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             titleView.setSingleLine();

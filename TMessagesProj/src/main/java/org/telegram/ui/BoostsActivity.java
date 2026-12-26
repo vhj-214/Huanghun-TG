@@ -228,6 +228,7 @@ public class BoostsActivity extends GradientHeaderActivity implements Notificati
                         }
                     };
                     TextView textView = new TextView(getContext());
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setText(LocaleController.getString(isChannel() ? R.string.NoBoostersHint : R.string.NoBoostersGroupHint));
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));

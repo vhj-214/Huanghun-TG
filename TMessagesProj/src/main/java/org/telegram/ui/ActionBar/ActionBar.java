@@ -76,6 +76,7 @@ import org.telegram.ui.Components.SnowflakesEffect;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 
 import java.util.ArrayList;
 
@@ -101,6 +102,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private BlurredBackgroundDrawable glassDrawable;
     private Drawable glassDrawableBack;
     private Drawable glassDrawableMenu;
+    private Drawable glassDrawableAvatar;
     private INavigationLayout.BackButtonState backButtonState = INavigationLayout.BackButtonState.BACK;
     public UnreadImageView backButtonImageView;
     private BackupImageView avatarSearchImageView;
@@ -258,6 +260,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             .setRadius(dp(23))
             .setPadding(dp(6));
 
+        // Fourth segment for the Apple three-segment chat header: the
+        // glass circle behind the avatar. Only drawn in that layout;
+        // every other page keeps the previous three drawables.
+        glassDrawableAvatar = factory.create(this)
+            .setColorProvider(colorProvider)
+            .setRadius(dp(23))
+            .setPadding(dp(6));
+
         if (menu != null) {
             menu.setTranslationX(-dp(10));
             menu.setGlassMode(true);
@@ -377,6 +387,34 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
+        // Apple three-segment header: the widened back capsule extends
+        // past the back button view, and the avatar glass circle extends
+        // past the avatar view. Claim touches in those rings (which
+        // would otherwise hit the title container) for back / avatar.
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && !forceSkipTouches) {
+            final int s = dp(46);
+            final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - dp(6);
+            if (layoutAppleSegments(t, t + s + dp(12), false)) {
+                final int x = (int) ev.getX();
+                final int y = (int) ev.getY();
+                if (appleUnreadCount() > 0 && x >= dp(54) && x < appleLeftSegmentRight && y >= t && y < t + s + dp(12)) {
+                    appleSegmentTouchKind = 1;
+                    return true;
+                }
+                if (!appleAvatarSegmentRect.isEmpty() && appleAvatarSegmentRect.contains(x, y)
+                        && !appleAvatarViewRect.contains(x, y)) {
+                    final ChatAvatarContainer container = findChatAvatarContainer();
+                    final View timeItem = container != null ? container.getTimeItem() : null;
+                    final boolean onTimeItem = timeItem != null && timeItem.getVisibility() == View.VISIBLE
+                        && x >= container.getLeft() + timeItem.getLeft() && x < container.getLeft() + timeItem.getLeft() + timeItem.getWidth()
+                        && y >= container.getTop() + timeItem.getTop() && y < container.getTop() + timeItem.getTop() + timeItem.getHeight();
+                    if (!onTimeItem) {
+                        appleSegmentTouchKind = 2;
+                        return true;
+                    }
+                }
+            }
+        }
         if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && ev.getAction() == MotionEvent.ACTION_DOWN) {
             Drawable drawable = Theme.getCurrentHolidayDrawable();
             if (drawable != null && drawable.getBounds().contains((int) ev.getX(), (int) ev.getY())) {
@@ -1682,6 +1720,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
             child.layout(childLeft, childTop, childLeft + width, childTop + height);
         }
+
+        // Apple three-segment header: shift visible menu items left of
+        // the avatar circle as soon as positions are known, so the
+        // first drawn frame already has them clear of the avatar.
+        final int s = dp(46);
+        final int t = getMeasuredHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - dp(6);
+        layoutAppleSegments(t, t + s + dp(12), true);
     }
 
     public void onMenuButtonPressed() {
@@ -1926,7 +1971,25 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (forceSkipTouches) {
+            appleSegmentTouchKind = 0;
             return false;
+        }
+        if (appleSegmentTouchKind != 0) {
+            final int kind = appleSegmentTouchKind;
+            if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                appleSegmentTouchKind = 0;
+                if (kind == 1 && backButtonImageView != null) {
+                    backButtonImageView.performClick();
+                } else if (kind == 2) {
+                    final ChatAvatarContainer container = findChatAvatarContainer();
+                    if (container != null && container.avatarImageView != null) {
+                        container.avatarImageView.performClick();
+                    }
+                }
+            } else if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                appleSegmentTouchKind = 0;
+            }
+            return true;
         }
         return super.onTouchEvent(event) || interceptTouches;
     }
@@ -2302,6 +2365,214 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    // ---- Apple basic style: iOS three-segment chat header ----
+    // Left: back capsule (arrow only, or arrow + black unread-count pill).
+    // Middle: name/status capsule sized to the text, centered, touching
+    // neither side segment. Right: glass circle behind the avatar, with
+    // any genuinely visible menu items in their own capsule to its left.
+    // Active only when the Apple style is on AND this bar actually holds
+    // a centered ChatAvatarContainer (i.e. a chat page); search field,
+    // action mode and title overlay fall back to the classic glass below,
+    // and with the Apple style off nothing here runs at all. All segments
+    // use the same transparent appleGlass material via setupGlass, so
+    // there is never a white/opaque fill.
+    private ChatAvatarContainer appleChatAvatarContainer;
+    private boolean appleMenuShifted;
+    private final Paint appleUnreadPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint appleUnreadTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF appleUnreadPillRect = new RectF();
+    private final Rect appleAvatarSegmentRect = new Rect();
+    private final Rect appleAvatarViewRect = new Rect();
+    private int appleLeftSegmentRight;
+    private int appleSegmentTouchKind; // 1 = back capsule, 2 = avatar circle
+
+    private ChatAvatarContainer findChatAvatarContainer() {
+        if (chatAvatarContainer != null) {
+            return chatAvatarContainer;
+        }
+        if (appleChatAvatarContainer != null && appleChatAvatarContainer.getParent() == this) {
+            return appleChatAvatarContainer;
+        }
+        appleChatAvatarContainer = null;
+        for (int i = 0, n = getChildCount(); i < n; i++) {
+            if (getChildAt(i) instanceof ChatAvatarContainer) {
+                appleChatAvatarContainer = (ChatAvatarContainer) getChildAt(i);
+                break;
+            }
+        }
+        return appleChatAvatarContainer;
+    }
+
+    private boolean isAppleThreeSegment(ChatAvatarContainer container) {
+        return glassMode && !glassOnlyBack && drawGlassTitle && !centerTitleAndGlass
+            && container != null && container.getVisibility() == View.VISIBLE && container.isCenteredLayout()
+            && !isSearchFieldVisible && searchFactor == 0f && getActionModeFactor() == 0f && !titleOverlayShown
+            && BlurredBackgroundProviderImpl.isAppleStyleEnabled();
+    }
+
+    private int appleUnreadCount() {
+        return backButtonImageView != null ? backButtonImageView.unreadCount : 0;
+    }
+
+    /** Width of the black count pill; the full count is shown (175, not 99+), capped so it cannot crowd out the title. */
+    private int appleUnreadPillWidth() {
+        final int count = appleUnreadCount();
+        if (count <= 0) {
+            return 0;
+        }
+        appleUnreadTextPaint.setTypeface(AndroidUtilities.bold());
+        appleUnreadTextPaint.setTextSize(dp(14));
+        final int textWidth = (int) Math.ceil(appleUnreadTextPaint.measureText(Integer.toString(count)));
+        return Math.min(dp(76), Math.max(dp(30), textWidth + dp(18)));
+    }
+
+    /**
+     * Computes the three segment bounds into the glass drawables (and the
+     * touch/unread rects). Bounds include the dp(6) drawable padding, so
+     * the visible glass is inset by that much on every side, exactly as
+     * in the classic layout. Returns true when the Apple layout applies.
+     */
+    private boolean layoutAppleSegments(int t, int b, boolean applyMenuShift) {
+        final ChatAvatarContainer container = findChatAvatarContainer();
+        if (!isAppleThreeSegment(container)) {
+            if (appleMenuShifted && menu != null) {
+                menu.setTranslationX(-dp(10));
+                appleMenuShifted = false;
+            }
+            return false;
+        }
+        final int p = dp(6);
+        final int s = dp(46);
+        final int width = getWidth();
+        final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
+        final int unread = appleUnreadCount();
+
+        // Left segment: arrow circle, widened by the count pill.
+        int leftVisibleRight = p;
+        appleUnreadPillRect.setEmpty();
+        if (hasBackButton) {
+            if (unread > 0) {
+                final int pillWidth = appleUnreadPillWidth();
+                final int pillLeft = dp(42);
+                final int pillHeight = dp(26);
+                final int pillTop = (t + b - pillHeight) / 2;
+                appleUnreadPillRect.set(pillLeft, pillTop, pillLeft + pillWidth, pillTop + pillHeight);
+                leftVisibleRight = pillLeft + pillWidth + dp(8);
+                // Hard cap: the left capsule may take at most 40% of the bar.
+                final int maxLeftVisibleRight = Math.max(s + p, width * 2 / 5);
+                if (leftVisibleRight > maxLeftVisibleRight) {
+                    leftVisibleRight = maxLeftVisibleRight;
+                    appleUnreadPillRect.right = leftVisibleRight - dp(8);
+                }
+            } else {
+                leftVisibleRight = s + p;
+            }
+            appleLeftSegmentRight = leftVisibleRight + p;
+            if (glassDrawableBack != null) {
+                glassDrawableBack.setBounds(0, t, appleLeftSegmentRight, b);
+            }
+        } else {
+            appleLeftSegmentRight = 0;
+        }
+
+        // Right segment: glass circle centered on the avatar.
+        final View avatar = container.avatarImageView;
+        final boolean hasAvatar = avatar != null && avatar.getVisibility() == View.VISIBLE;
+        int rightVisibleLeft = width - p;
+        appleAvatarSegmentRect.setEmpty();
+        appleAvatarViewRect.setEmpty();
+        if (hasAvatar) {
+            final int avatarLeft = container.getLeft() + Math.round(container.getTranslationX()) + avatar.getLeft();
+            final int avatarTop = container.getTop() + Math.round(container.getTranslationY()) + avatar.getTop();
+            appleAvatarViewRect.set(avatarLeft, avatarTop, avatarLeft + avatar.getWidth(), avatarTop + avatar.getHeight());
+            final int cx = avatarLeft + avatar.getWidth() / 2;
+            final int cy = (t + b) / 2;
+            appleAvatarSegmentRect.set(cx - (s / 2 + p), cy - (s / 2 + p), cx + (s / 2 + p), cy + (s / 2 + p));
+            if (glassDrawableAvatar != null) {
+                glassDrawableAvatar.setBounds(appleAvatarSegmentRect);
+            }
+            rightVisibleLeft = appleAvatarSegmentRect.left + p;
+        }
+
+        // Visible menu items (alpha > 0; centered mode hides the rest)
+        // keep their own capsule immediately left of the avatar circle,
+        // shifted there so they never cover the avatar.
+        boolean hasMenuSegment = false;
+        if (menu != null && menu.getVisibility() == View.VISIBLE && glassDrawableMenu != null) {
+            int itemsLeft = Integer.MAX_VALUE;
+            int itemsRight = Integer.MIN_VALUE;
+            for (int i = 0, n = menu.getChildCount(); i < n; i++) {
+                final View item = menu.getChildAt(i);
+                if (item instanceof ActionBarMenuItem && item.getVisibility() == View.VISIBLE && item.getAlpha() > 0.05f && item.getWidth() > 0) {
+                    itemsLeft = Math.min(itemsLeft, item.getLeft());
+                    itemsRight = Math.max(itemsRight, item.getLeft() + item.getWidth());
+                }
+            }
+            if (itemsRight > itemsLeft) {
+                hasMenuSegment = true;
+                final int itemsWidth = itemsRight - itemsLeft;
+                final int pillVisibleWidth = Math.max(s, itemsWidth);
+                final int pillVisibleRight = rightVisibleLeft - dp(8);
+                final int pillVisibleLeft = pillVisibleRight - pillVisibleWidth;
+                glassDrawableMenu.setBounds(pillVisibleLeft - p, t, pillVisibleRight + p, b);
+                glassDrawableMenu.setAlpha(255);
+                if (applyMenuShift) {
+                    final int desiredItemsRight = pillVisibleRight - (pillVisibleWidth - itemsWidth) / 2;
+                    final float shift = desiredItemsRight - (menu.getLeft() + itemsRight);
+                    if (menu.getTranslationX() != shift) {
+                        menu.setTranslationX(shift);
+                    }
+                    appleMenuShifted = true;
+                }
+                rightVisibleLeft = pillVisibleLeft;
+            }
+        }
+        if (!hasMenuSegment && appleMenuShifted && menu != null) {
+            menu.setTranslationX(-dp(10));
+            appleMenuShifted = false;
+        }
+
+        // Middle segment: capsule around the name/status text only,
+        // centered on the title text and clamped between the side
+        // segments with a gap on both sides.
+        if (glassDrawable != null) {
+            final int gap = dp(8);
+            final int available = Math.max(dp(48), rightVisibleLeft - gap - (leftVisibleRight + gap));
+            int centerVisibleWidth = container.getCenteredTitleContentWidth() + dp(36);
+            centerVisibleWidth = Math.max(Math.min(dp(104), available), Math.min(centerVisibleWidth, available));
+            final View title = container.getTitleTextView();
+            final int centerX = title != null && title.getWidth() > 0
+                ? container.getLeft() + Math.round(container.getTranslationX()) + title.getLeft() + title.getWidth() / 2
+                : width / 2;
+            int centerVisibleLeft = centerX - centerVisibleWidth / 2;
+            centerVisibleLeft = Math.max(leftVisibleRight + gap,
+                Math.min(centerVisibleLeft, rightVisibleLeft - gap - centerVisibleWidth));
+            glassDrawable.setBounds(centerVisibleLeft - p, t, centerVisibleLeft + centerVisibleWidth + p, b);
+        }
+        return true;
+    }
+
+    private void drawAppleUnreadPill(Canvas canvas) {
+        if (appleUnreadPillRect.isEmpty() || appleUnreadCount() <= 0) {
+            return;
+        }
+        if (parentFragment != null && parentFragment.getParentLayout() != null && parentFragment.getParentLayout().isActionBarInCrossfade()) {
+            return;
+        }
+        appleUnreadPillPaint.setColor(0xFF000000);
+        final float radius = appleUnreadPillRect.height() / 2f;
+        canvas.drawRoundRect(appleUnreadPillRect, radius, radius, appleUnreadPillPaint);
+        appleUnreadTextPaint.setTypeface(AndroidUtilities.bold());
+        appleUnreadTextPaint.setTextSize(dp(14));
+        appleUnreadTextPaint.setColor(0xFFFFFFFF);
+        appleUnreadTextPaint.setTextAlign(Paint.Align.CENTER);
+        final CharSequence text = TextUtils.ellipsize(Integer.toString(appleUnreadCount()),
+            appleUnreadTextPaint, Math.max(dp(12), appleUnreadPillRect.width() - dp(12)), TextUtils.TruncateAt.END);
+        final Paint.FontMetrics fm = appleUnreadTextPaint.getFontMetrics();
+        final float baseline = appleUnreadPillRect.centerY() - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(text, 0, text.length(), appleUnreadPillRect.centerX(), baseline, appleUnreadTextPaint);
+    }
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
         final int p = dp(6);
@@ -2315,7 +2586,21 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
         final int b = t + s + p * 2;
 
-        if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
+        final boolean appleSegments = layoutAppleSegments(t, b, true);
+        if (appleSegments) {
+            if (glassDrawable != null && !doNotDrawCenterGlass) {
+                glassDrawable.draw(canvas);
+            }
+            if (glassDrawableBack != null && hasBackButton) {
+                glassDrawableBack.draw(canvas);
+            }
+            if (glassDrawableMenu != null && appleMenuShifted) {
+                glassDrawableMenu.draw(canvas);
+            }
+            if (glassDrawableAvatar != null && !appleAvatarSegmentRect.isEmpty()) {
+                glassDrawableAvatar.draw(canvas);
+            }
+        } else if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
           if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
             int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
             int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
@@ -2350,11 +2635,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
           }
         }
-        if (glassDrawableBack != null && hasBackButton) {
+        if (!appleSegments && glassDrawableBack != null && hasBackButton) {
             glassDrawableBack.setBounds(0, t, s + p * 2, b);
             glassDrawableBack.draw(canvas);
         }
-        if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack) {
+        if (!appleSegments && glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
             glassDrawableMenu.setAlpha(hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue()));
             glassDrawableMenu.draw(canvas);
@@ -2376,6 +2661,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         super.dispatchDraw(canvas);
+
+        // The black unread-count pill sits inside the left glass capsule,
+        // above the glass and beside the back arrow.
+        if (appleSegments && hasBackButton) {
+            drawAppleUnreadPill(canvas);
+        }
     }
 
     public void setForceSkipTouches(boolean forceSkipTouches) {
@@ -2404,7 +2695,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         @Override
         public void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            if (countLayout == null || unreadCount == 0)
+            // Apple three-segment header draws its own black count pill
+            // inside the widened back capsule (see drawAppleUnreadPill);
+            // the classic badge only shows when its own switch is on.
+            if (countLayout == null || unreadCount == 0
+                    || !NekoConfig.unreadBadgeOnBackButton.Bool()
+                    || isAppleThreeSegment(findChatAvatarContainer()))
                 return;
 
             Paint paint = Theme.dialogs_countPaint;
@@ -2429,12 +2725,17 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 int countWidth = count == 0 ? 0 : Math.max(AndroidUtilities.dp(12), (int) Math.ceil(Theme.dialogs_countTextPaint.measureText(countString)));
                 countLayout = new StaticLayout(countString, Theme.dialogs_countTextPaint, countWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                 invalidate();
+                // The Apple back capsule widens with the count.
+                ActionBar.this.invalidate();
             }
         }
     }
 
     public void unreadBadgeSetCount(int count) {
-        if (backButtonImageView != null && NekoConfig.unreadBadgeOnBackButton.Bool()) {
+        // Always store the count: the classic badge still honours its
+        // own switch in onDraw, while the Apple header needs the number
+        // for its back capsule even when that switch is off.
+        if (backButtonImageView != null) {
             backButtonImageView.setUnread(count);
         }
     }

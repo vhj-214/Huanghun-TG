@@ -129,6 +129,7 @@ public class ArchiveHelp extends FrameLayout implements NotificationCenter.Notif
         textLayout.addView(textView1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2.6f, 0, 0));
 
         TextView textView2 = new TextView(getContext());
+        textView2.setTypeface(AndroidUtilities.regular());
         textView2.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
         textView2.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(14));
         textView2.setText(subtitle);

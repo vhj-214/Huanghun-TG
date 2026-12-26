@@ -487,6 +487,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 emptyView1Layout.addView(emptyView1Title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 12, 0, 0));
 
                 emptyView1Button = new TextView(getContext());
+                emptyView1Button.setTypeface(AndroidUtilities.regular());
                 emptyView1Button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 emptyView1Button.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
                 emptyView1Button.setText(LocaleController.getString(R.string.ProfileGiftsNotFoundButton));
@@ -523,6 +524,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 emptyView2Layout.addView(emptyView2Title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
 
                 emptyView2Subtitle = new TextView(getContext());
+                emptyView2Subtitle.setTypeface(AndroidUtilities.regular());
                 emptyView2Subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 emptyView2Subtitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
                 emptyView2Subtitle.setText(getString(R.string.Gift2CollectionEmptyText));
@@ -1612,6 +1614,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         checkbox.setDrawBackgroundAsArc(10);
         checkboxLayout.addView(checkbox, LayoutHelper.createLinear(26, 26, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
         checkboxTextView = new TextView(context);
+        checkboxTextView.setTypeface(AndroidUtilities.regular());
         checkboxTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         checkboxTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         checkboxTextView.setText(LocaleController.getString(R.string.Gift2ChannelNotify));
@@ -2186,7 +2189,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             titlePaint.setColor(data != null && data.getTextColor() != 0 ? data.getTextColor() | 0xFF000000 : Color.WHITE);
             final CharSequence safeTitle = TextUtils.ellipsize(title, titlePaint, getWidth() - dp(20), TextUtils.TruncateAt.END);
             canvas.drawText(safeTitle.toString(), getWidth() / 2f, dp(126), titlePaint);
-            titlePaint.setTypeface(null);
+            titlePaint.setTypeface(AndroidUtilities.regular());
             titlePaint.setTextSize(dp(11));
             titlePaint.setColor(0xDFFFFFFF);
             final String subtitle = data != null && !TextUtils.isEmpty(data.getSenderName())

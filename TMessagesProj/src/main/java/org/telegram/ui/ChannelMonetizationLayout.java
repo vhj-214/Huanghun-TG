@@ -323,7 +323,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
         int padding = AndroidUtilities.dp(16);
         starsBalanceEditText.setPadding(dp(6), padding, padding, padding);
         starsBalanceEditText.setInputType(InputType.TYPE_CLASS_NUMBER);
-        starsBalanceEditText.setTypeface(Typeface.DEFAULT);
+        starsBalanceEditText.setTypeface(AndroidUtilities.regular());
         starsBalanceEditText.setHighlightColor(Theme.getColor(Theme.key_chat_inTextSelectionHighlight, resourcesProvider));
         starsBalanceEditText.setHandlesColor(Theme.getColor(Theme.key_chat_TextSelectionCursor, resourcesProvider));
         starsBalanceEditText.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
@@ -508,6 +508,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
         loadingTitle.setGravity(Gravity.CENTER_HORIZONTAL);
 
         TextView loadingSubtitle = new TextView(context);
+        loadingSubtitle.setTypeface(AndroidUtilities.regular());
         loadingSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         loadingSubtitle.setTextColor(Theme.getColor(Theme.key_player_actionBarSubtitle));
         loadingSubtitle.setTag(Theme.key_player_actionBarSubtitle);
@@ -558,6 +559,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
                     builder.setView(linearLayout);
 
                     TextView messageTextView = new TextView(parentActivity);
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -574,6 +576,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
                     dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
 
                     messageTextView = new TextView(parentActivity);
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -596,6 +599,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
                     dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
 
                     messageTextView = new TextView(parentActivity);
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -613,6 +617,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
                         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                     } else {
                         messageTextView = new TextView(parentActivity);
+                        messageTextView.setTypeface(AndroidUtilities.regular());
                         messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                         messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -1097,6 +1102,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
             }
 
             titleView = new TextView(context);
+            titleView.setTypeface(AndroidUtilities.regular());
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
             addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 22, 5, 22, 9));
@@ -1224,6 +1230,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
             addView(layout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL, 17, 9, 130, 9));
 
             titleView = new TextView(context);
+            titleView.setTypeface(AndroidUtilities.regular());
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             layout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -1237,6 +1244,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
 //            layout.addView(addressView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
 
             dateView = new TextView(context);
+            dateView.setTypeface(AndroidUtilities.regular());
             dateView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             dateView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
             layout.addView(dateView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
@@ -1510,6 +1518,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
             chipLayout.addView(chipAvatar, LayoutHelper.createFrame(28, 28, Gravity.LEFT | Gravity.TOP));
 
             TextView chipText = new TextView(context);
+            chipText.setTypeface(AndroidUtilities.regular());
             chipText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
             chipText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             chipText.setSingleLine();

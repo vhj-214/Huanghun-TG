@@ -68,6 +68,7 @@ public class SpeechPrivacySheet {
         layout.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 9));
 
         final TextView subtitle = new TextView(context);
+        subtitle.setTypeface(AndroidUtilities.regular());
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, rp));
         subtitle.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -136,6 +137,7 @@ public class SpeechPrivacySheet {
         t1.setText(title);
         col.addView(t1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2.6f, 0, 0));
         final TextView t2 = new TextView(context);
+        t2.setTypeface(AndroidUtilities.regular());
         t2.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, rp));
         t2.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(14));
         t2.setText(text);

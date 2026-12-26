@@ -18,6 +18,7 @@ public class TextViewWithLoading extends TextView {
 
     public TextViewWithLoading(Context context) {
         super(context);
+        setTypeface(org.telegram.messenger.AndroidUtilities.regular());
 
         spinner = new CircularProgressDrawable();
     }

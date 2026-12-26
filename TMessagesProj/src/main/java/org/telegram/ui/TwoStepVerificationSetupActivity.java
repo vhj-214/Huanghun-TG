@@ -309,6 +309,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
         floatingButton.addAdditionalView(floatingButtonIcon);
 
         bottomSkipButton = new TextView(context);
+        bottomSkipButton.setTypeface(AndroidUtilities.regular());
         bottomSkipButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText2));
         bottomSkipButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         bottomSkipButton.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
@@ -386,6 +387,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
         }
 
         titleTextView = new TextView(context);
+        titleTextView.setTypeface(AndroidUtilities.regular());
         titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         titleTextView.setPadding(AndroidUtilities.dp(32), 0, AndroidUtilities.dp(32), 0);
@@ -400,6 +402,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
         descriptionText.setPadding(AndroidUtilities.dp(32), 0, AndroidUtilities.dp(32), 0);
 
         descriptionText2 = new TextView(context);
+        descriptionText2.setTypeface(AndroidUtilities.regular());
         descriptionText2.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
         descriptionText2.setGravity(Gravity.CENTER_HORIZONTAL);
         descriptionText2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -435,7 +438,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
             case TYPE_INTRO:
             case TYPE_PASSWORD_SET:
             case TYPE_VERIFY_OK:
-                titleTextView.setTypeface(Typeface.DEFAULT);
+                titleTextView.setTypeface(AndroidUtilities.regular());
                 titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24);
                 break;
             default:
@@ -893,6 +896,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
 
                 if (currentType == TYPE_EMAIL_RECOVERY) {
                     descriptionText3 = new TextView(context);
+                    descriptionText3.setTypeface(AndroidUtilities.regular());
                     descriptionText3.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteLinkText));
                     descriptionText3.setGravity(Gravity.CENTER_HORIZONTAL);
                     descriptionText3.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -1002,7 +1006,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
                 editTextFirstRow.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
                 editTextFirstRow.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
                 editTextFirstRow.setTransformationMethod(PasswordTransformationMethod.getInstance());
-                editTextFirstRow.setTypeface(Typeface.DEFAULT);
+                editTextFirstRow.setTypeface(AndroidUtilities.regular());
 
                 imageView.setAnimation(R.raw.wallet_science, 120, 120);
                 imageView.playAnimation();
@@ -1028,7 +1032,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
                 editTextFirstRow.setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
                 editTextFirstRow.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
                 editTextFirstRow.setTransformationMethod(PasswordTransformationMethod.getInstance());
-                editTextFirstRow.setTypeface(Typeface.DEFAULT);
+                editTextFirstRow.setTypeface(AndroidUtilities.regular());
 
                 needPasswordButton = currentType == TYPE_CREATE_PASSWORD_STEP_1;
                 AndroidUtilities.updateViewVisibilityAnimated(showPasswordButton, false, 0.1f, false);

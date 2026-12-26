@@ -95,6 +95,7 @@ import org.telegram.ui.Components.URLSpanNoUnderline;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class CameraScanActivity extends BaseFragment {
 
@@ -610,6 +611,7 @@ public class CameraScanActivity extends BaseFragment {
         viewGroup.addView(titleTextView);
 
         descriptionText = new TextView(context);
+        descriptionText.setTypeface(AndroidUtilities.regular());
         descriptionText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
         descriptionText.setGravity(Gravity.CENTER_HORIZONTAL);
         descriptionText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -624,7 +626,7 @@ public class CameraScanActivity extends BaseFragment {
             titleTextView.setText(LocaleController.getString(R.string.PassportScanPassport));
             descriptionText.setText(LocaleController.getString(R.string.PassportScanPassportInfo));
             titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            recognizedMrzView.setTypeface(Typeface.MONOSPACE);
+            recognizedMrzView.setTypeface(TypefaceHelper.monospace());
         } else {
             if (needGalleryButton) {
                 //titleTextView.setText(LocaleController.getString(R.string.WalletScanCode));

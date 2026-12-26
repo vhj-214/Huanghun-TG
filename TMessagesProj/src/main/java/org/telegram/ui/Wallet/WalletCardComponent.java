@@ -44,6 +44,7 @@ import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.ColoredImageSpan;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class WalletCardComponent extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
@@ -801,7 +802,9 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
 
     private static Typeface getCardHolderTypeface(Context context) {
         if (cardHolderTypeface == null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (TypefaceHelper.isHuanghunTypefaceSelected()) {
+                cardHolderTypeface = TypefaceHelper.monospace();
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 cardHolderTypeface = new Typeface.Builder(
                         context.getAssets(), "fonts/rmono_var.ttf"
                 ).setFontVariationSettings("'wght' 500")
@@ -816,7 +819,9 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
 
     private static Typeface getCardNumberTypeface(Context context) {
         if (cardNumberTypeface == null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (TypefaceHelper.isHuanghunTypefaceSelected()) {
+                cardNumberTypeface = TypefaceHelper.monospace();
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 cardNumberTypeface = new Typeface.Builder(
                         context.getAssets(), "fonts/rmono_var.ttf"
                 ).setFontVariationSettings("'wght' " + CARD_NUMBER_FONT_WEIGHT)

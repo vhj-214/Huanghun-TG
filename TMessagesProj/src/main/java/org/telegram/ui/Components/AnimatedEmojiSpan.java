@@ -1107,6 +1107,7 @@ public class AnimatedEmojiSpan extends ReplacementSpan {
         private int cacheType = AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
         public TextViewEmojis(Context context) {
             super(context);
+            setTypeface(AndroidUtilities.regular());
         }
 
         private ColorFilter emojiColorFilter;

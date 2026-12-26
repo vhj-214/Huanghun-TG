@@ -857,6 +857,7 @@ public class WalletSendSelectSender extends UniversalFragment {
         title.setGravity(start);
         row.addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 24, Gravity.TOP, rtl ? 16 : 72, 8, rtl ? 72 : 16, 0));
         addressResultSubtitle = new TextView(getContext());
+        addressResultSubtitle.setTypeface(AndroidUtilities.regular());
         addressResultSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(addressResultSubtitle, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
         addressResultSubtitle.setSingleLine();

@@ -688,6 +688,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         playerLayout.addView(timeTextView, LayoutHelper.createFrame(100, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 20, 98, 0, 0));
 
         durationTextView = new TextView(context);
+        durationTextView.setTypeface(AndroidUtilities.regular());
         durationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         durationTextView.setTextColor(getThemedColor(Theme.key_player_time));
         durationTextView.setGravity(Gravity.CENTER);
@@ -816,6 +817,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             final FrameLayout.LayoutParams frame = LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_VERTICAL | Gravity.LEFT);
 
             forwardButton = new TextView(context);
+            forwardButton.setTypeface(AndroidUtilities.regular());
             forwardButton.setText("+" + s + "s");
             forwardButton.setGravity(Gravity.CENTER);
             forwardButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -824,6 +826,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             bottomView.addView(forwardButton, frame);
 
             backwardButton = new TextView(context);
+            backwardButton.setTypeface(AndroidUtilities.regular());
             backwardButton.setText("–" + s + "s");
             backwardButton.setGravity(Gravity.CENTER);
             backwardButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -1238,6 +1241,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         emptyView.addView(emptyImageView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         emptyTitleTextView = new TextView(context);
+        emptyTitleTextView.setTypeface(AndroidUtilities.regular());
         emptyTitleTextView.setTextColor(getThemedColor(Theme.key_dialogEmptyText));
         emptyTitleTextView.setGravity(Gravity.CENTER);
         emptyTitleTextView.setText(LocaleController.getString(R.string.NoAudioFound));
@@ -1247,6 +1251,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         emptyView.addView(emptyTitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 11, 0, 0));
 
         emptySubtitleTextView = new TextView(context);
+        emptySubtitleTextView.setTypeface(AndroidUtilities.regular());
         emptySubtitleTextView.setTextColor(getThemedColor(Theme.key_dialogEmptyText));
         emptySubtitleTextView.setGravity(Gravity.CENTER);
         emptySubtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);

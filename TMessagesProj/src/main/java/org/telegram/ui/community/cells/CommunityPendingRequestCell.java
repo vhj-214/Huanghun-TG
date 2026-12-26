@@ -133,6 +133,7 @@ public class CommunityPendingRequestCell extends FrameLayout implements Theme.Co
         addView(requesterAvatarView, LayoutHelper.createFrame(16, 16, Gravity.LEFT | Gravity.TOP, 75, 35, 0, 0));
 
         subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         subtitleView.setSingleLine(true);
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -144,6 +145,7 @@ public class CommunityPendingRequestCell extends FrameLayout implements Theme.Co
         rightBlock.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 20, 0, 0, 1.33f));
 
         hiddenLabelView = new TextView(context);
+        hiddenLabelView.setTypeface(AndroidUtilities.regular());
         hiddenLabelView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         hiddenLabelView.setBackground(Theme.createRoundRectDrawable(dp(12), Theme.multAlpha(
                 Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6, resourcesProvider), 0.14f)));

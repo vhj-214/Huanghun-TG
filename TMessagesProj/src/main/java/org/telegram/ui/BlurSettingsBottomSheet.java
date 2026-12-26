@@ -18,6 +18,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.SeekBarView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
+import org.telegram.messenger.AndroidUtilities;
 
 public class BlurSettingsBottomSheet extends BottomSheet {
 
@@ -44,6 +45,7 @@ public class BlurSettingsBottomSheet extends BottomSheet {
         linearLayout.setOrientation(LinearLayout.VERTICAL);
 
         TextView saturationTextView = new TextView(context);
+        saturationTextView.setTypeface(AndroidUtilities.regular());
         saturationTextView.setText("Saturation " + (saturation * 5));
         saturationTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
         saturationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -73,6 +75,7 @@ public class BlurSettingsBottomSheet extends BottomSheet {
 
 
         TextView alphaTextView = new TextView(context);
+        alphaTextView.setTypeface(AndroidUtilities.regular());
         alphaTextView.setText("Alpha " + blurAlpha);
         alphaTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
         alphaTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -102,6 +105,7 @@ public class BlurSettingsBottomSheet extends BottomSheet {
 
 
         TextView radiusTextView = new TextView(context);
+        radiusTextView.setTypeface(AndroidUtilities.regular());
         radiusTextView.setText("Blur Radius");
         radiusTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
         radiusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);

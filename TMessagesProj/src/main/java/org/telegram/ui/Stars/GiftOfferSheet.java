@@ -268,6 +268,7 @@ public class GiftOfferSheet extends BottomSheetWithRecyclerListView {
             starsCountEditOutline.addView(dollarsEqView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 16, 0));
 
             starsCountEditHint = new TextView(context);
+            starsCountEditHint.setTypeface(AndroidUtilities.regular());
             starsCountEditHint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             bodyLayout.addView(starsCountEditHint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 33, 4, 33, 0));
         }
@@ -316,6 +317,7 @@ public class GiftOfferSheet extends BottomSheetWithRecyclerListView {
             publishingTimeOutline.addView(iconArrow, LayoutHelper.createFrame(24, 24, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
 
             publishingTimeHint = new TextView(context);
+            publishingTimeHint.setTypeface(AndroidUtilities.regular());
             publishingTimeHint.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             publishingTimeHint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
 
@@ -654,6 +656,7 @@ public class GiftOfferSheet extends BottomSheetWithRecyclerListView {
         topView.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 4, 24, 14));
 
         final TextView textView = new TextView(getContext());
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setText(AndroidUtilities.replaceTags(inputAmount.currency == AmountUtils.Currency.STARS ?
@@ -784,6 +787,7 @@ public class GiftOfferSheet extends BottomSheetWithRecyclerListView {
         topView.addView(new StarGiftSheet.GiftTransferTopView(context, gift, obj), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, -4, 0, 0));
 
         final TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setText(AndroidUtilities.replaceTags(amount.currency == AmountUtils.Currency.STARS ?
@@ -825,6 +829,7 @@ public class GiftOfferSheet extends BottomSheetWithRecyclerListView {
             }
 
             final TextView hintView = new TextView(context);
+            hintView.setTypeface(AndroidUtilities.regular());
             hintView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             hintView.setGravity(Gravity.CENTER);
             hintView.setText(buttonHint);

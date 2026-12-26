@@ -44,6 +44,7 @@ public class BusinessLinksEmptyView extends LinearLayout {
         addView(imageView, LayoutHelper.createLinear(78, 78, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 17, 17, 17, 9));
 
         descriptionView = new TextView(context);
+        descriptionView.setTypeface(AndroidUtilities.regular());
         descriptionView.setTextAlignment(TEXT_ALIGNMENT_CENTER);
         descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         descriptionView.setTextColor(Theme.getColor(Theme.key_chat_serviceText, resourcesProvider));

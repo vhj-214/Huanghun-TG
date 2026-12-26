@@ -515,6 +515,7 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
         containerView.addView(buttonsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 68, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
 
         addButtonView = new TextView(context);
+        addButtonView.setTypeface(AndroidUtilities.regular());
         addButtonView.setVisibility(View.GONE);
         addButtonView.setBackground(Theme.AdaptiveRipple.filledRect(getThemedColor(Theme.key_featuredStickers_addButton), 24));
         addButtonView.setTextColor(getThemedColor(Theme.key_featuredStickers_buttonText));
@@ -524,6 +525,7 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
         buttonsView.addView(addButtonView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 12, 10, 12, 10));
 
         removeButtonView = new TextView(context);
+        removeButtonView.setTypeface(AndroidUtilities.regular());
         removeButtonView.setVisibility(View.GONE);
         removeButtonView.setBackground(Theme.createRadSelectorDrawable(0x0fffffff & getThemedColor(Theme.key_text_RedBold), 0, 0));
         removeButtonView.setTextColor(getThemedColor(Theme.key_text_RedBold));
@@ -1310,6 +1312,7 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
                 view = new EmojiPackHeader(getContext(), customEmojiPacks.data.length <= 1);
             } else if (viewType == VIEW_TYPE_TEXT) {
                 view = new TextView(getContext());
+                view.setTypeface(AndroidUtilities.regular());
             } else if (viewType == VIEW_TYPE_SEPARATOR) {
                 view = new SeparatorView(getContext());
             }
@@ -1755,6 +1758,7 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
 
             if (!single) {
                 subtitleView = new TextView(context);
+                subtitleView.setTypeface(AndroidUtilities.regular());
                 subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                 subtitleView.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
                 subtitleView.setEllipsize(TextUtils.TruncateAt.END);

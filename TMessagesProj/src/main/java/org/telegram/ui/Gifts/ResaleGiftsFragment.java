@@ -296,6 +296,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         checkboxLayout.addView(checkbox, LayoutHelper.createLinear(26, 26, Gravity.CENTER_VERTICAL));
 
         final TextView checkboxTextView = new TextView(context);
+        checkboxTextView.setTypeface(AndroidUtilities.regular());
         checkboxTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourceProvider));
         checkboxTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         checkboxTextView.setText(LocaleController.getString(R.string.GiftResaleStarsOnly));
@@ -1305,6 +1306,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             addView(imageView, LayoutHelper.createLinear(64, 64, Gravity.CENTER, 0, 32, 0, 0));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3, resourcesProvider));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView.setGravity(Gravity.CENTER);
@@ -1382,6 +1384,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
             layout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 32, 0, 32, 12));
 
             buttonView = new TextView(context);
+            buttonView.setTypeface(AndroidUtilities.regular());
             buttonView.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
             buttonView.setBackground(Theme.createRadSelectorDrawable(Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), .10f), 6, 6));
             buttonView.setGravity(Gravity.CENTER);

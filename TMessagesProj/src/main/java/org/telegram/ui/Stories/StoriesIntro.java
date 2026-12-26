@@ -66,6 +66,7 @@ public class StoriesIntro extends FrameLayout {
         linearLayout.addView(header, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         TextView subHeader = new TextView(context);
+        subHeader.setTypeface(AndroidUtilities.regular());
         subHeader.setTextColor(0x96FFFFFF); // 60%
         subHeader.setText(LocaleController.getString(R.string.StoriesIntroSubHeader));
         subHeader.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

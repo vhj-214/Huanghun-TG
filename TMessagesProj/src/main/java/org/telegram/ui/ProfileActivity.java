@@ -1961,7 +1961,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
             textPaint.setColor(Color.WHITE);
-            textPaint.setTypeface(Typeface.SANS_SERIF);
+            textPaint.setTypeface(AndroidUtilities.regular());
             textPaint.setTextAlign(Paint.Align.CENTER);
             textPaint.setTextSize(AndroidUtilities.dpf2(15f));
             backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -6083,6 +6083,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected TextView createTextView() {
                 TextView textView = new TextView(context);
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setTextColor(getThemedColor(Theme.key_player_actionBarSubtitle));
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, AndroidUtilities.dp(13.5f));
                 textView.setSingleLine(true);
@@ -17439,6 +17440,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         String field = phone ? "phone" : "username";
         String current = getLocalProfileValue(field);
         EditText input = new EditText(getParentActivity());
+        input.setTypeface(AndroidUtilities.regular());
         input.setSingleLine(true);
         input.setText(current != null ? current : (phone ? getDisplayedPhone(user) : getDisplayedUsername(user)));
         input.setSelection(input.length());
@@ -17991,6 +17993,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         linearLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 20, 0, 20, 6));
 
         final TextView titleView2 = new TextView(context);
+        titleView2.setTypeface(AndroidUtilities.regular());
         titleView2.setGravity(Gravity.CENTER);
         if (userFull.id == UserConfig.getInstance(currentAccount).getClientUserId()) {
             titleView2.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.StarRatingSelfDescription)));

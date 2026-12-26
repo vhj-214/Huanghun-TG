@@ -91,6 +91,7 @@ public class EnterPrizeCell extends LinearLayout {
         editText.setImeOptions(EditorInfo.IME_ACTION_DONE);
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
 

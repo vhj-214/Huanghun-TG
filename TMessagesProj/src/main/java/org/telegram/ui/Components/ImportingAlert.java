@@ -76,6 +76,7 @@ public class ImportingAlert extends BottomSheet implements NotificationCenter.No
             linearLayout.addView(imageView, LayoutHelper.createLinear(20, 20, Gravity.CENTER_VERTICAL));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setLines(1);
             textView.setSingleLine(true);
             textView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -174,6 +175,7 @@ public class ImportingAlert extends BottomSheet implements NotificationCenter.No
             frameLayout.addView(importCountTextView[a], LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 17, 340, 17, 0));
 
             infoTextView[a] = new TextView(context);
+            infoTextView[a].setTypeface(AndroidUtilities.regular());
             infoTextView[a].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             infoTextView[a].setTextColor(getThemedColor(Theme.key_dialogTextGray3));
             infoTextView[a].setGravity(Gravity.CENTER_HORIZONTAL);

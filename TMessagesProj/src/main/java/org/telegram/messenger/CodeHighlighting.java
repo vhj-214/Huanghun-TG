@@ -48,6 +48,7 @@ import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class CodeHighlighting {
 
@@ -97,7 +98,7 @@ public class CodeHighlighting {
             if (style != null) {
                 style.applyStyle(p);
             } else {
-                p.setTypeface(Typeface.MONOSPACE);
+                p.setTypeface(TypefaceHelper.monospace());
                 p.setUnderlineText(false);
             }
         }

@@ -220,6 +220,7 @@ public class AuctionWearingSheet extends BottomSheetWithRecyclerListView impleme
         headerContainer.addView(giftNameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 16, 0, 16, 40));
 
         TextView giftStatusTextView = new TextView(context);
+        giftStatusTextView.setTypeface(AndroidUtilities.regular());
         giftStatusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         giftStatusTextView.setPadding(dp(8), dp(8), dp(8), dp(8));
         giftStatusTextView.setGravity(Gravity.CENTER);
@@ -330,6 +331,7 @@ public class AuctionWearingSheet extends BottomSheetWithRecyclerListView impleme
 
 
         TextView hint1 = new TextView(context);
+        hint1.setTypeface(AndroidUtilities.regular());
         hint1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         hint1.setGravity(Gravity.CENTER);
         hint1.setText(getString(R.string.Gift2WearingHint));
@@ -514,6 +516,7 @@ public class AuctionWearingSheet extends BottomSheetWithRecyclerListView impleme
         linearLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 20, 14, 20, 6));
 
         final TextView titleView2 = new TextView(context);
+        titleView2.setTypeface(AndroidUtilities.regular());
         titleView2.setGravity(Gravity.CENTER);
         titleView2.setText(getString(R.string.GiftAuctionWearInfoText));
         titleView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

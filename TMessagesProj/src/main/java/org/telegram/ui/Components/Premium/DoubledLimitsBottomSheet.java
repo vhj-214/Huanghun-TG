@@ -63,6 +63,7 @@ public class DoubledLimitsBottomSheet extends BottomSheetWithRecyclerListView im
 
         titleLayout = new FrameLayout(getContext());
         titleView = new TextView(getContext());
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(LocaleController.getString(R.string.DoubledLimits));
         titleView.setGravity(Gravity.CENTER);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -211,6 +212,7 @@ public class DoubledLimitsBottomSheet extends BottomSheetWithRecyclerListView im
             addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 16, 0, 16, 0));
 
             subtitle = new TextView(context);
+            subtitle.setTypeface(AndroidUtilities.regular());
             subtitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 16, 1, 16, 0));
@@ -371,6 +373,7 @@ public class DoubledLimitsBottomSheet extends BottomSheetWithRecyclerListView im
                         linearLayout.addView(titleImage, LayoutHelper.createFrame(40, 28, Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
 
                         TextView titleView = new TextView(context);
+                        titleView.setTypeface(AndroidUtilities.regular());
                         titleView.setText(LocaleController.getString(R.string.DoubledLimits));
                         titleView.setGravity(Gravity.CENTER);
                         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);

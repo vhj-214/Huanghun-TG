@@ -405,6 +405,7 @@ import tw.nekomimi.nekogram.helpers.DynamicVideoWallpaperHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunBuiltinVideoPreview;
 import tw.nekomimi.nekogram.helpers.HuanghunRealtimeVideoFinalizer;
 import tw.nekomimi.nekogram.helpers.HuanghunRoundVideoComposer;
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunSpecialAttentionHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunPrivacyFolderHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunVideoLibraryHelper;
@@ -5321,20 +5322,29 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer.setClipChildren(false);
         chatInputViewsContainer.setWindowInsetsProvider(windowInsetsStateHolder);
         final boolean appleStyle = BlurredBackgroundProviderImpl.isAppleStyleEnabled();
+        // Both states use the transparent appleGlass material (no fill, faint tint + rim):
+        // the wallpaper shows through and there is never a white/opaque shell.
+        // Apple style on: three separated segments (attach circle / input capsule /
+        // voice-send circle, iOS layout), one drawable per segment.
+        // Apple style off: the previous single-island layout, now with the same
+        // transparent glass shell visible instead of no shell at all.
         chatInputViewsContainer.setInputIslandBubbleDrawable(
-            appleStyle
-                ? glassBackgroundDrawableFactory.create(chatInputViewsContainer,
-                    BlurredBackgroundProviderImpl.appleGlass(themeDelegate))
-                : glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+            glassBackgroundDrawableFactory.create(chatInputViewsContainer,
+                BlurredBackgroundProviderImpl.appleGlass(themeDelegate)));
+        if (appleStyle) {
+            chatInputViewsContainer.setAppleSegmentDrawables(
+                glassBackgroundDrawableFactory.create(chatInputViewsContainer,
+                    BlurredBackgroundProviderImpl.appleGlass(themeDelegate)),
+                glassBackgroundDrawableFactory.create(chatInputViewsContainer,
+                    BlurredBackgroundProviderImpl.appleGlass(themeDelegate)),
+                glassBackgroundDrawableFactory.create(chatInputViewsContainer,
+                    BlurredBackgroundProviderImpl.appleGlass(themeDelegate)));
+            chatInputViewsContainer.setAppleSegmentedEnabled(true);
+        }
         chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(
             glassBackgroundDrawableFactory.create(chatInputViewsContainer,
                 BlurredBackgroundProviderImpl.chatEmojiPanelGlass(themeDelegate)));
-        // Keep the input controls themselves, but never paint an opaque or tinted
-        // glass layer over the wallpaper behind them.
-        // Apple style: the input island is a visible frosted capsule
-        // (GIF / 输入消息 / 附件 / 语音 inside it, iOS Telegram layout).
-        // Off: previous behaviour, no shell painted over the wallpaper.
-        chatInputViewsContainer.setInputBubbleBaseAlpha(appleStyle ? 255 : 0);
+        chatInputViewsContainer.setInputBubbleBaseAlpha(255);
         // Use the existing Liquid Glass source/render-node path for the emoji panel,
         // but keep its carrier alpha low so the wallpaper remains clearly visible.
         // The previous 0xB8 value made the fallback tint appear as a black/opaque panel;
@@ -9222,6 +9232,7 @@ public class ChatActivity extends BaseFragment implements
         chatInputBubbleContainer.addView(bottomOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.BOTTOM, 7, 0, 7, 0));
 
         bottomOverlayText = new TextView(context);
+        bottomOverlayText.setTypeface(AndroidUtilities.regular());
         bottomOverlayText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         bottomOverlayText.setGravity(Gravity.CENTER);
         bottomOverlayText.setMaxLines(2);
@@ -10499,7 +10510,8 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         long fromId = message.getFromChatId();
-        if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId) || AyuFilter.isFiltered(message, null)) {
+        if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId) || AyuFilter.isFiltered(message, null)
+                || HuanghunBlockHelper.isHiddenMessage(currentAccount, message)) {
             return false;
         }
         int type = getMessageType(message);
@@ -11928,6 +11940,24 @@ public class ChatActivity extends BaseFragment implements
     }
     public void dimBehindView(boolean enable) {
         dimBehindView(enable ? 0.2f : 0, false, true);
+    }
+
+    public boolean startHuanghunBuiltinVideoFromAttach() {
+        return chatActivityEnterView != null && chatActivityEnterView.startHuanghunBuiltinVideoFromAttach();
+    }
+
+    public void chooseHuanghunBuiltinVideos() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("video/*");
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, 10937);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            Toast.makeText(getContext(), "无法打开系统视频选择器", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private boolean startHuanghunBuiltinVideoPreview() {
@@ -22282,6 +22312,7 @@ public class ChatActivity extends BaseFragment implements
         card.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 9, 0, 0));
 
         TextView description = new TextView(context);
+        description.setTypeface(AndroidUtilities.regular());
         description.setText("输入访问密码后才能查看聊天记录。密码只在当前设备验证；连续输错 3 次将锁定 30 分钟。");
         description.setTextSize(14);
         description.setGravity(Gravity.CENTER);
@@ -22305,6 +22336,7 @@ public class ChatActivity extends BaseFragment implements
         card.addView(password, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
 
         TextView status = new TextView(context);
+        status.setTypeface(AndroidUtilities.regular());
         status.setText("验证规则：" + HuanghunPrivacyFolderHelper.policyHint(policy));
         status.setTextSize(13);
         status.setGravity(Gravity.CENTER);
@@ -22455,6 +22487,34 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode == 10937) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                ArrayList<Uri> sources = new ArrayList<>();
+                ClipData clipData = data.getClipData();
+                if (clipData != null) {
+                    for (int i = 0; i < clipData.getItemCount(); i++) {
+                        Uri uri = clipData.getItemAt(i).getUri();
+                        if (uri != null && !sources.contains(uri)) sources.add(uri);
+                    }
+                }
+                if (data.getData() != null && !sources.contains(data.getData())) sources.add(data.getData());
+                final int account = currentAccount;
+                Utilities.globalQueue.postRunnable(() -> {
+                    HuanghunVideoLibraryHelper.ImportResult result;
+                    try {
+                        result = HuanghunVideoLibraryHelper.importVideos(ApplicationLoader.applicationContext, account, sources);
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                        result = new HuanghunVideoLibraryHelper.ImportResult(0, new ArrayList<>());
+                    }
+                    final int imported = result.importedCount;
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(getContext(),
+                            imported > 0 ? "已导入 " + imported + " 个内置视频，再点附件里的「视频」开始录制" : "视频导入失败，请更换视频后重试",
+                            Toast.LENGTH_LONG).show());
+                });
+            }
+            return;
+        }
         if (requestCode == REQUEST_CHAT_DYNAMIC_VIDEO_WALLPAPER) {
             if (resultCode == Activity.RESULT_OK) {
                 saveCurrentChatDynamicVideoWallpaper(data == null ? null : data.getData());
@@ -26598,10 +26658,13 @@ public class ChatActivity extends BaseFragment implements
                 if (avatarContainer != null) {
                     avatarContainer.updateSubtitle();
                 }
-            } else if (id == NotificationCenter.dialogsUnreadCounterChanged) {
-                if (actionBar != null) { // NekoX
-                    actionBar.unreadBadgeSetCount(getMessagesStorage().getMainUnreadCount());
-                }
+            }
+        } else if (id == NotificationCenter.dialogsUnreadCounterChanged) {
+            // Was nested inside the topicsDidLoaded branch above and
+            // could never run; the back-button unread count (classic
+            // badge and Apple back capsule alike) must update live.
+            if (actionBar != null) {
+                actionBar.unreadBadgeSetCount(getMessagesStorage().getMainUnreadCount());
             }
         } else if (id == NotificationCenter.dialogTranslate) {
             final long dialogId = (long) args[0];
@@ -30684,6 +30747,7 @@ public class ChatActivity extends BaseFragment implements
         alertView.addView(alertNameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 8, 5, 8, 0));
 
         alertTextView = new TextView(getContext());
+        alertTextView.setTypeface(AndroidUtilities.regular());
         alertTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         alertTextView.setTextColor(getThemedColor(Theme.key_chat_topPanelMessage));
 
@@ -30875,6 +30939,12 @@ public class ChatActivity extends BaseFragment implements
             }
             pinned_msg_id = currentPinnedMessageId;
         } else {
+            pinnedMessageObject = null;
+            pinned_msg_id = 0;
+        }
+        // Huanghun blocking: pinned preview of a hidden sender/message is not shown.
+        if (pinnedMessageObject != null && pinnedMessageObject != threadMessageObject
+                && HuanghunBlockHelper.isHiddenMessage(currentAccount, pinnedMessageObject)) {
             pinnedMessageObject = null;
             pinned_msg_id = 0;
         }
@@ -31723,6 +31793,7 @@ public class ChatActivity extends BaseFragment implements
 
                             if (botSponsoredMessage.sponsoredUrl != null && !TextUtils.equals(AndroidUtilities.getHostAuthority(botSponsoredMessage.sponsoredUrl), MessagesController.getInstance(currentAccount).linkPrefix)) {
                                 TextView textView = new TextView(getContext());
+                                textView.setTypeface(AndroidUtilities.regular());
                                 textView.setTextColor(Theme.getColor(Theme.key_chat_messageLinkIn, resourceProvider));
                                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                                 textView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
@@ -31748,6 +31819,7 @@ public class ChatActivity extends BaseFragment implements
 
                             if (botSponsoredMessage.sponsoredInfo != null) {
                                 TextView textView = new TextView(getContext());
+                                textView.setTypeface(AndroidUtilities.regular());
                                 textView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourceProvider));
                                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                                 textView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
@@ -31764,6 +31836,7 @@ public class ChatActivity extends BaseFragment implements
 
                             if (botSponsoredMessage.sponsoredAdditionalInfo != null) {
                                 TextView textView = new TextView(getContext());
+                                textView.setTypeface(AndroidUtilities.regular());
                                 textView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourceProvider));
                                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                                 textView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
@@ -31865,6 +31938,7 @@ public class ChatActivity extends BaseFragment implements
             isChatWithAdmin = true;
             if (chatWithAdminTextView == null) {
                 chatWithAdminTextView = new TextView(getContext());
+                chatWithAdminTextView.setTypeface(AndroidUtilities.regular());
                 chatWithAdminTextView.setGravity(Gravity.CENTER_VERTICAL);
                 chatWithAdminTextView.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(46), 0);
                 chatWithAdminTextView.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 2));
@@ -34194,6 +34268,7 @@ public class ChatActivity extends BaseFragment implements
                     gap.setBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSubmenuSeparator));
 
                     TextView textView = new TextView(contentView.getContext());
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
                     textView.setGravity(Gravity.CENTER_HORIZONTAL);
                     textView.setText(LocaleController.getString(R.string.RateTranscription));
@@ -34291,6 +34366,7 @@ public class ChatActivity extends BaseFragment implements
 
                         if (selectedObject.sponsoredUrl != null && !selectedObject.sponsoredUrl.startsWith(getMessagesController().linkPrefix)) {
                             TextView textView = new TextView(getParentActivity());
+                            textView.setTypeface(AndroidUtilities.regular());
                             textView.setTextColor(getThemedColor(Theme.key_chat_messageLinkIn));
                             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                             textView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
@@ -34319,6 +34395,7 @@ public class ChatActivity extends BaseFragment implements
 
                         if (selectedObject.sponsoredInfo != null) {
                             TextView textView = new TextView(getParentActivity());
+                            textView.setTypeface(AndroidUtilities.regular());
                             textView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
                             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                             textView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
@@ -34335,6 +34412,7 @@ public class ChatActivity extends BaseFragment implements
 
                         if (selectedObject.sponsoredAdditionalInfo != null) {
                             TextView textView = new TextView(getParentActivity());
+                            textView.setTypeface(AndroidUtilities.regular());
                             textView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
                             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                             textView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
@@ -34851,6 +34929,7 @@ public class ChatActivity extends BaseFragment implements
                     popupLayout.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
                     boolean isChannel = ChatObject.isChannel(currentChat) && !currentChat.megagroup;
                     TextView tv = new TextView(contentView.getContext());
+                    tv.setTypeface(AndroidUtilities.regular());
                     tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     tv.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
                     if (isPeerNoForwards()) {
@@ -34886,6 +34965,7 @@ public class ChatActivity extends BaseFragment implements
                 if (message.isSendError() && message.messageOwner != null && message.messageOwner.errorNewPriceStars > 0) {
                     popupLayout.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
                     TextView tv = new TextView(contentView.getContext());
+                    tv.setTypeface(AndroidUtilities.regular());
                     tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     tv.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
                     CharSequence text = TextUtils.concat(
@@ -43485,6 +43565,7 @@ public class ChatActivity extends BaseFragment implements
                 userButton.addView(imageView, LayoutHelper.createFrame(34, 34, Gravity.LEFT | Gravity.CENTER_VERTICAL, 13, 0, 0, 0));
 
                 final TextView titleText = new TextView(getContext());
+                titleText.setTypeface(AndroidUtilities.regular());
                 titleText.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
                 titleText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 titleText.setEllipsize(TextUtils.TruncateAt.END);
@@ -43498,6 +43579,7 @@ public class ChatActivity extends BaseFragment implements
                 userButton.addView(titleText, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 59, 6, 16, 0));
 
                 final TextView subtitleText = new TextView(getContext());
+                subtitleText.setTypeface(AndroidUtilities.regular());
                 subtitleText.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
                 subtitleText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                 subtitleText.setText(AndroidUtilities.replaceArrows(LocaleController.formatTodoCompletedDate(completion.date), false, dp(1), dp(.66f)));
@@ -50787,19 +50869,39 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean canShowCenteredTitle(ChatActivity parentFragment) {
-        if (!NaConfig.INSTANCE.getCenterActionBarTitle().Bool()) {
-            return false;
-        }
-        if (NaConfig.INSTANCE.getCenterActionBarTitleType().Int() == 2) {
-            return false;
-        }
         if (parentFragment == null) {
             return false;
         }
-        if (parentFragment.isThreadChat() && !parentFragment.isTopic || parentFragment.isReport()) {
+        // Modes that never use the centered (avatar-on-the-right) header,
+        // in either the NaConfig or the Apple basic style layout: a plain
+        // thread, report flow, search, saved messages, quick replies and
+        // the business-link / welcome-message editors (their avatar is
+        // hidden and their menu items must stay visible on the right).
+        if ((parentFragment.isThreadChat() && !parentFragment.isTopic) || parentFragment.isReport()) {
             return false;
         }
-        return parentFragment.getChatMode() != ChatActivity.MODE_SEARCH && parentFragment.getChatMode() != ChatActivity.MODE_SAVED;
+        final int chatMode = parentFragment.getChatMode();
+        if (chatMode == ChatActivity.MODE_SEARCH
+                || chatMode == ChatActivity.MODE_SAVED
+                || chatMode == ChatActivity.MODE_QUICK_REPLIES
+                || chatMode == ChatActivity.MODE_EDIT_BUSINESS_LINK
+                || chatMode == ChatActivity.MODE_WELCOME_MESSAGES) {
+            return false;
+        }
+        // Apple basic style: the iOS three-segment header (back+unread
+        // capsule, centered name/status capsule, avatar circle) is built
+        // on the centered layout, so force it for every regular chat —
+        // contact, non-contact, bot, group, channel and topic alike —
+        // regardless of the NaConfig center-title switch. Turning the
+        // Apple style off restores the NaConfig logic below exactly.
+        if (BlurredBackgroundProviderImpl.isAppleStyleEnabled()) {
+            return true;
+        }
+        if (!NaConfig.INSTANCE.getCenterActionBarTitle().Bool()) {
+            return false;
+        }
+        // Type 2 is "settings only": chats keep the classic left title.
+        return NaConfig.INSTANCE.getCenterActionBarTitleType().Int() != 2;
     }
 
     public MessageObject getMessageForTranslate() {
@@ -50879,11 +50981,11 @@ public class ChatActivity extends BaseFragment implements
      * peers are rendered as the existing zero-height hidden row. No message storage is changed.
      */
     private boolean shouldHideBlockedMutualGroupMessage(MessageObject message) {
-        if (!NekoConfig.huanghunBlockMutualGroupMessages.Bool() || !isMutualGroupChat() || message == null || message.isOutOwner()) {
-            return false;
-        }
-        long senderId = message.getFromChatId();
-        return senderId > 0 && getMessagesController().blockePeers.indexOfKey(senderId) >= 0;
+        // Unified Huanghun blocking: local blacklist / category hits / hidden
+        // dialogs hide in private chats, every group and channel comments.
+        // The mutual-group switch additionally hides official-blacklist users.
+        // Local hiding only; no message storage is changed, restore re-shows.
+        return HuanghunBlockHelper.isHiddenMessage(currentAccount, message);
     }
 
     public boolean isBlockedUser(long senderId) {

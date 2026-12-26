@@ -8611,6 +8611,7 @@ public class SharedMediaLayout extends FrameLayout implements NotificationCenter
         public EmptyStubView(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
             emptyTextView = new TextView(context);
+            emptyTextView.setTypeface(AndroidUtilities.regular());
             emptyImageView = new ImageView(context);
 
             setOrientation(LinearLayout.VERTICAL);

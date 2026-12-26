@@ -10,6 +10,9 @@ import android.os.Build;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.LeadingMarginSpan;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
@@ -87,9 +90,72 @@ public class TypefaceHelper {
     // layouts and message cells never repeatedly reopen an asset while the user scrolls.
     private static final Typeface[][] HUANGHUN_TYPEFACE_CACHE = new Typeface[HUANGHUN_FONT_ASSETS.length][4];
 
-    public static Typeface createTypeface(String assetPath) {
+    /** True when the user picked a bundled Huanghun font (including the pinyin font). */
+    public static boolean isHuanghunTypefaceSelected() {
         final int selectedTypeface = NekoConfig.huanghunCustomTypeface.Int();
-        if (selectedTypeface > 0 && selectedTypeface < HUANGHUN_FONT_ASSETS.length) {
+        return selectedTypeface > 0 && selectedTypeface < HUANGHUN_FONT_ASSETS.length;
+    }
+
+    /**
+     * Resolves a platform typeface (DEFAULT / DEFAULT_BOLD / MONOSPACE / SANS_SERIF)
+     * to the selected Huanghun font, preserving bold/italic style. Missing glyphs
+     * (digits, currency symbols, code punctuation) fall back through Android's font
+     * fallback chain, so amounts and code stay readable in any selected font.
+     */
+    public static Typeface resolve(Typeface fallback) {
+        if (fallback == null || !isHuanghunTypefaceSelected()) {
+            return fallback;
+        }
+        Typeface selected = getHuanghunTypefaceByStyle(fallback.getStyle());
+        return selected != null ? selected : fallback;
+    }
+
+    public static Typeface monospace() {
+        return resolve(Typeface.MONOSPACE);
+    }
+
+    public static Typeface monospace(int style) {
+        if (isHuanghunTypefaceSelected()) {
+            Typeface selected = getHuanghunTypefaceByStyle(style);
+            if (selected != null) {
+                return selected;
+            }
+        }
+        return Typeface.create(Typeface.MONOSPACE, style);
+    }
+
+    /**
+     * Safety net for views built without an explicit setTypeface (anonymous
+     * subclasses, XML inflation, later additions): any TextView still on a
+     * platform font is moved to the selected font, preserving its style.
+     * Explicit choices (serif article font, emoji font, already-custom) stay.
+     */
+    public static void applyToViewTree(View root) {
+        if (root == null || !isHuanghunTypefaceSelected()) {
+            return;
+        }
+        if (root instanceof TextView textView) {
+            Typeface current = textView.getTypeface();
+            if (current == null || current == Typeface.DEFAULT || current == Typeface.DEFAULT_BOLD
+                    || current == Typeface.SANS_SERIF || current == Typeface.MONOSPACE) {
+                Typeface resolved = resolve(current == null ? Typeface.DEFAULT : current);
+                if (resolved != null && resolved != current) {
+                    textView.setTypeface(resolved);
+                }
+            }
+        }
+        if (root instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                applyToViewTree(group.getChildAt(i));
+            }
+        }
+    }
+
+    public static Typeface createTypeface(String assetPath) {
+        // Every bundled text font follows the selection, including monospace,
+        // tabular-number and currency-symbol fonts; Android font fallback covers
+        // any glyph the selected font lacks.
+        if (isHuanghunTypefaceSelected()) {
             Typeface selected = getHuanghunTypeface(assetPath);
             if (selected != null) {
                 return selected;
@@ -124,13 +190,22 @@ public class TypefaceHelper {
         if (selectedTypeface <= 0 || selectedTypeface >= HUANGHUN_FONT_ASSETS.length) {
             return null;
         }
+        int style = Typeface.NORMAL;
+        if (requestedAssetPath.contains("italic")) {
+            style = requestedAssetPath.contains("medium") || requestedAssetPath.contains("bold") ? Typeface.BOLD_ITALIC : Typeface.ITALIC;
+        } else if (requestedAssetPath.contains("medium") || requestedAssetPath.contains("bold") || requestedAssetPath.contains("rextrabold")) {
+            style = Typeface.BOLD;
+        }
+        return getHuanghunTypefaceByStyle(style);
+    }
+
+    @Nullable
+    public static Typeface getHuanghunTypefaceByStyle(int style) {
+        final int selectedTypeface = NekoConfig.huanghunCustomTypeface.Int();
+        if (selectedTypeface <= 0 || selectedTypeface >= HUANGHUN_FONT_ASSETS.length) {
+            return null;
+        }
         try {
-            int style = Typeface.NORMAL;
-            if (requestedAssetPath.contains("italic")) {
-                style = requestedAssetPath.contains("medium") || requestedAssetPath.contains("bold") ? Typeface.BOLD_ITALIC : Typeface.ITALIC;
-            } else if (requestedAssetPath.contains("medium") || requestedAssetPath.contains("bold") || requestedAssetPath.contains("rextrabold")) {
-                style = Typeface.BOLD;
-            }
             synchronized (HUANGHUN_TYPEFACE_CACHE) {
                 Typeface cached = HUANGHUN_TYPEFACE_CACHE[selectedTypeface][style];
                 if (cached != null) {
@@ -216,6 +291,15 @@ public class TypefaceHelper {
     }
 
     public static Typeface createTypeface(int weight, boolean italic) {
+        if (isHuanghunTypefaceSelected()) {
+            int style = weight >= 600
+                    ? (italic ? Typeface.BOLD_ITALIC : Typeface.BOLD)
+                    : (italic ? Typeface.ITALIC : Typeface.NORMAL);
+            Typeface selected = getHuanghunTypefaceByStyle(style);
+            if (selected != null) {
+                return selected;
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             return Typeface.create(null, weight, italic);
         }

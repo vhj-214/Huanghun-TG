@@ -522,6 +522,7 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
                 frameLayout.addView(imageView, LayoutHelper.createFrame(82, 82, Gravity.CENTER, 0, 0, 0, 60));
 
                 TextView textView = new TextView(getContext());
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setText(LocaleController.getString(R.string.VoipVideoPrivateScreenSharing));
                 textView.setGravity(Gravity.CENTER);
                 textView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);

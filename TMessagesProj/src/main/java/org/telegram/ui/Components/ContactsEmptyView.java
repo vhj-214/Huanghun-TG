@@ -54,6 +54,7 @@ public class ContactsEmptyView extends LinearLayout {
         }
 
         titleTextView = new TextView(context);
+        titleTextView.setTypeface(AndroidUtilities.regular());
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -62,6 +63,7 @@ public class ContactsEmptyView extends LinearLayout {
         addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 15, 0, 7));
 
         subtitleTextView = new TextView(context);
+        subtitleTextView.setTypeface(AndroidUtilities.regular());
         subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleTextView.setTextColor(Theme.getColor(Theme.key_emptyListPlaceholder));
         subtitleTextView.setGravity(Gravity.CENTER_HORIZONTAL);

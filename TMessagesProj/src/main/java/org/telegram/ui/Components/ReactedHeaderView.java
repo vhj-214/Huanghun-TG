@@ -70,6 +70,7 @@ public class ReactedHeaderView extends FrameLayout {
         addView(flickerLoadingView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
 
         titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem));
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         titleView.setLines(1);

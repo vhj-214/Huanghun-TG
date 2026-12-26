@@ -421,6 +421,7 @@ public class VideoAds {
 
                 if (ad.url != null && !TextUtils.equals(AndroidUtilities.getHostAuthority(ad.url), MessagesController.getInstance(currentAccount).linkPrefix)) {
                     TextView textView = new TextView(context);
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setTextColor(Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider1));
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     textView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
@@ -442,6 +443,7 @@ public class VideoAds {
 
                 if (ad.sponsor_info != null) {
                     TextView textView = new TextView(context);
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider1));
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     textView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
@@ -458,6 +460,7 @@ public class VideoAds {
 
                 if (ad.additional_info != null) {
                     TextView textView = new TextView(context);
+                    textView.setTypeface(AndroidUtilities.regular());
                     textView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider1));
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     textView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
@@ -823,7 +826,7 @@ public class VideoAds {
             subtitleTextView.setPadding(dp(4), 0, dp(4), 0);
             subtitleTextView.setTextColor(undoInfoColor);
             subtitleTextView.setLinkTextColor(undoLinkColor);
-            subtitleTextView.setTypeface(Typeface.SANS_SERIF);
+            subtitleTextView.setTypeface(AndroidUtilities.regular());
             subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             linearLayout.addView(subtitleTextView);
 

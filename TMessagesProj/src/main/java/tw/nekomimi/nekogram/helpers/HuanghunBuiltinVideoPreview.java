@@ -140,6 +140,7 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         addView(framingControls, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 16, 0, 0, 112));
 
         confirmRecordingButton = new TextView(context);
+        confirmRecordingButton.setTypeface(AndroidUtilities.regular());
         confirmRecordingButton.setText("确认开始");
         confirmRecordingButton.setTextSize(17);
         confirmRecordingButton.setTextColor(0xFFFFFFFF);
@@ -152,6 +153,7 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         addView(confirmRecordingButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 118));
 
         hintView = new TextView(context);
+        hintView.setTypeface(AndroidUtilities.regular());
         hintView.setText(squareMode ? "调整方形取景后，点击确认开始" : "调整圆形取景后，点击确认开始");
         hintView.setTextColor(0xE6FFFFFF);
         hintView.setTextSize(12);
@@ -218,6 +220,7 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
 
     private TextView createControlButton(Context context, String label) {
         TextView button = new TextView(context);
+        button.setTypeface(AndroidUtilities.regular());
         button.setText(label);
         button.setTextSize(23);
         button.setTextColor(0xFFFFFFFF);

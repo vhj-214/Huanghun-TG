@@ -126,6 +126,7 @@ public class OnchainSellPriceSheet extends BottomSheet {
         amountRow.addView(amountField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 50, 0, 120, 0));
 
         usdView = new TextView(context);
+        usdView.setTypeface(AndroidUtilities.regular());
         usdView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         usdView.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         usdView.setSingleLine(true);
@@ -133,6 +134,7 @@ public class OnchainSellPriceSheet extends BottomSheet {
         amountRow.addView(usdView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 18, 0));
 
         amountHint = new TextView(context);
+        amountHint.setTypeface(AndroidUtilities.regular());
         amountHint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         layout.addView(amountHint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 9, 24, 0));
 

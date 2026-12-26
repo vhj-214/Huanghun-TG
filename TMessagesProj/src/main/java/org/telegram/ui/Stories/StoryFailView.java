@@ -40,12 +40,14 @@ public class StoryFailView extends FrameLayout {
         setWillNotDraw(false);
 
         titleTextView = new TextView(context);
+        titleTextView.setTypeface(AndroidUtilities.regular());
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         titleTextView.setText(LocaleController.getString(R.string.StoryError));
         titleTextView.setTextColor(Color.WHITE);
         addView(titleTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 44, 0, 0, 0));
 
         subtitleTextView = new TextView(context);
+        subtitleTextView.setTypeface(AndroidUtilities.regular());
         subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 8);
         subtitleTextView.setTextColor(Theme.multAlpha(Color.WHITE, .5f));
         subtitleTextView.setVisibility(View.GONE);

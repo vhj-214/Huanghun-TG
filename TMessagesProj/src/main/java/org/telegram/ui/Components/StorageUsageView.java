@@ -128,6 +128,7 @@ public class StorageUsageView extends FrameLayout {
 
 
         calculatingTextView = new TextView(context);
+        calculatingTextView.setTypeface(AndroidUtilities.regular());
         calculatingTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
 
         String calculatingString = LocaleController.getString("CalculatingSize",R.string.CalculatingSize);
@@ -143,18 +144,22 @@ public class StorageUsageView extends FrameLayout {
 
 
         telegramCacheTextView = new TextView(context);
+        telegramCacheTextView.setTypeface(AndroidUtilities.regular());
         telegramCacheTextView.setCompoundDrawablePadding(AndroidUtilities.dp(6));
         telegramCacheTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
 
         telegramDatabaseTextView = new TextView(context);
+        telegramDatabaseTextView.setTypeface(AndroidUtilities.regular());
         telegramDatabaseTextView.setCompoundDrawablePadding(AndroidUtilities.dp(6));
         telegramDatabaseTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
 
         freeSizeTextView = new TextView(context);
+        freeSizeTextView.setTypeface(AndroidUtilities.regular());
         freeSizeTextView.setCompoundDrawablePadding(AndroidUtilities.dp(6));
         freeSizeTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
 
         totlaSizeTextView = new TextView(context);
+        totlaSizeTextView.setTypeface(AndroidUtilities.regular());
         totlaSizeTextView.setCompoundDrawablePadding(AndroidUtilities.dp(6));
         totlaSizeTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
 

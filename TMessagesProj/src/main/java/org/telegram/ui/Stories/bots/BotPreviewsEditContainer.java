@@ -1796,6 +1796,7 @@ public class BotPreviewsEditContainer extends FrameLayout implements Notificatio
                 setOrientation(VERTICAL);
 
                 textView = new TextView(context);
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 textView.setGravity(Gravity.CENTER);
@@ -1937,12 +1938,14 @@ public class BotPreviewsEditContainer extends FrameLayout implements Notificatio
                 setOrientation(VERTICAL);
 
                 title = new TextView(context);
+                title.setTypeface(AndroidUtilities.regular());
                 title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                 title.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
                 addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 7, 0, 0));
 
                 subtitle = new TextView(context);
+                subtitle.setTypeface(AndroidUtilities.regular());
                 subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                 subtitle.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
                 subtitle.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);

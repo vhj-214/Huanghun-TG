@@ -228,6 +228,7 @@ public class RegexFilterEditActivity extends BaseFragment {
         linearLayout.addView(editField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, 24, 24, 0));
 
         helpTextView = new TextView(context);
+        helpTextView.setTypeface(AndroidUtilities.regular());
         helpTextView.setFocusable(true);
         helpTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         helpTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText8));
@@ -238,6 +239,7 @@ public class RegexFilterEditActivity extends BaseFragment {
         linearLayout.addView(helpTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 24, 10, 24, 0));
 
         errorTextView = new TextView(context);
+        errorTextView.setTypeface(AndroidUtilities.regular());
         errorTextView.setFocusable(true);
         errorTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         errorTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText8));

@@ -1330,6 +1330,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         searchLayout.addView(searchFieldLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 18, 0, 42, 0));
 
         searchCaptionView = new TextView(context);
+        searchCaptionView.setTypeface(AndroidUtilities.regular());
         searchCaptionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         searchCaptionView.setSingleLine(true);
         searchCaptionView.setEllipsize(TextUtils.TruncateAt.END);

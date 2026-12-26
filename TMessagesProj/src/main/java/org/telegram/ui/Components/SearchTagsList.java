@@ -502,6 +502,7 @@ public class SearchTagsList extends FrameLayout implements NotificationCenter.No
         container.setOrientation(LinearLayout.VERTICAL);
 
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setText(LocaleController.getString(R.string.SavedTagLabelTagText));

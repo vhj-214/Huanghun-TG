@@ -1766,6 +1766,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
             for (int i = 0; i < 3; ++i) {
                 subtitle[i] = new TextView(context);
+                subtitle[i].setTypeface(AndroidUtilities.regular());
                 subtitle[i].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                 subtitle[i].setGravity(Gravity.CENTER);
                 subtitle[i].setPadding(AndroidUtilities.dp(24), 0, AndroidUtilities.dp(24), 0);
@@ -1975,6 +1976,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 16 + 150 + 16 + 28 + 16 + 5 + 30, 0, 0));
 
             subtitle = new TextView(context);
+            subtitle.setTypeface(AndroidUtilities.regular());
             subtitle.setGravity(Gravity.CENTER_HORIZONTAL);
             subtitle.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -2812,6 +2814,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             this.resourcesProvider = resourcesProvider;
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setSingleLine();
             textView.setLines(1);
             textView.setMaxLines(1);

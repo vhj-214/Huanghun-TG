@@ -2534,6 +2534,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         layout.addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 25, 16, 25, 0));
 
         final TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setText(AndroidUtilities.replaceTags(getString(R.string.ArticleConversionText)));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setGravity(Gravity.CENTER);

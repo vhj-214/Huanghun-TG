@@ -165,6 +165,7 @@ public class WalletStakeFragment extends UniversalFragment implements Notificati
         ThemeBind.textColor(infoTitle, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
         infoTexts.addView(infoTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         infoText = new TextView(context);
+        infoText.setTypeface(AndroidUtilities.regular());
         infoText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(infoText, Theme.key_windowBackgroundWhiteGrayText2, getResourceProvider());
         infoTexts.addView(infoText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
@@ -280,6 +281,7 @@ public class WalletStakeFragment extends UniversalFragment implements Notificati
         }));
 
         allView = new TextView(context);
+        allView.setTypeface(AndroidUtilities.regular());
         allView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         allView.setGravity(Gravity.CENTER);
         allView.setPadding(dp(10), dp(4), dp(10), dp(4));
@@ -290,12 +292,14 @@ public class WalletStakeFragment extends UniversalFragment implements Notificati
         bottomContainer.addView(allView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 4));
 
         balanceView = new TextView(context);
+        balanceView.setTypeface(AndroidUtilities.regular());
         balanceView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         balanceView.setGravity(Gravity.CENTER);
         ThemeBind.textColor(balanceView, Theme.key_windowBackgroundWhiteGrayText2, getResourceProvider());
         bottomContainer.addView(balanceView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 0, 16, 0));
 
         noteView = new TextView(context);
+        noteView.setTypeface(AndroidUtilities.regular());
         noteView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         noteView.setGravity(Gravity.CENTER);
         ThemeBind.textColor(noteView, Theme.key_windowBackgroundWhiteGrayText2, getResourceProvider());

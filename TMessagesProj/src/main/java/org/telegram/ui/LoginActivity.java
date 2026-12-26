@@ -802,6 +802,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         if (emailChangeSkipCallback != null && !emailChangeNonSkippable && emailChangeIsSuggestion) {
             emailChangeSkipButton = new TextView(context);
+            emailChangeSkipButton.setTypeface(AndroidUtilities.regular());
             emailChangeSkipButton.setGravity(Gravity.CENTER | Gravity.LEFT);
             emailChangeSkipButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             emailChangeSkipButton.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -1427,7 +1428,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             warningText.setText("协议如果是新提取出来的，频繁登录或 IP 异常都有可能导致掉登录。不建议什么都不懂的新手小白使用，建议使用老协议或者使用通行密钥登录！！！");
             warningText.setTextColor(0xFFD32F2F);
             warningText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            warningText.setTypeface(Typeface.DEFAULT_BOLD);
+            warningText.setTypeface(AndroidUtilities.bold());
             warningText.setGravity(Gravity.CENTER_VERTICAL);
             warningText.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
             addView(warningText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
@@ -2533,6 +2534,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             countryButton = new TextViewSwitcher(context);
             countryButton.setFactory(() -> {
                 TextView tv = new TextView(context);
+                tv.setTypeface(AndroidUtilities.regular());
                 tv.setPadding(dp(16), dp(12), dp(16), dp(12));
                 tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
@@ -2628,6 +2630,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(protocolButtonsLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 8));
 
             plusTextView = new TextView(context);
+            plusTextView.setTypeface(AndroidUtilities.regular());
             plusTextView.setText("+");
             plusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             plusTextView.setFocusable(false);
@@ -4192,6 +4195,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             setOrientation(VERTICAL);
 
             confirmTextView = new TextView(context);
+            confirmTextView.setTypeface(AndroidUtilities.regular());
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
 
@@ -4229,6 +4233,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 8, 0, 0));
 
                 missedCallDescriptionSubtitle = new TextView(context);
+                missedCallDescriptionSubtitle.setTypeface(AndroidUtilities.regular());
                 missedCallDescriptionSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 missedCallDescriptionSubtitle.setGravity(Gravity.CENTER_HORIZONTAL);
                 missedCallDescriptionSubtitle.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -4258,6 +4263,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 addView(linearLayout, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 34, Gravity.CENTER_HORIZONTAL, 0, 28, 0, 0));
 
                 missedCallDescriptionSubtitle2 = new TextView(context);
+                missedCallDescriptionSubtitle2.setTypeface(AndroidUtilities.regular());
                 missedCallDescriptionSubtitle2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 missedCallDescriptionSubtitle2.setGravity(Gravity.CENTER_HORIZONTAL);
                 missedCallDescriptionSubtitle2.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -4479,6 +4485,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             }
 
             wrongCode = new TextView(context);
+            wrongCode.setTypeface(AndroidUtilities.regular());
             wrongCode.setText(getString(R.string.WrongCode));
             wrongCode.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
             wrongCode.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -5923,6 +5930,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 16, 32, 0));
 
             confirmTextView = new TextView(context);
+            confirmTextView.setTypeface(AndroidUtilities.regular());
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             confirmTextView.setGravity(Gravity.CENTER_HORIZONTAL);
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -5942,7 +5950,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             codeField.setPadding(padding, padding, padding, padding);
             codeField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             codeField.setTransformationMethod(PasswordTransformationMethod.getInstance());
-            codeField.setTypeface(Typeface.DEFAULT);
+            codeField.setTypeface(AndroidUtilities.regular());
             codeField.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
             codeField.setOnFocusChangeListener((v, hasFocus) -> outlineCodeField.animateSelection(hasFocus ? 1f : 0f));
             outlineCodeField.attachEditText(codeField);
@@ -5957,6 +5965,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(outlineCodeField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 16, 32, 16, 0));
 
             cancelButton = new TextView(context);
+            cancelButton.setTypeface(AndroidUtilities.regular());
             cancelButton.setGravity(Gravity.CENTER | Gravity.LEFT);
             cancelButton.setText(getString(R.string.ForgotPassword));
             cancelButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -6282,6 +6291,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             innerLinearLayout.addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 16, 32, 0));
 
             confirmTextView = new TextView(context);
+            confirmTextView.setTypeface(AndroidUtilities.regular());
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             confirmTextView.setGravity(Gravity.CENTER_HORIZONTAL);
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -6290,6 +6300,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(innerLinearLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
 
             resetAccountText = new TextView(context);
+            resetAccountText.setTypeface(AndroidUtilities.regular());
             resetAccountText.setGravity(Gravity.CENTER_HORIZONTAL);
             resetAccountText.setText(getString("ResetAccountStatus", R.string.ResetAccountStatus));
             resetAccountText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -6525,6 +6536,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(emailOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 24, 16, 0));
 
             signInWithGoogleView = new TextView(context);
+            signInWithGoogleView.setTypeface(AndroidUtilities.regular());
             signInWithGoogleView.setGravity(Gravity.LEFT);
             signInWithGoogleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             signInWithGoogleView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -6877,6 +6889,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(codeFieldContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 42, Gravity.CENTER_HORIZONTAL, 0, setup ? 48 : 32, 0, 0));
 
             signInWithGoogleView = new TextView(context);
+            signInWithGoogleView.setTypeface(AndroidUtilities.regular());
             signInWithGoogleView.setGravity(Gravity.CENTER);
             signInWithGoogleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             signInWithGoogleView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -7009,6 +7022,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             cantAccessEmailFrameLayout.addView(emailResetInView);
 
             resendCodeView = new TextView(context);
+            resendCodeView.setTypeface(AndroidUtilities.regular());
             resendCodeView.setGravity(Gravity.CENTER);
             resendCodeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             resendCodeView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -7066,6 +7080,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             errorViewSwitcher.addView(resendFrameLayout);
 
             wrongCodeView = new TextView(context);
+            wrongCodeView.setTypeface(AndroidUtilities.regular());
             wrongCodeView.setText(getString("WrongCode", R.string.WrongCode));
             wrongCodeView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
             wrongCodeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -7666,6 +7681,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 16, 32, 0));
 
             confirmTextView = new TextView(context);
+            confirmTextView.setTypeface(AndroidUtilities.regular());
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             confirmTextView.setGravity(Gravity.CENTER);
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -7955,6 +7971,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, AndroidUtilities.isSmallScreen() ? 16 : 72, 8, 0));
 
             confirmTextView = new TextView(context);
+            confirmTextView.setTypeface(AndroidUtilities.regular());
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             confirmTextView.setGravity(Gravity.CENTER_HORIZONTAL);
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -7979,7 +7996,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     codeField[a].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
                     codeField[a].setTransformationMethod(PasswordTransformationMethod.getInstance());
                 }
-                codeField[a].setTypeface(Typeface.DEFAULT);
+                codeField[a].setTypeface(AndroidUtilities.regular());
                 codeField[a].setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
 
                 EditText field = codeField[a];
@@ -8056,6 +8073,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             }
 
             cancelButton = new TextView(context);
+            cancelButton.setTypeface(AndroidUtilities.regular());
             cancelButton.setGravity(Gravity.CENTER | Gravity.LEFT);
             cancelButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             cancelButton.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -8526,6 +8544,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, 12, 8, 0));
 
             descriptionTextView = new TextView(context);
+            descriptionTextView.setTypeface(AndroidUtilities.regular());
             descriptionTextView.setText(getString("RegisterText2", R.string.RegisterText2));
             descriptionTextView.setGravity(Gravity.CENTER_HORIZONTAL);
             descriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -8587,6 +8606,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             buildEditTextLayout(AndroidUtilities.isSmallScreen());
 
             wrongNumber = new TextView(context);
+            wrongNumber.setTypeface(AndroidUtilities.regular());
             wrongNumber.setText(getString("CancelRegistration", R.string.CancelRegistration));
             wrongNumber.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_HORIZONTAL);
             wrongNumber.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -8605,6 +8625,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(privacyLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.BOTTOM));
 
             privacyView = new TextView(context);
+            privacyView.setTypeface(AndroidUtilities.regular());
             privacyView.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
             privacyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, AndroidUtilities.isSmallScreen() ? 13 : 14);
             privacyView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -9412,6 +9433,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(popupLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 140, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 24, 0, 24, 0));
 
             confirmMessageView = new TextView(context);
+            confirmMessageView.setTypeface(AndroidUtilities.regular());
             confirmMessageView.setText(getString(R.string.ConfirmCorrectNumber));
             confirmMessageView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             confirmMessageView.setSingleLine();
@@ -9433,7 +9455,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             editTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             editTextView.setBackground(Theme.getRoundRectSelectorDrawable(AndroidUtilities.dp(6), Theme.getColor(Theme.key_changephoneinfo_image2)));
             editTextView.setOnClickListener(v -> callback.onEditPressed(this, editTextView));
-            editTextView.setTypeface(Typeface.DEFAULT_BOLD);
+            editTextView.setTypeface(AndroidUtilities.bold());
             editTextView.setPadding(buttonPadding, buttonPadding / 2, buttonPadding, buttonPadding / 2);
             popupLayout.addView(editTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), buttonMargin, buttonMargin, buttonMargin, buttonMargin));
 
@@ -9443,7 +9465,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             confirmTextView.setBackground(Theme.getRoundRectSelectorDrawable(AndroidUtilities.dp(6), Theme.getColor(Theme.key_changephoneinfo_image2)));
             confirmTextView.setOnClickListener(v -> callback.onConfirmPressed(this, confirmTextView));
-            confirmTextView.setTypeface(Typeface.DEFAULT_BOLD);
+            confirmTextView.setTypeface(AndroidUtilities.bold());
             confirmTextView.setPadding(buttonPadding, buttonPadding / 2, buttonPadding, buttonPadding / 2);
             popupLayout.addView(confirmTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT), buttonMargin, buttonMargin, buttonMargin, buttonMargin));
 
@@ -9753,6 +9775,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, hideImage ? 25 : 0, 8, 0));
 
             confirmTextView = new TextView(context);
+            confirmTextView.setTypeface(AndroidUtilities.regular());
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             confirmTextView.setGravity(Gravity.CENTER_HORIZONTAL);
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -9822,7 +9845,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             codeField.setEllipsizeByGradient(true);
             codeField.setInputType(InputType.TYPE_CLASS_TEXT);
 
-            codeField.setTypeface(Typeface.DEFAULT);
+            codeField.setTypeface(AndroidUtilities.regular());
             codeField.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
 
             codeField.setOnFocusChangeListener((v, hasFocus) -> outlineField.animateSelection(hasFocus ? 1f : 0f));
@@ -9889,6 +9912,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             prevTypeTextView.setVisibility(View.GONE);
 
             errorTextView = new TextView(context);
+            errorTextView.setTypeface(AndroidUtilities.regular());
             errorTextView.setPivotX(0);
             errorTextView.setPivotY(0);
             errorTextView.setText(getString(a == 0 ? R.string.SMSWordError : R.string.SMSPhraseError));
@@ -9901,6 +9925,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             errorTextView.setTranslationY(-dp(4));
 
             infoTextView = new TextView(context);
+            infoTextView.setTypeface(AndroidUtilities.regular());
             infoTextView.setPivotX(0);
             infoTextView.setPivotY(0);
             infoTextView.setText(getString(a == 0 ? R.string.SMSWordPasteHint : R.string.SMSPhrasePasteHint));

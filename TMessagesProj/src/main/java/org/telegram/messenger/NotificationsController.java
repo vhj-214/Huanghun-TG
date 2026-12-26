@@ -71,6 +71,7 @@ import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.messenger.utils.tlutils.TlUtils;
 import org.telegram.messenger.voip.VoIPGroupNotification;
 
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunExtensionHelper;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -1093,6 +1094,9 @@ public class NotificationsController extends BaseController implements Notificat
                     continue;
                 }
                 if (AyuFilter.isBlockedChannel(messageObject.getFromChatId())) {
+                    continue;
+                }
+                if (HuanghunBlockHelper.isHiddenMessage(currentAccount, messageObject)) {
                     continue;
                 }
                 if (!messageObject.isOauthPush && AyuFilter.isFiltered(messageObject, null)) {
@@ -5299,6 +5303,9 @@ public class NotificationsController extends BaseController implements Notificat
                         continue;
                     }
                     if (AyuFilter.isBlockedChannel(messageObject.getFromChatId())) {
+                        continue;
+                    }
+                    if (HuanghunBlockHelper.isHiddenMessage(currentAccount, messageObject)) {
                         continue;
                     }
                     if (!messageObject.isOauthPush && AyuFilter.isFiltered(messageObject, null)) {

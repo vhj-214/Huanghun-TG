@@ -712,6 +712,7 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
             addView(emptyView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 10, 0, 0));
 
             messageTextView = new TextView(context);
+            messageTextView.setTypeface(AndroidUtilities.regular());
             messageTextView.setTextColor(Theme.getColor(Theme.key_chats_message));
             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             messageTextView.setGravity(Gravity.CENTER);
@@ -1062,6 +1063,7 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
             addView(textLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 64, 0, 30, 0));
 
             titleView = new TextView(context);
+            titleView.setTypeface(AndroidUtilities.regular());
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             titleView.setLines(1);
@@ -1069,6 +1071,7 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             subtitleView = new TextView(context);
+            subtitleView.setTypeface(AndroidUtilities.regular());
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4.33f, 0, 0));
@@ -1168,6 +1171,7 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
             priceLayout.addView(priceTitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT));
 
             priceSubitleView = new TextView(context);
+            priceSubitleView.setTypeface(AndroidUtilities.regular());
             priceSubitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             priceSubitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             priceSubitleView.setGravity(Gravity.RIGHT);

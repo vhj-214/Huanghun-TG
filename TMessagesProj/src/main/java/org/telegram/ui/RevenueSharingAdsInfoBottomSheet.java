@@ -109,6 +109,7 @@ public class RevenueSharingAdsInfoBottomSheet extends BottomSheetWithRecyclerLis
         linearLayout.addView(topTitle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 22, 14, 22, 0));
 
         TextView topSubtitle = new TextView(context);
+        topSubtitle.setTypeface(AndroidUtilities.regular());
         topSubtitle.setText(LocaleController.getString(R.string.RevenueSharingAdsAlertSubtitle));
         topSubtitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         topSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

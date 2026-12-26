@@ -460,6 +460,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
         ActionBarMenu menu = actionBar.createMenu();
         ActionBarMenuItem view = menu.addItemWithWidth(2, 0, AndroidUtilities.dp(56));
         countText = new TextView(this);
+        countText.setTypeface(AndroidUtilities.regular());
         countText.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubtitle));
         countText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         countText.setGravity(Gravity.CENTER);
@@ -504,6 +505,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
         nameTextView.setLayoutParams(layoutParams2);
 
         onlineTextView = new TextView(this);
+        onlineTextView.setTypeface(AndroidUtilities.regular());
         onlineTextView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubtitle));
         onlineTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         onlineTextView.setLines(1);
@@ -889,6 +891,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
                 frameLayout.addView(backupImageView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
                 TextView textView = new TextView(this);
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 textView.setGravity(Gravity.CENTER);
@@ -1000,6 +1003,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
                 linearLayout.setOnClickListener(v -> openCurrentMessage());
 
                 TextView textView = new TextView(this);
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 textView.setTag(301);
                 textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));

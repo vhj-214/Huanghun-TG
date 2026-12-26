@@ -1305,6 +1305,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         ));
 
         balanceView = new TextView(context);
+        balanceView.setTypeface(AndroidUtilities.regular());
         ThemeBind.textColor(balanceView, Theme.key_windowBackgroundWhiteGrayText2, getResourceProvider());
         balanceView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         balanceView.setGravity(Gravity.CENTER);

@@ -125,6 +125,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
 
 public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFragmentDelegate, NotificationCenter.NotificationCenterDelegate, WindowAnimatedInsetsProvider.Listener {
 
@@ -277,6 +278,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         getNotificationCenter().addWeakObserver(this, NotificationCenter.newsFeedRead);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.dialogsNeedReload);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didSetNewWallpapper);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.huanghunMutualGroupMessageBlockChanged);
         loadArchiveForSources();
         // [NEWS-SETTINGS] the saved settings without loading a feed; News opens on the tab the user left it on
         shownTab = NewsSettings.isOpenAdded(currentAccount) ? 1 : 0;
@@ -291,6 +293,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     @Override public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.didSetNewWallpapper) {
             updateNewsWallpaper();
+        } else if (id == NotificationCenter.huanghunMutualGroupMessageBlockChanged) {
+            update(feeds[0]);
+            update(feeds[1]);
+            update(feeds[SEARCH]);
         } else if (id == NotificationCenter.channelNewsUpdated) {
             loadFeed(1, true);
             // [NEWS-LOCAL] For you is the same aggregate: it follows too
@@ -745,6 +751,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 if (object instanceof MessageObject) {
                     MessageObject message = (MessageObject) object;
                     if (hiddenChannels != null && hiddenChannels.contains(-message.getDialogId())) continue;
+                    // Huanghun message blocking: hit posts never show in News.
+                    if (HuanghunBlockHelper.isHiddenMessage(currentAccount, message)) continue;
                     // never two prompts side by side
                     if (hint != null && shownPosts == pinchHintSlot) {
                         items.add(FeedPromptCell.Factory.of(hint));
@@ -891,6 +899,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         title.setGravity(Gravity.CENTER);
 
         TextView subtitle = new TextView(context);
+        subtitle.setTypeface(AndroidUtilities.regular());
         subtitle.setText(getString(R.string.SearchEmptyViewFilteredSubtitle2));
         subtitle.setTextSize(14);
         ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
@@ -1117,6 +1126,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
         if (!TextUtils.isEmpty(errorText)) {
             TextView subtitle = new TextView(context);
+            subtitle.setTypeface(AndroidUtilities.regular());
             subtitle.setText(errorText);
             subtitle.setTextSize(14);
             ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
@@ -1157,6 +1167,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 16, 0, 0));
 
         TextView subtitle = new TextView(context);
+        subtitle.setTypeface(AndroidUtilities.regular());
         subtitle.setText(getString(message == 1 ? R.string.NewsCaughtUpSubtitleScroll : message == 2 ? R.string.NewsCaughtUpSubtitleHeadlines : R.string.NewsCaughtUpSubtitle));
         subtitle.setTextSize(14);
         ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
@@ -3592,6 +3603,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             half.addView(icon, LayoutHelper.createLinear(30, 30, Gravity.CENTER_HORIZONTAL));
             TextView caption = new TextView(getParentActivity());
+            caption.setTypeface(AndroidUtilities.regular());
             caption.setText(getString(up ? R.string.NewsInteresting : R.string.NewsNotInterested));
             caption.setTextSize(12);
             caption.setTextColor(textColor);

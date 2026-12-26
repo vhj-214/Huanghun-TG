@@ -68,6 +68,7 @@ final class CallSystemPipView extends FrameLayout {
         addView(avatarView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         nameView = new TextView(context);
+        nameView.setTypeface(AndroidUtilities.regular());
         nameView.setTextColor(Color.WHITE);
         nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         nameView.setSingleLine();
@@ -77,6 +78,7 @@ final class CallSystemPipView extends FrameLayout {
         addView(nameView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 12, 0, 12, 8));
 
         statusView = new TextView(context);
+        statusView.setTypeface(AndroidUtilities.regular());
         statusView.setTextColor(0xB3FFFFFF);
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         statusView.setSingleLine();

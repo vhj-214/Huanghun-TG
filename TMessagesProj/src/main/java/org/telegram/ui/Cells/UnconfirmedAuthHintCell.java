@@ -78,6 +78,7 @@ public class UnconfirmedAuthHintCell extends FrameLayout {
         linearLayout.addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.TOP | Gravity.FILL_HORIZONTAL, 28,  8, 28, 0));
 
         messageTextView = new TextView(context);
+        messageTextView.setTypeface(AndroidUtilities.regular());
         messageTextView.setGravity(Gravity.CENTER);
         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         messageTextView.setLineSpacing(dpf2(2), 1);
@@ -313,6 +314,7 @@ public class UnconfirmedAuthHintCell extends FrameLayout {
         linearLayout.addView(headerTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 28, 14, 28, 0));
 
         TextView messageTextView = new TextView(getContext());
+        messageTextView.setTypeface(AndroidUtilities.regular());
         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         messageTextView.setGravity(Gravity.CENTER);
         if (auths.size() == 1) {

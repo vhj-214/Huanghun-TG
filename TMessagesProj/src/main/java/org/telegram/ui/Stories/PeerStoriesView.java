@@ -2582,6 +2582,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                 layout.addView(headerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 0, 12, 0));
 
                 TextView descriptionView = new TextView(getContext());
+                descriptionView.setTypeface(AndroidUtilities.regular());
                 descriptionView.setGravity(Gravity.CENTER);
                 descriptionView.setTextColor(Theme.getColor(Theme.key_dialogTextGray3, resourcesProvider));
                 descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -2913,11 +2914,13 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         imageView.setColorFilter(new PorterDuffColorFilter(0xFF858585, PorterDuff.Mode.SRC_IN));
 
         premiumBlockedText1 = new TextView(getContext());
+        premiumBlockedText1.setTypeface(AndroidUtilities.regular());
         premiumBlockedText1.setTextColor(0xFF858585);
         premiumBlockedText1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         premiumBlockedText1.setText(getString(isGroup ? R.string.StoryGroupRepliesLocked : R.string.StoryRepliesLocked));
 
         premiumBlockedText2 = new TextView(getContext());
+        premiumBlockedText2.setTypeface(AndroidUtilities.regular());
         premiumBlockedText2.setTextColor(0xFFFFFFFF);
         premiumBlockedText2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         premiumBlockedText2.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(40), 0x1affffff, 0x32ffffff));
@@ -4659,6 +4662,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         selfView.addView(selfAvatarsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 28, 0, 13, 13, 0, 0));
 
         selfStatusView = new TextView(getContext());
+        selfStatusView.setTypeface(AndroidUtilities.regular());
         selfStatusView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         selfStatusView.setTextColor(Color.WHITE);
         selfView.addView(selfStatusView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 16, 0, 9));
@@ -6721,6 +6725,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
 
             for (int a = 0; a < 2; ++a) {
                 subtitleView[a] = new TextView(context);
+                subtitleView[a].setTypeface(AndroidUtilities.regular());
                 subtitleView[a].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                 subtitleView[a].setMaxLines(1);
                 subtitleView[a].setSingleLine(true);

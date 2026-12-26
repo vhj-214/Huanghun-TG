@@ -559,6 +559,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         backgroundFrameLayout.addView(passwordFrameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         passcodeTextView = new TextView(context);
+        passcodeTextView.setTypeface(AndroidUtilities.regular());
         passcodeTextView.setTextColor(0xffffffff);
         passcodeTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18.33f);
         passcodeTextView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -567,6 +568,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         passwordFrameLayout.addView(passcodeTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 128));
 
         retryTextView = new TextView(context);
+        retryTextView.setTypeface(AndroidUtilities.regular());
         retryTextView.setTextColor(0xffffffff);
         retryTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         retryTextView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -584,7 +586,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         passwordEditText.setGravity(Gravity.CENTER_HORIZONTAL);
         passwordEditText.setSingleLine(true);
         passwordEditText.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        passwordEditText.setTypeface(Typeface.DEFAULT);
+        passwordEditText.setTypeface(AndroidUtilities.regular());
         passwordEditText.setBackgroundDrawable(null);
         passwordEditText.setCursorColor(0xffffffff);
         passwordEditText.setCursorSize(dp(32));
@@ -738,6 +740,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         numbersTitleContainer.addView(title, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
 
         subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setTextColor(0xFFFFFFFF);
         subtitleView.setText(LocaleController.getString(R.string.EnterPINorFingerprint));
@@ -1708,6 +1711,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             container1.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 0, 0, 8));
 
             TextView subtitle = new TextView(context);
+            subtitle.setTypeface(AndroidUtilities.regular());
             subtitle.setTextColor(0xFFFFFFFF);
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.33f);
             subtitle.setText("Scan your fingerprint");
@@ -1715,6 +1719,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             container1.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 0, 0, 8));
 
             TextView orText = new TextView(context);
+            orText.setTypeface(AndroidUtilities.regular());
             orText.setTextColor(0xFFFFFFFF);
             orText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             orText.setText("or");
@@ -1737,6 +1742,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             container1.addView(or, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 0, 0, 8));
 
             TextView pinText = new TextView(context);
+            pinText.setTypeface(AndroidUtilities.regular());
             pinText.setText(LocaleController.getString(R.string.UsePIN));
             pinText.setTextColor(0xFFFFFFFF);
             pinText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);

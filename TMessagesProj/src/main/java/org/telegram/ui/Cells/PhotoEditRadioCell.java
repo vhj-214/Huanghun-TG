@@ -55,6 +55,7 @@ public class PhotoEditRadioCell extends FrameLayout {
         super(context);
 
         nameTextView = new TextView(context);
+        nameTextView.setTypeface(AndroidUtilities.regular());
         nameTextView.setGravity(Gravity.RIGHT);
         nameTextView.setTextColor(0xffffffff);
         nameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);

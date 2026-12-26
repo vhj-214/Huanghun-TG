@@ -105,6 +105,7 @@ public class DialogsEmptyCell extends LinearLayout {
         subtitleView = new TextViewSwitcher(context);
         subtitleView.setFactory(() -> {
             TextView tv = new TextView(context);
+            tv.setTypeface(AndroidUtilities.regular());
             tv.setTextColor(Theme.getColor(Theme.key_chats_message));
             tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             tv.setGravity(Gravity.CENTER);

@@ -85,6 +85,7 @@ public class LinkActionView extends LinearLayout {
         setOrientation(VERTICAL);
         frameLayout = new FrameLayout(context);
         linkView = new TextView(context);
+        linkView.setTypeface(AndroidUtilities.regular());
         linkView.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(13), AndroidUtilities.dp(40), AndroidUtilities.dp(13));
         linkView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         linkView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
@@ -103,6 +104,7 @@ public class LinkActionView extends LinearLayout {
         linearLayout.setOrientation(HORIZONTAL);
 
         copyView = new TextView(context);
+        copyView.setTypeface(AndroidUtilities.regular());
         ScaleStateListAnimator.apply(copyView, .025f, 1.2f);
         copyView.setGravity(Gravity.CENTER);
         SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder();
@@ -118,6 +120,7 @@ public class LinkActionView extends LinearLayout {
         linearLayout.addView(copyView, LayoutHelper.createLinear(0, 42, 1f, 0, containerPadding, 0, 4, 0));
 
         shareView = new TextView(context);
+        shareView.setTypeface(AndroidUtilities.regular());
         ScaleStateListAnimator.apply(shareView, .025f, 1.2f);
         shareView.setGravity(Gravity.CENTER);
         spannableStringBuilder = new SpannableStringBuilder();
@@ -134,6 +137,7 @@ public class LinkActionView extends LinearLayout {
 
 
         removeView = new TextView(context);
+        removeView.setTypeface(AndroidUtilities.regular());
         ScaleStateListAnimator.apply(removeView, .025f, 1.2f);
         removeView.setGravity(Gravity.CENTER);
         spannableStringBuilder = new SpannableStringBuilder();

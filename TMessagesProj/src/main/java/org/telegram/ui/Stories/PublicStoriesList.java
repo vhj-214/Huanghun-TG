@@ -85,6 +85,7 @@ public class PublicStoriesList extends FrameLayout {
         topView.addView(topTitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 13.66f, 6.66f, 13.66f, 0));
 
         textTitleView = new TextView(context);
+        textTitleView.setTypeface(AndroidUtilities.regular());
         textTitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
         textTitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         topView.addView(textTitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 13.66f, 25, 13.66f, 0));

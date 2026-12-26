@@ -202,8 +202,8 @@ public class MessageHelper extends BaseController {
             long currentUserId = UserConfig.getInstance(currentAccount).clientUserId;
             HashMap<Long, HashMap<Long, TLRPC.Message>> replyMessageCache = ignoreBlocked ? new HashMap<>() : null;
             String query = ignoreBlocked
-                ? String.format(Locale.US, "SELECT data,send_state,mid,date,replydata FROM messages_v2 WHERE uid = %d ORDER BY date DESC LIMIT %d,%d", dialogId, 0, 20)
-                : String.format(Locale.US, "SELECT data,send_state,mid,date FROM messages_v2 WHERE uid = %d ORDER BY date DESC LIMIT %d,%d", dialogId, 0, 20);
+                ? String.format(Locale.US, "SELECT data,send_state,mid,date,replydata FROM messages_v2 WHERE uid = %d ORDER BY date DESC LIMIT %d,%d", dialogId, 0, 50)
+                : String.format(Locale.US, "SELECT data,send_state,mid,date FROM messages_v2 WHERE uid = %d ORDER BY date DESC LIMIT %d,%d", dialogId, 0, 50);
             cursor = getMessagesStorage().getDatabase().queryFinalized(query);
             while (cursor.next()) {
                 data = cursor.byteBufferValue(0);
@@ -263,12 +263,16 @@ public class MessageHelper extends BaseController {
                     }
                 }
                 if (hideBlockedMutualGroupMessages && isOfficiallyBlockedUser(MessageObject.getFromChatId(message))) {
-                    // 共同群开关只参考 Telegram 官方黑名单，不屏蔽回复对象或第三方自定义过滤器。
                     continue;
                 }
 
                 MessageObject obj = new MessageObject(currentAccount, message, false, false);
                 if (AyuFilter.isFiltered(obj, null)) {
+                    continue;
+                }
+                // Huanghun blocking preview: skip hidden senders/messages and
+                // in every dialog kind (quotes are stripped separately).
+                if (HuanghunBlockHelper.isHiddenMessage(currentAccount, obj)) {
                     continue;
                 }
                 if (getMessagesController().getUser(obj.getSenderId()) == null) {
@@ -490,6 +494,7 @@ public class MessageHelper extends BaseController {
         CheckBoxCell cell = before == -1 && forumTopic == null && ChatObject.isChannel(chat) && ChatObject.canUserDoAction(chat, ChatObject.ACTION_DELETE_MESSAGES) ? new CheckBoxCell(context, 1, resourcesProvider) : null;
 
         TextView messageTextView = new TextView(context);
+        messageTextView.setTypeface(AndroidUtilities.regular());
         messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -1099,7 +1104,8 @@ public class MessageHelper extends BaseController {
         }
         long fromId = message.getFromChatId();
         boolean blocked = isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId);
-        return blocked || AyuFilter.isFiltered(message, null);
+        return blocked || AyuFilter.isFiltered(message, null)
+                || HuanghunBlockHelper.isHiddenMessage(currentAccount, message);
     }
 
     public static void copyVideoFrameToClipboard(File videoFile, long positionMs, View bulletinContainer, Theme.ResourcesProvider resourcesProvider, Runnable fallbackAction) {

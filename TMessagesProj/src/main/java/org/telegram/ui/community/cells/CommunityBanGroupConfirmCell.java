@@ -79,6 +79,7 @@ public class CommunityBanGroupConfirmCell extends FrameLayout {
                 Gravity.LEFT | Gravity.TOP, 80, 7, 0, 0));
 
         subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
         subtitleView.setSingleLine(true);

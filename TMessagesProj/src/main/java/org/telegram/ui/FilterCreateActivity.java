@@ -1809,6 +1809,7 @@ public class FilterCreateActivity extends BaseFragment {
             addView(imageView, LayoutHelper.createFrame(24, 24, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 24, 0, 24, 0));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setLines(1);
             textView.setSingleLine();
@@ -1880,6 +1881,7 @@ public class FilterCreateActivity extends BaseFragment {
             super(context);
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setText(LocaleController.getString(R.string.CreateNewLink));
@@ -2700,6 +2702,7 @@ public class FilterCreateActivity extends BaseFragment {
                 addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 20, 84, 20, 0));
 
                 subtitleView = new TextView(context);
+                subtitleView.setTypeface(AndroidUtilities.regular());
                 subtitleView.setText(invites.isEmpty() ?
                     LocaleController.getString(R.string.FolderLinkShareSubtitleEmpty) :
                     LocaleController.getString(R.string.FolderLinkShareSubtitle)
@@ -2830,6 +2833,7 @@ public class FilterCreateActivity extends BaseFragment {
             super(context, Theme.key_windowBackgroundWhiteBlueHeader, 22, 15, false, resourceProvider);
 
             noTag = new TextView(getContext());
+            noTag.setTypeface(AndroidUtilities.regular());
             noTag.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             noTag.setTextColor(FilterCreateActivity.this.getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
             noTag.setText(LocaleController.getString(getUserConfig().isPremium() ? R.string.FolderTagNoColor : R.string.FolderTagNoColorPremium));

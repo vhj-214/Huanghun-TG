@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.DatePickerDialog;
 import android.os.Bundle;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -33,6 +34,8 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
@@ -58,6 +61,7 @@ import java.util.Locale;
 import java.util.List;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.HuanghunActiveZoneHelper;
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunExtensionHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunSignInHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunPrivacyFolderHelper;
@@ -153,9 +157,25 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
     private int privacyEndRow = -1;
 
     private int blockHeaderRow = -1;
+    private int blockBasicHeaderRow = -1;
+    private int blockKeywordHeaderRow = -1;
+    private int blockListHeaderRow = -1;
+    private int blockCategoryHeaderRow = -1;
+    private int blockDataHeaderRow = -1;
+    private int blockMasterRow = -1;
     private int blockNonContactsRow = -1;
     private int blockMutualGroupMessagesRow = -1;
     private int keywordsRow = -1;
+    private int blockDispositionRow = -1;
+    private int blockMatchModeRow = -1;
+    private int blockExcludeWordsRow = -1;
+    private int blockWhitelistContactsRow = -1;
+    private int blockWhitelistRow = -1;
+    private int blockBlacklistRow = -1;
+    private int blockBoxRow = -1;
+    private int blockCategoryRow = -1;
+    private int blockHiddenDialogsRow = -1;
+    private int blockImportExportRow = -1;
     private int blockNoticeRow = -1;
     private int blockEndRow = -1;
     private int comebackHeaderRow = -1;
@@ -247,12 +267,31 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         privacyNoticeRow = addExtensionRow(Section.PRIVACY, 59);
         privacyEndRow = addExtensionRow(Section.PRIVACY, 60);
 
+        // Blocking zone is grouped so the page reads top-down:
+        // basic switches -> keywords/disposition -> lists/box ->
+        // category lexicon/group hiding -> import/export.
         blockHeaderRow = addExtensionRow(Section.BLOCK, 61);
-        blockNonContactsRow = addExtensionRow(Section.BLOCK, 62);
-        blockMutualGroupMessagesRow = addExtensionRow(Section.BLOCK, 63);
-        keywordsRow = addExtensionRow(Section.BLOCK, 64);
-        blockNoticeRow = addExtensionRow(Section.BLOCK, 65);
-        blockEndRow = addExtensionRow(Section.BLOCK, 66);
+        blockBasicHeaderRow = addExtensionRow(Section.BLOCK, 62);
+        blockMasterRow = addExtensionRow(Section.BLOCK, 82);
+        blockNonContactsRow = addExtensionRow(Section.BLOCK, 63);
+        blockMutualGroupMessagesRow = addExtensionRow(Section.BLOCK, 64);
+        blockWhitelistContactsRow = addExtensionRow(Section.BLOCK, 65);
+        blockKeywordHeaderRow = addExtensionRow(Section.BLOCK, 66);
+        keywordsRow = addExtensionRow(Section.BLOCK, 67);
+        blockMatchModeRow = addExtensionRow(Section.BLOCK, 68);
+        blockExcludeWordsRow = addExtensionRow(Section.BLOCK, 69);
+        blockDispositionRow = addExtensionRow(Section.BLOCK, 70);
+        blockListHeaderRow = addExtensionRow(Section.BLOCK, 71);
+        blockBlacklistRow = addExtensionRow(Section.BLOCK, 72);
+        blockWhitelistRow = addExtensionRow(Section.BLOCK, 73);
+        blockBoxRow = addExtensionRow(Section.BLOCK, 74);
+        blockCategoryHeaderRow = addExtensionRow(Section.BLOCK, 75);
+        blockCategoryRow = addExtensionRow(Section.BLOCK, 76);
+        blockHiddenDialogsRow = addExtensionRow(Section.BLOCK, 77);
+        blockDataHeaderRow = addExtensionRow(Section.BLOCK, 78);
+        blockImportExportRow = addExtensionRow(Section.BLOCK, 79);
+        blockNoticeRow = addExtensionRow(Section.BLOCK, 80);
+        blockEndRow = addExtensionRow(Section.BLOCK, 81);
     }
 
     @Override
@@ -323,6 +362,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         if (position == builtinRoundVideoRow) return Boolean.toString(NekoConfig.huanghunBuiltinRoundVideo.Bool());
         if (position == builtinSquareVideoRow) return Boolean.toString(NekoConfig.huanghunBuiltinSquareVideo.Bool());
         if (position == videoToGifRow) return Boolean.toString(NekoConfig.huanghunVideoToGif.Bool());
+        if (position == blockMasterRow) return Boolean.toString(HuanghunBlockHelper.isMasterEnabled(currentAccount));
         if (position == blockNonContactsRow) return Boolean.toString(NekoConfig.huanghunBlockNonContacts.Bool());
         if (position == blockMutualGroupMessagesRow) return Boolean.toString(NekoConfig.huanghunBlockMutualGroupMessages.Bool());
         return null;
@@ -343,6 +383,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             else if (position == builtinRoundVideoRow) NekoConfig.huanghunBuiltinRoundVideo.setConfigBool(enabled);
             else if (position == builtinSquareVideoRow) NekoConfig.huanghunBuiltinSquareVideo.setConfigBool(enabled);
             else if (position == videoToGifRow) NekoConfig.huanghunVideoToGif.setConfigBool(enabled);
+            else if (position == blockMasterRow) HuanghunBlockHelper.setMasterEnabled(currentAccount, enabled);
             else if (position == blockNonContactsRow) NekoConfig.huanghunBlockNonContacts.setConfigBool(enabled);
             else if (position == blockMutualGroupMessagesRow) NekoConfig.huanghunBlockMutualGroupMessages.setConfigBool(enabled);
             else if (position == localStarsRow) LocalStarsHelper.setBalance(currentAccount, Math.max(0L, Long.parseLong(value)));
@@ -512,11 +553,20 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             showDeletePrivacyFolder();
             return;
         }
+        if (position == blockMasterRow) {
+            boolean enabled = !HuanghunBlockHelper.isMasterEnabled(currentAccount);
+            HuanghunBlockHelper.setMasterEnabled(currentAccount, enabled);
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(enabled);
+            }
+            return;
+        }
         if (position == blockNonContactsRow) {
             boolean enabled = NekoConfig.huanghunBlockNonContacts.toggleConfigBool();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(enabled);
             }
+            HuanghunBlockHelper.notifyChanged(currentAccount);
             return;
         }
         if (position == blockMutualGroupMessagesRow) {
@@ -524,11 +574,55 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(enabled);
             }
-            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.huanghunMutualGroupMessageBlockChanged);
+            HuanghunBlockHelper.notifyChanged(currentAccount);
             return;
         }
         if (position == keywordsRow) {
             showKeywordsDialog();
+            return;
+        }
+        if (position == blockDispositionRow) {
+            showBlockDispositionDialog();
+            return;
+        }
+        if (position == blockMatchModeRow) {
+            showBlockMatchModeDialog();
+            return;
+        }
+        if (position == blockExcludeWordsRow) {
+            showBlockExcludeWordsDialog();
+            return;
+        }
+        if (position == blockWhitelistContactsRow) {
+            boolean enabled = !HuanghunBlockHelper.isWhitelistContacts(currentAccount);
+            HuanghunBlockHelper.setWhitelistContacts(currentAccount, enabled);
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(enabled);
+            }
+            return;
+        }
+        if (position == blockWhitelistRow) {
+            showBlockWhitelistDialog();
+            return;
+        }
+        if (position == blockBlacklistRow) {
+            showBlockBlacklistDialog();
+            return;
+        }
+        if (position == blockBoxRow) {
+            showBlockBoxDialog();
+            return;
+        }
+        if (position == blockCategoryRow) {
+            showBlockCategoryDialog();
+            return;
+        }
+        if (position == blockHiddenDialogsRow) {
+            showBlockHiddenDialogsDialog();
+            return;
+        }
+        if (position == blockImportExportRow) {
+            showBlockImportExportDialog();
             return;
         }
 
@@ -980,6 +1074,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         container.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(4), AndroidUtilities.dp(24), 0);
 
         TextView description = new TextView(context);
+        description.setTypeface(AndroidUtilities.regular());
         description.setText(getString(R.string.HuanghunBlockKeywordsHint));
         description.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -999,15 +1094,531 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         container.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, AndroidUtilities.dp(180)));
 
         AlertDialog dialog = new AlertDialog.Builder(context, resourceProvider)
-                .setTitle(getString(R.string.HuanghunBlockKeywords))
+                .setTitle(getString(R.string.HuanghunBlockKeywords) + "（"
+                        + HuanghunBlockHelper.matchModeName(HuanghunBlockHelper.getMatchMode(currentAccount)) + "）")
                 .setView(container)
                 .setNegativeButton(getString(R.string.Cancel), null)
+                .setNeutralButton("复制全部", (d, which) -> copyToClipboard("黄昏关键词", input.getText().toString()))
                 .setPositiveButton(getString(R.string.HuanghunSaveKeywords), (d, which) -> {
-                    HuanghunExtensionHelper.setKeywords(input.getText().toString());
-                    notifyExistingRow(keywordsRow);
+                    boolean regex = HuanghunBlockHelper.getMatchMode(currentAccount) == HuanghunBlockHelper.MATCH_REGEX;
+                    HuanghunExtensionHelper.setKeywords(input.getText().toString(), regex);
+                    HuanghunBlockHelper.notifyChanged(currentAccount);
+                    notifyBlockRows();
+                    if (regex) {
+                        int invalid = HuanghunBlockHelper.countInvalidRegex(input.getText().toString());
+                        if (invalid > 0) {
+                            BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                                    "已保存，其中 " + invalid + " 条正则无效、不会命中").show();
+                        }
+                    }
                 })
                 .create();
         showDialog(dialog);
+    }
+
+    // ------------------------------------------------ Huanghun blocking zone UI
+
+    private void notifyBlockRows() {
+        notifyExistingRow(keywordsRow);
+        notifyExistingRow(blockDispositionRow);
+        notifyExistingRow(blockMatchModeRow);
+        notifyExistingRow(blockExcludeWordsRow);
+        notifyExistingRow(blockWhitelistContactsRow);
+        notifyExistingRow(blockWhitelistRow);
+        notifyExistingRow(blockBlacklistRow);
+        notifyExistingRow(blockBoxRow);
+        notifyExistingRow(blockCategoryRow);
+        notifyExistingRow(blockHiddenDialogsRow);
+        notifyExistingRow(blockImportExportRow);
+    }
+
+    private void showBlockInfo(String title, String message) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        showDialog(new AlertDialog.Builder(context, resourceProvider)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton(getString(R.string.OK), null)
+                .create());
+    }
+
+    private void showBlockItems(String title, String[] items, java.util.function.IntConsumer onClick) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        showDialog(new AlertDialog.Builder(context, resourceProvider)
+                .setTitle(title)
+                .setItems(items, (dialog, which) -> onClick.accept(which))
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .create());
+    }
+
+    private void copyToClipboard(String label, String text) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text));
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "已复制到剪贴板，可粘贴保存或导入。").show();
+        }
+    }
+
+    private String clipboardText() {
+        Context context = getParentActivity();
+        if (context == null) {
+            return "";
+        }
+        ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null && clipboard.hasPrimaryClip()
+                && clipboard.getPrimaryClip() != null
+                && clipboard.getPrimaryClip().getItemCount() > 0) {
+            CharSequence text = clipboard.getPrimaryClip().getItemAt(0).coerceToText(context);
+            return text == null ? "" : text.toString();
+        }
+        return "";
+    }
+
+    private void showBlockTextEdit(String title, String hint, String initial,
+                                   java.util.function.Consumer<String> onSave) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        LinearLayout container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(4), AndroidUtilities.dp(24), 0);
+        TextView description = new TextView(context);
+        description.setTypeface(AndroidUtilities.regular());
+        description.setText(hint);
+        description.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        container.addView(description, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+        EditTextBoldCursor input = new EditTextBoldCursor(context);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        input.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        input.setHintTextColor(getThemedColor(Theme.key_dialogTextHint));
+        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setSingleLine(false);
+        input.setMinLines(6);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setText(initial == null ? "" : initial);
+        input.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputField));
+        input.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        container.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, AndroidUtilities.dp(220)));
+        showDialog(new AlertDialog.Builder(context, resourceProvider)
+                .setTitle(title)
+                .setView(container)
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .setNeutralButton("复制全部", (dialog, which) -> copyToClipboard(title, input.getText().toString()))
+                .setPositiveButton("保存", (dialog, which) -> onSave.accept(input.getText().toString()))
+                .create());
+    }
+
+    private void showBlockDispositionDialog() {
+        String[] items = {
+                "仅隐藏（只藏本条，不进黑名单）",
+                "隐藏进屏蔽箱（默认，藏人并记录，可恢复）",
+                "删除消息（藏并删除命中消息，仅自己）",
+                "拉黑（藏人并调用官方拉黑）"
+        };
+        showBlockItems("命中处置（当前：" + HuanghunBlockHelper.dispositionName(
+                HuanghunBlockHelper.getDisposition(currentAccount)) + "）", items, which -> {
+            HuanghunBlockHelper.setDisposition(currentAccount, which);
+            notifyBlockRows();
+        });
+    }
+
+    private void showBlockMatchModeDialog() {
+        String[] items = {
+                "包含（消息包含关键词即命中）",
+                "精确（整条消息与关键词完全一致）",
+                "正则（每行一条表达式，关键词管理里编辑）"
+        };
+        showBlockItems("关键词匹配方式（当前：" + HuanghunBlockHelper.matchModeName(
+                HuanghunBlockHelper.getMatchMode(currentAccount)) + "）", items, which -> {
+            HuanghunBlockHelper.setMatchMode(currentAccount, which);
+            notifyBlockRows();
+        });
+    }
+
+    private void showBlockExcludeWordsDialog() {
+        showBlockTextEdit("排除词", "每行一个排除词。消息只要包含任一排除词，就不会被关键词/分类词命中。点“复制全部”可导出，粘贴文本后保存即导入。",
+                HuanghunBlockHelper.getExcludeWords(currentAccount), text -> {
+                    HuanghunBlockHelper.setExcludeWords(currentAccount, text);
+                    notifyBlockRows();
+                });
+    }
+
+    private String blockUserLabel(long userId) {
+        try {
+            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(userId);
+            if (user != null) {
+                String name = UserObject.getUserName(user);
+                String username = TextUtils.isEmpty(user.username) ? "" : " @" + user.username;
+                return name + username + "（ID " + userId + "）";
+            }
+        } catch (Throwable ignored) {
+        }
+        return "用户 ID " + userId;
+    }
+
+    private String blockDialogLabel(long dialogId) {
+        if (dialogId > 0) {
+            return blockUserLabel(dialogId);
+        }
+        try {
+            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+            if (chat != null && !TextUtils.isEmpty(chat.title)) {
+                return chat.title + "（ID " + dialogId + "）";
+            }
+        } catch (Throwable ignored) {
+        }
+        return "群/频道 ID " + dialogId;
+    }
+
+    private void showBlockAddIdDialog(String title, boolean negativeDialog,
+                                      java.util.function.LongConsumer onAdd) {
+        showBlockTextEdit(title, negativeDialog
+                        ? "输入群/频道会话 ID（负数，例如 -1001234567890），每行一个也可。"
+                        : "输入用户数字 ID，每行一个也可。也可以在屏蔽箱记录里直接恢复/加白/拉黑。",
+                "", text -> {
+                    int added = 0;
+                    for (String token : text.split("[^0-9\\-]+")) {
+                        if (TextUtils.isEmpty(token) || "-".equals(token)) {
+                            continue;
+                        }
+                        try {
+                            long id = Long.parseLong(token);
+                            if (id != 0) {
+                                onAdd.accept(id);
+                                added++;
+                            }
+                        } catch (NumberFormatException ignored) {
+                        }
+                    }
+                    notifyBlockRows();
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                            added > 0 ? "已添加 " + added + " 个" : "未识别到有效 ID").show();
+                });
+    }
+
+    private void showBlockWhitelistDialog() {
+        ArrayList<Long> ids = new ArrayList<>(HuanghunBlockHelper.getWhitelist(currentAccount));
+        String[] items = new String[ids.size() + 1];
+        items[0] = "＋ 添加白名单用户（输入 ID）";
+        for (int i = 0; i < ids.size(); i++) {
+            items[i + 1] = blockUserLabel(ids.get(i));
+        }
+        showBlockItems("白名单用户（完全豁免）", items, which -> {
+            if (which == 0) {
+                showBlockAddIdDialog("添加白名单用户", false,
+                        id -> HuanghunBlockHelper.addToWhitelist(currentAccount, Math.abs(id)));
+                return;
+            }
+            long userId = ids.get(which - 1);
+            showBlockItems(blockUserLabel(userId), new String[]{"移出白名单", "改为加入本地黑名单"}, action -> {
+                if (action == 0) {
+                    HuanghunBlockHelper.removeFromWhitelist(currentAccount, userId);
+                } else {
+                    HuanghunBlockHelper.addToBlacklist(currentAccount, userId);
+                }
+                notifyBlockRows();
+            });
+        });
+    }
+
+    private void showBlockBlacklistDialog() {
+        ArrayList<Long> ids = new ArrayList<>(HuanghunBlockHelper.getBlacklist(currentAccount));
+        String[] items = new String[ids.size() + 1];
+        items[0] = "＋ 手动屏蔽用户（输入 ID）";
+        for (int i = 0; i < ids.size(); i++) {
+            items[i + 1] = blockUserLabel(ids.get(i));
+        }
+        showBlockItems("本地黑名单（当前账号全部会话不可见）", items, which -> {
+            if (which == 0) {
+                showBlockAddIdDialog("手动屏蔽用户", false,
+                        id -> HuanghunBlockHelper.addToBlacklist(currentAccount, Math.abs(id)));
+                return;
+            }
+            long userId = ids.get(which - 1);
+            showBlockItems(blockUserLabel(userId),
+                    new String[]{"恢复（移出黑名单）", "恢复并加白名单", "官方拉黑"}, action -> {
+                        if (action == 0) {
+                            HuanghunBlockHelper.removeFromBlacklist(currentAccount, userId);
+                        } else if (action == 1) {
+                            HuanghunBlockHelper.addToWhitelist(currentAccount, userId);
+                        } else {
+                            MessagesController.getInstance(currentAccount).blockPeer(userId);
+                            BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "已调用官方拉黑").show();
+                        }
+                        notifyBlockRows();
+                    });
+        });
+    }
+
+    private String formatBlockTime(long millis) {
+        if (millis <= 0) {
+            return "未知";
+        }
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(new Date(millis));
+    }
+
+    private String blockRecordSummary(HuanghunBlockHelper.Record record) {
+        String name = TextUtils.isEmpty(record.senderName) ? blockUserLabel(record.senderId) : record.senderName;
+        return name + " · " + record.categoryName + "「" + record.keyword + "」· "
+                + formatBlockTime(record.lastHitAt) + " · 命中" + record.hitCount + "次";
+    }
+
+    private void showBlockBoxDialog() {
+        List<HuanghunBlockHelper.Record> records = HuanghunBlockHelper.getRecords(currentAccount);
+        String[] items = new String[records.size() + 4];
+        items[0] = "统计：" + HuanghunBlockHelper.statisticsText(currentAccount).replace('\n', '；');
+        items[1] = "全部恢复（清空本地黑名单与隐藏群/频道）";
+        items[2] = "全部官方拉黑（记录中的用户）";
+        items[3] = "清空命中记录（不解除屏蔽）";
+        for (int i = 0; i < records.size(); i++) {
+            items[i + 4] = blockRecordSummary(records.get(i));
+        }
+        showBlockItems("屏蔽箱", items, which -> {
+            if (which == 0) {
+                showBlockInfo("屏蔽统计", HuanghunBlockHelper.statisticsText(currentAccount));
+            } else if (which == 1) {
+                HuanghunBlockHelper.restoreAll(currentAccount);
+                notifyBlockRows();
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "已全部恢复").show();
+            } else if (which == 2) {
+                int count = HuanghunBlockHelper.blockAllRecorded(currentAccount);
+                notifyBlockRows();
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "已官方拉黑 " + count + " 人").show();
+            } else if (which == 3) {
+                HuanghunBlockHelper.clearRecords(currentAccount);
+                notifyBlockRows();
+            } else {
+                showBlockRecordDetail(records.get(which - 4));
+            }
+        });
+    }
+
+    private void showBlockRecordDetail(HuanghunBlockHelper.Record record) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        String object = record.senderId > 0 ? blockUserLabel(record.senderId)
+                : blockDialogLabel(record.senderId);
+        String message = "对象：" + object + "\n"
+                + "所在会话：" + (TextUtils.isEmpty(record.dialogName)
+                        ? blockDialogLabel(record.dialogId) : record.dialogName)
+                + "（" + record.dialogKind + "，ID " + record.dialogId + "）\n"
+                + "进群时间：" + (record.joinedAt > 0
+                        ? formatBlockTime(record.joinedAt * 1000L) : "未知（本机未加载到成员资料）") + "\n"
+                + "首次命中：" + formatBlockTime(record.firstHitAt) + "\n"
+                + "屏蔽时间：" + (record.blockedAt > 0 ? formatBlockTime(record.blockedAt) : "未加入黑名单（仅隐藏/删除）") + "\n"
+                + "最近命中：" + formatBlockTime(record.lastHitAt) + "，累计 " + record.hitCount + " 次\n"
+                + "命中分类：" + record.categoryName + "\n"
+                + "命中关键词：" + record.keyword + "\n"
+                + "处置方式：" + HuanghunBlockHelper.dispositionName(record.disposition) + "\n"
+                + "判定依据：" + blockRecordBasis(record) + "\n"
+                + "原消息：" + (TextUtils.isEmpty(record.text) ? "（无文本）" : record.text);
+        showDialog(new AlertDialog.Builder(context, resourceProvider)
+                .setTitle("屏蔽详情")
+                .setMessage(message)
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .setNeutralButton("更多操作", (dialog, which) -> showBlockRecordActions(record))
+                .setPositiveButton("恢复并加白", (dialog, which) -> {
+                    if (record.senderId > 0) {
+                        HuanghunBlockHelper.addToWhitelist(currentAccount, record.senderId);
+                    }
+                    if (record.dialogId < 0) {
+                        HuanghunBlockHelper.whitelistDialog(currentAccount, record.dialogId);
+                    }
+                    notifyBlockRows();
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "已恢复并加入白名单").show();
+                })
+                .create());
+    }
+
+    private String blockRecordBasis(HuanghunBlockHelper.Record record) {
+        if (record.dialogId >= 0) {
+            return "私聊命中" + record.categoryName + "词「" + record.keyword + "」，只屏蔽该用户";
+        }
+        HuanghunBlockHelper.DialogScore score =
+                HuanghunBlockHelper.dialogCategoryScore(currentAccount, record.dialogId);
+        String groupPart = score.score > 0
+                ? "整群评分 " + score.score + "/" + HuanghunBlockHelper.CATEGORY_DIALOG_SCORE_THRESHOLD
+                        + "（" + score.categoryName + "：" + score.detail + "）"
+                : "整群评分 0，未达整群隐藏阈值";
+        if (record.senderId > 0) {
+            return "成员命中" + record.categoryName + "词「" + record.keyword
+                    + "」，只屏蔽该成员；" + groupPart;
+        }
+        return "群主/频道导向命中" + record.categoryName + "词「" + record.keyword + "」；" + groupPart;
+    }
+
+    private void showBlockRecordActions(HuanghunBlockHelper.Record record) {
+        showBlockItems("屏蔽箱操作", new String[]{
+                "恢复（移出黑名单/解除整群隐藏）",
+                "恢复并加白名单",
+                "官方拉黑该用户",
+                "删除这条记录"
+        }, which -> {
+            if (which == 0) {
+                if (record.senderId > 0) {
+                    HuanghunBlockHelper.removeFromBlacklist(currentAccount, record.senderId);
+                }
+                if (record.dialogId < 0) {
+                    HuanghunBlockHelper.restoreDialog(currentAccount, record.dialogId);
+                }
+            } else if (which == 1) {
+                if (record.senderId > 0) {
+                    HuanghunBlockHelper.addToWhitelist(currentAccount, record.senderId);
+                }
+                if (record.dialogId < 0) {
+                    HuanghunBlockHelper.whitelistDialog(currentAccount, record.dialogId);
+                }
+            } else if (which == 2) {
+                if (record.senderId > 0) {
+                    HuanghunBlockHelper.addToBlacklist(currentAccount, record.senderId);
+                    MessagesController.getInstance(currentAccount).blockPeer(record.senderId);
+                }
+            } else {
+                HuanghunBlockHelper.removeRecord(currentAccount, record.key);
+            }
+            notifyBlockRows();
+        });
+    }
+
+    private void showBlockCategoryDialog() {
+        String[] items = new String[HuanghunBlockHelper.CATEGORIES.size()];
+        for (int i = 0; i < items.length; i++) {
+            HuanghunBlockHelper.Category category = HuanghunBlockHelper.CATEGORIES.get(i);
+            int words = HuanghunBlockHelper.parseWordLines(
+                    HuanghunBlockHelper.getCategoryWords(currentAccount, category.id)).size();
+            int disposition = HuanghunBlockHelper.getCategoryDisposition(currentAccount, category.id);
+            items[i] = category.name + "：" + (HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id) ? "开" : "关")
+                    + " · " + words + " 词 · 处置 " + (disposition < 0 ? "跟随全局"
+                    : HuanghunBlockHelper.dispositionName(disposition));
+        }
+        showBlockItems("分类词库（群名/简介命中才整群隐藏，单个引流者只屏蔽人）", items, which -> {
+            HuanghunBlockHelper.Category category = HuanghunBlockHelper.CATEGORIES.get(which);
+            boolean enabled = HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id);
+            showBlockItems(category.name + "分类", new String[]{
+                    enabled ? "关闭该分类" : "开启该分类",
+                    "设置该分类处置",
+                    "编辑词表（可粘贴导入）",
+                    "复制导出该类词表",
+                    "恢复内置词表"
+            }, action -> {
+                if (action == 0) {
+                    HuanghunBlockHelper.setCategoryEnabled(currentAccount, category.id, !enabled);
+                    notifyBlockRows();
+                } else if (action == 1) {
+                    showBlockItems(category.name + "处置", new String[]{
+                            "跟随全局", "仅隐藏", "隐藏进屏蔽箱", "删除消息", "拉黑"
+                    }, choice -> {
+                        HuanghunBlockHelper.setCategoryDisposition(currentAccount, category.id,
+                                choice == 0 ? -1 : choice - 1);
+                        notifyBlockRows();
+                    });
+                } else if (action == 2) {
+                    showBlockTextEdit(category.name + "词表",
+                            "每行一个词，包含即命中。粘贴文本保存即导入；点“复制全部”导出。普通群个别成员命中只屏蔽其本人，不会整群隐藏。",
+                            HuanghunBlockHelper.getCategoryWords(currentAccount, category.id), text -> {
+                                HuanghunBlockHelper.setCategoryWords(currentAccount, category.id, text);
+                                notifyBlockRows();
+                            });
+                } else if (action == 3) {
+                    copyToClipboard(category.name + "词表",
+                            HuanghunBlockHelper.getCategoryWords(currentAccount, category.id));
+                } else {
+                    HuanghunBlockHelper.resetCategoryWords(currentAccount, category.id);
+                    notifyBlockRows();
+                }
+            });
+        });
+    }
+
+    private void showBlockHiddenDialogsDialog() {
+        ArrayList<Long> hidden = new ArrayList<>(HuanghunBlockHelper.getHiddenDialogs(currentAccount));
+        ArrayList<Long> whitelist = new ArrayList<>(HuanghunBlockHelper.getDialogWhitelist(currentAccount));
+        String[] items = new String[hidden.size() + whitelist.size() + 1];
+        items[0] = "＋ 手动隐藏群/频道（输入会话 ID）";
+        for (int i = 0; i < hidden.size(); i++) {
+            HuanghunBlockHelper.DialogScore score = HuanghunBlockHelper.dialogCategoryScore(currentAccount, hidden.get(i));
+            items[i + 1] = "已隐藏：" + blockDialogLabel(hidden.get(i))
+                    + (score.score > 0 ? "（" + score.categoryName + "评分 " + score.score + "）" : "（手动隐藏）");
+        }
+        for (int i = 0; i < whitelist.size(); i++) {
+            items[hidden.size() + 1 + i] = "群白名单：" + blockDialogLabel(whitelist.get(i));
+        }
+        showBlockItems("已隐藏群/频道与群白名单", items, which -> {
+            if (which == 0) {
+                showBlockAddIdDialog("手动隐藏群/频道", true, id -> {
+                    long dialogId = id > 0 ? -id : id;
+                    HuanghunBlockHelper.hideDialog(currentAccount, dialogId);
+                });
+                return;
+            }
+            if (which <= hidden.size()) {
+                long dialogId = hidden.get(which - 1);
+                showBlockItems(blockDialogLabel(dialogId),
+                        new String[]{"恢复显示", "恢复并加入群白名单（不再自动隐藏）"}, action -> {
+                            if (action == 0) {
+                                HuanghunBlockHelper.restoreDialog(currentAccount, dialogId);
+                            } else {
+                                HuanghunBlockHelper.whitelistDialog(currentAccount, dialogId);
+                            }
+                            notifyBlockRows();
+                        });
+            } else {
+                long dialogId = whitelist.get(which - hidden.size() - 1);
+                showBlockItems(blockDialogLabel(dialogId),
+                        new String[]{"移出群白名单", "改为隐藏该群/频道"}, action -> {
+                            if (action == 0) {
+                                HuanghunBlockHelper.removeDialogWhitelist(currentAccount, dialogId);
+                            } else {
+                                HuanghunBlockHelper.hideDialog(currentAccount, dialogId);
+                            }
+                            notifyBlockRows();
+                        });
+            }
+        });
+    }
+
+    private void showBlockImportExportDialog() {
+        showBlockItems("屏蔽配置导入导出", new String[]{
+                "复制导出文本到剪贴板",
+                "从剪贴板导入",
+                "粘贴文本导入",
+                "查看导出文本"
+        }, which -> {
+            if (which == 0) {
+                copyToClipboard("黄昏屏蔽配置", HuanghunBlockHelper.exportText(currentAccount));
+            } else if (which == 1) {
+                String text = clipboardText();
+                if (TextUtils.isEmpty(text)) {
+                    showBlockInfo("导入失败", "剪贴板为空，请先复制导出的屏蔽配置文本。");
+                } else {
+                    showBlockInfo("导入结果", HuanghunBlockHelper.importText(currentAccount, text));
+                    notifyBlockRows();
+                }
+            } else if (which == 2) {
+                showBlockTextEdit("粘贴文本导入", "粘贴此前导出的黄昏屏蔽配置全文，保存即导入（黑白名单、分类词表、处置与匹配方式）。",
+                        "", text -> {
+                            showBlockInfo("导入结果", HuanghunBlockHelper.importText(currentAccount, text));
+                            notifyBlockRows();
+                        });
+            } else {
+                showBlockTextEdit("导出文本", "可全选复制保存；点“复制全部”直接复制。保存不会修改配置。",
+                        HuanghunBlockHelper.exportText(currentAccount), text -> {
+                        });
+            }
+        });
     }
 
     private void showCreatePrivacyFolderDialog() {
@@ -1246,6 +1857,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         titleView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         hero.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 4));
         TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setText(subtitle);
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         subtitleView.setLineSpacing(AndroidUtilities.dp(2), 1f);
@@ -1265,6 +1877,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
 
     private TextView privacyHint(Context context) {
         TextView hint = new TextView(context);
+        hint.setTypeface(AndroidUtilities.regular());
         hint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         hint.setLineSpacing(AndroidUtilities.dp(2), 1f);
         hint.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
@@ -1434,7 +2047,17 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             int type = holder.getItemViewType();
             if (type == TYPE_HEADER) {
                 HeaderCell cell = (HeaderCell) holder.itemView;
-                String headerText = position == comebackHeaderRow
+                String headerText = position == blockBasicHeaderRow
+                        ? "基础开关"
+                        : (position == blockKeywordHeaderRow
+                        ? "关键词与处置"
+                        : (position == blockListHeaderRow
+                        ? "名单与屏蔽箱"
+                        : (position == blockCategoryHeaderRow
+                        ? "分类词库与群屏蔽"
+                        : (position == blockDataHeaderRow
+                        ? "数据导入导出"
+                        : (position == comebackHeaderRow
                         ? "回怼系统专区"
                         : (position == specialAttentionHeaderRow
                         ? "特别关心通知专区"
@@ -1448,7 +2071,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                         ? "视频专区"
                         : (position == privacyHeaderRow
                         ? "隐私专区"
-                        : (position == blockHeaderRow ? getString(R.string.HuanghunBlockZone) : getString(R.string.HuanghunCleanupZone))))))));
+                        : (position == blockHeaderRow ? getString(R.string.HuanghunBlockZone) : getString(R.string.HuanghunCleanupZone)))))))))))));
                 cell.setText(headerText);
             } else if (type == TYPE_SETTINGS) {
                 TextSettingsCell cell = (TextSettingsCell) holder.itemView;
@@ -1512,7 +2135,30 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                     cell.setTextColor(getThemedColor(Theme.key_text_RedRegular));
                     cell.setText("删除当前隐私文件夹", false);
                 } else if (position == keywordsRow) {
-                    cell.setTextAndValue(getString(R.string.HuanghunBlockKeywords), LocaleController.formatString(R.string.HuanghunBlockKeywordsCount, HuanghunExtensionHelper.getKeywordCount()), false);
+                    cell.setTextAndValue(getString(R.string.HuanghunBlockKeywords), LocaleController.formatString(R.string.HuanghunBlockKeywordsCount, HuanghunExtensionHelper.getKeywordCount()), true);
+                } else if (position == blockDispositionRow) {
+                    cell.setTextAndValue("命中处置", HuanghunBlockHelper.dispositionName(HuanghunBlockHelper.getDisposition(currentAccount)) + "（默认不直接拉黑）", true);
+                } else if (position == blockMatchModeRow) {
+                    cell.setTextAndValue("关键词匹配方式", HuanghunBlockHelper.matchModeName(HuanghunBlockHelper.getMatchMode(currentAccount)), true);
+                } else if (position == blockExcludeWordsRow) {
+                    int count = HuanghunBlockHelper.parseWordLines(HuanghunBlockHelper.getExcludeWords(currentAccount)).size();
+                    cell.setTextAndValue("排除词", count == 0 ? "未设定" : "已设定 " + count + " 个", true);
+                } else if (position == blockWhitelistRow) {
+                    cell.setTextAndValue("白名单用户", HuanghunBlockHelper.getWhitelist(currentAccount).size() + " 人", true);
+                } else if (position == blockBlacklistRow) {
+                    cell.setTextAndValue("本地黑名单", HuanghunBlockHelper.getBlacklist(currentAccount).size() + " 人（按账号隔离）", true);
+                } else if (position == blockBoxRow) {
+                    cell.setTextAndValue("屏蔽箱", HuanghunBlockHelper.getRecords(currentAccount).size() + " 条命中记录", true);
+                } else if (position == blockCategoryRow) {
+                    int enabled = 0;
+                    for (HuanghunBlockHelper.Category category : HuanghunBlockHelper.CATEGORIES) {
+                        if (HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id)) enabled++;
+                    }
+                    cell.setTextAndValue("分类词库", "已开启 " + enabled + "/" + HuanghunBlockHelper.CATEGORIES.size() + " 类", true);
+                } else if (position == blockHiddenDialogsRow) {
+                    cell.setTextAndValue("已隐藏群/频道", HuanghunBlockHelper.getHiddenDialogs(currentAccount).size() + " 个，可恢复/加白", true);
+                } else if (position == blockImportExportRow) {
+                    cell.setTextAndValue("导入导出", "剪贴板 / 文本", false);
                 }
             } else if (type == TYPE_CHECK) {
                 TextCheckCell cell = (TextCheckCell) holder.itemView;
@@ -1540,10 +2186,14 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                     cell.setTextAndCheck("方形视频", NekoConfig.huanghunBuiltinSquareVideo.Bool(), true);
                 } else if (position == videoToGifRow) {
                     cell.setTextAndCheck("视频转 GIF（无声）", NekoConfig.huanghunVideoToGif.Bool(), true);
+                } else if (position == blockMasterRow) {
+                    cell.setTextAndCheck("消息屏蔽（总开关）", HuanghunBlockHelper.isMasterEnabled(currentAccount), true);
                 } else if (position == blockNonContactsRow) {
                     cell.setTextAndCheck(getString(R.string.HuanghunBlockNonContacts), NekoConfig.huanghunBlockNonContacts.Bool(), true);
+                } else if (position == blockWhitelistContactsRow) {
+                    cell.setTextAndCheck("联系人白名单豁免", HuanghunBlockHelper.isWhitelistContacts(currentAccount), true);
                 } else {
-                    cell.setTextAndCheck("屏蔽共同群所有消息", NekoConfig.huanghunBlockMutualGroupMessages.Bool(), true);
+                    cell.setTextAndCheck("屏蔽共同群所有消息（官方黑名单联动）", NekoConfig.huanghunBlockMutualGroupMessages.Bool(), true);
                 }
             } else if (type == TYPE_INFO_PRIVACY) {
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
@@ -1564,10 +2214,10 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
 
         @Override
         public int getItemViewType(int position) {
-            if (position == comebackHeaderRow || position == specialAttentionHeaderRow || position == signInHeaderRow || position == activeHeaderRow || position == localHeaderRow || position == videoHeaderRow || position == cleanupHeaderRow || position == privacyHeaderRow || position == blockHeaderRow) {
+            if (position == comebackHeaderRow || position == specialAttentionHeaderRow || position == signInHeaderRow || position == activeHeaderRow || position == localHeaderRow || position == videoHeaderRow || position == cleanupHeaderRow || position == privacyHeaderRow || position == blockHeaderRow || position == blockBasicHeaderRow || position == blockKeywordHeaderRow || position == blockListHeaderRow || position == blockCategoryHeaderRow || position == blockDataHeaderRow) {
                 return TYPE_HEADER;
             }
-            if (position == specialAttentionEnabledRow || position == signInEnabledRow || position == activeEnabledRow || position == localEditMessageRow || position == localEditTimeRow || position == localEditAvatarRow || position == localEditBioRow || position == builtinCameraRow || position == builtinVideoSoundRow || position == builtinRoundVideoRow || position == builtinSquareVideoRow || position == videoToGifRow || position == blockNonContactsRow || position == blockMutualGroupMessagesRow) {
+            if (position == specialAttentionEnabledRow || position == signInEnabledRow || position == activeEnabledRow || position == localEditMessageRow || position == localEditTimeRow || position == localEditAvatarRow || position == localEditBioRow || position == builtinCameraRow || position == builtinVideoSoundRow || position == builtinRoundVideoRow || position == builtinSquareVideoRow || position == videoToGifRow || position == blockMasterRow || position == blockNonContactsRow || position == blockMutualGroupMessagesRow || position == blockWhitelistContactsRow) {
                 return TYPE_CHECK;
             }
             if (position == comebackNoticeRow || position == specialAttentionNoticeRow || position == signInNoticeRow || position == activeNoticeRow || position == localNoticeRow || position == videoNoticeRow || position == cleanupNoticeRow || position == privacyNoticeRow || position == blockNoticeRow) {
@@ -1617,6 +2267,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         container.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(10), AndroidUtilities.dp(24), 0);
 
         TextView modeTitle = new TextView(context);
+        modeTitle.setTypeface(AndroidUtilities.regular());
         modeTitle.setText("请选择删除模式：");
         modeTitle.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         container.addView(modeTitle);
@@ -1635,6 +2286,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         container.addView(modeGroup);
 
         TextView dateTitle = new TextView(context);
+        dateTitle.setTypeface(AndroidUtilities.regular());
         dateTitle.setText("\n请输入日期（格式 YYYY-MM-DD）：");
         dateTitle.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         container.addView(dateTitle);
@@ -1667,6 +2319,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         container.addView(dateLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 12));
 
         TextView scopeTitle = new TextView(context);
+        scopeTitle.setTypeface(AndroidUtilities.regular());
         scopeTitle.setText("\n请选择清理范围：");
         scopeTitle.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         container.addView(scopeTitle);

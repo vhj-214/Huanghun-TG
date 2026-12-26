@@ -74,6 +74,8 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.FilteredSearchView;
 
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -295,6 +297,18 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private boolean filter(Object obj) {
+        // Huanghun blocking: hidden users/groups/channels leave search too
+        // (the block-management picker keeps them so they can be unblocked).
+        if (dialogsType != DialogsActivity.DIALOGS_TYPE_BLOCK) {
+            if (obj instanceof TLRPC.User
+                    && HuanghunBlockHelper.isHiddenDialog(currentAccount, ((TLRPC.User) obj).id)) {
+                return false;
+            }
+            if (obj instanceof TLRPC.Chat
+                    && HuanghunBlockHelper.isHiddenDialog(currentAccount, -((TLRPC.Chat) obj).id)) {
+                return false;
+            }
+        }
         if (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT) {
             return true;
         }
@@ -431,12 +445,18 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         searchForumResultMessages.clear();
         searchResultMessages.clear();
         for (MessageObject message : rawForumResultMessages) {
+            if (HuanghunBlockHelper.isHiddenMessage(currentAccount, message)) {
+                continue;
+            }
             if (filter.accept(message.getDialogId(), MessageObject.getPeerId(message.messageOwner.from_id),
                     message.getId(), message.messageOwner.message, currentMessagesQuery)) {
                 searchForumResultMessages.add(message);
             }
         }
         for (MessageObject message : rawResultMessages) {
+            if (HuanghunBlockHelper.isHiddenMessage(currentAccount, message)) {
+                continue;
+            }
             if (filter.accept(message.getDialogId(), MessageObject.getPeerId(message.messageOwner.from_id),
                     message.getId(), message.messageOwner.message, currentMessagesQuery)) {
                 searchResultMessages.add(message);
@@ -2609,6 +2629,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 8, 0, 9));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             textView.setText(LocaleController.formatString(R.string.SearchMessagesFilterEmptyText, ""));
@@ -2616,6 +2637,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 14));
 
             TextView button = new TextView(context);
+            button.setTypeface(AndroidUtilities.regular());
             button.setPadding(dp(12), dp(4), dp(12), dp(4));
             button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             button.setText(LocaleController.getString(R.string.SearchMessagesFilterEmptySearchAll));

@@ -32,6 +32,7 @@ public class TextPriceCell extends FrameLayout {
         setWillNotDraw(false);
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setLines(1);
         textView.setMaxLines(1);
@@ -90,8 +91,8 @@ public class TextPriceCell extends FrameLayout {
             setTag(Theme.key_windowBackgroundWhiteGrayText2);
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
             valueTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
-            textView.setTypeface(Typeface.DEFAULT);
-            valueTextView.setTypeface(Typeface.DEFAULT);
+            textView.setTypeface(AndroidUtilities.regular());
+            valueTextView.setTypeface(AndroidUtilities.regular());
         }
         requestLayout();
     }

@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.messenger.AndroidUtilities;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -35,6 +37,7 @@ public class FadingTextViewLayout extends FrameLayout {
         super(context);
         for (int i = 0; i < 2 + (hasStaticChars ? 1 : 0); i++) {
             final TextView textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             onTextViewCreated(textView);
             addView(textView);
             if (i == 0) {

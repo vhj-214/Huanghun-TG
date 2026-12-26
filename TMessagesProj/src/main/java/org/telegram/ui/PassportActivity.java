@@ -453,6 +453,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
             int padding = currentActivityType == TYPE_MANAGE ? 21 : 51;
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setLines(1);
@@ -463,6 +464,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
             addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? padding : 21), 10, (LocaleController.isRTL ? 21 : padding), 0));
 
             valueTextView = new TextView(context);
+            valueTextView.setTypeface(AndroidUtilities.regular());
             valueTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
             valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
@@ -535,6 +537,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
             addView(imageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 21, 8, 21, 0));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textView.setLines(1);
@@ -545,6 +548,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
             addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 21 : 81), 10, (LocaleController.isRTL ? 81 : 21), 0));
 
             valueTextView = new TextView(context);
+            valueTextView.setTypeface(AndroidUtilities.regular());
             valueTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
             valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
@@ -1551,6 +1555,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
         linearLayout2.addView(noPasswordImageView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 13, 0, 0));
 
         noPasswordTextView = new TextView(context);
+        noPasswordTextView.setTypeface(AndroidUtilities.regular());
         noPasswordTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         noPasswordTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         noPasswordTextView.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(10), AndroidUtilities.dp(21), AndroidUtilities.dp(17));
@@ -1592,7 +1597,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
             inputFields[a].setLines(1);
             inputFields[a].setSingleLine(true);
             inputFields[a].setTransformationMethod(PasswordTransformationMethod.getInstance());
-            inputFields[a].setTypeface(Typeface.DEFAULT);
+            inputFields[a].setTypeface(AndroidUtilities.regular());
             inputFields[a].setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             inputFields[a].setPadding(0, 0, 0, AndroidUtilities.dp(6));
             inputFields[a].setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
@@ -1629,6 +1634,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
         linearLayout2.addView(passwordInfoRequestTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         passwordForgotButton = new TextView(context);
+        passwordForgotButton.setTypeface(AndroidUtilities.regular());
         passwordForgotButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
         passwordForgotButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         passwordForgotButton.setText(LocaleController.getString(R.string.ForgotPassword));
@@ -2511,6 +2517,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
         emptyLayout.addView(emptyTextView1, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 16, 0, 0));
 
         emptyTextView2 = new TextView(context);
+        emptyTextView2.setTypeface(AndroidUtilities.regular());
         emptyTextView2.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
         emptyTextView2.setGravity(Gravity.CENTER);
         emptyTextView2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -2904,6 +2911,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
 
             if (a == FIELD_PHONECODE) {
                 plusTextView = new TextView(context);
+                plusTextView.setTypeface(AndroidUtilities.regular());
                 plusTextView.setText("+");
                 plusTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                 plusTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -7266,6 +7274,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
             setOrientation(VERTICAL);
 
             confirmTextView = new TextView(context);
+            confirmTextView.setTypeface(AndroidUtilities.regular());
             confirmTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);

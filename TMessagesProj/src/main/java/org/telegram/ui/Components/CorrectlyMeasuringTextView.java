@@ -8,6 +8,7 @@ public class CorrectlyMeasuringTextView extends TextView {
 
     public CorrectlyMeasuringTextView(Context context) {
         super(context);
+        setTypeface(org.telegram.messenger.AndroidUtilities.regular());
     }
 
     public void onMeasure(int wms, int hms) {

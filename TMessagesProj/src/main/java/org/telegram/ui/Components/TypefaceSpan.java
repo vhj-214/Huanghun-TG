@@ -16,25 +16,31 @@ import android.text.style.MetricAffectingSpan;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
+
 public class TypefaceSpan extends MetricAffectingSpan {
 
     private Typeface typeface;
+    private boolean mono;
     private int textSize;
     private int color;
     private int colorKey = -1;
     Theme.ResourcesProvider resourcesProvider;
 
     public TypefaceSpan(Typeface tf) {
-        typeface = tf;
+        mono = tf == Typeface.MONOSPACE;
+        typeface = TypefaceHelper.resolve(tf);
     }
 
     public TypefaceSpan(Typeface tf, int size) {
-        typeface = tf;
+        mono = tf == Typeface.MONOSPACE;
+        typeface = TypefaceHelper.resolve(tf);
         textSize = size;
     }
 
     public TypefaceSpan(Typeface tf, int size, int textColor) {
-        typeface = tf;
+        mono = tf == Typeface.MONOSPACE;
+        typeface = TypefaceHelper.resolve(tf);
         if (size > 0) {
             textSize = size;
         }
@@ -42,7 +48,8 @@ public class TypefaceSpan extends MetricAffectingSpan {
     }
 
     public TypefaceSpan(Typeface tf, int size, int colorKey, Theme.ResourcesProvider resourcesProvider) {
-        typeface = tf;
+        mono = tf == Typeface.MONOSPACE;
+        typeface = TypefaceHelper.resolve(tf);
         if (size > 0) {
             textSize = size;
         }
@@ -60,7 +67,7 @@ public class TypefaceSpan extends MetricAffectingSpan {
     }
 
     public boolean isMono() {
-        return typeface == Typeface.MONOSPACE;
+        return mono;
     }
 
     public boolean isBold() {

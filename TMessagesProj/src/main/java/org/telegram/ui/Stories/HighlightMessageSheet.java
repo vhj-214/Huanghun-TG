@@ -320,6 +320,7 @@ public class HighlightMessageSheet {
             layout.addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 20, 0, 0, 0, 1.66f));
 
             subtitleTextView = new TextView(context);
+            subtitleTextView.setTypeface(AndroidUtilities.regular());
             subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             subtitleTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
             subtitleTextView.setGravity(Gravity.CENTER);

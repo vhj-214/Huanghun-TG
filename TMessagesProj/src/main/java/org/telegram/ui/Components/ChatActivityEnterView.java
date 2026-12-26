@@ -192,6 +192,7 @@ import org.telegram.ui.Components.Premium.boosts.BoostRepository;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProviderThemed;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.Components.chat.SendButtonBlockedByTypingView;
 import org.telegram.ui.Components.chat.layouts.ChatActivitySideControlsButtonsLayout;
 import org.telegram.ui.Components.inset.WindowInsetsInAppController;
@@ -748,6 +749,11 @@ public class ChatActivityEnterView extends FrameLayout implements
     private LinearLayout attachLayout;
     private ViewPropertyAnimator attachButtonAnimator;
     private ImageView attachButton;
+    // Apple (iOS) bottom bar, read once at creation like ChatActivity's segment drawables:
+    // [attach circle] [emoji + text + in-capsule buttons] [voice/send circle].
+    // Toggling the switch applies on the next chat open, same as the glass material.
+    private final boolean appleStyle = BlurredBackgroundProviderImpl.isAppleStyleEnabled();
+    private boolean appleSegmentsSuspended = true;
     private AiButtonDrawable aiButtonIcon;
     private ImageView aiButton;
     private ImageView richButton;
@@ -4107,7 +4113,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         };
         frameLayout.setClipChildren(false);
-        textFieldContainer.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 0, 0, DEFAULT_HEIGHT, 0));
+        textFieldContainer.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM,
+            appleStyle && isChat ? org.telegram.ui.Components.chat.ChatInputViewsContainer.APPLE_CAPSULE_INSET : 0, 0,
+            appleStyle && isChat ? org.telegram.ui.Components.chat.ChatInputViewsContainer.APPLE_CAPSULE_INSET : DEFAULT_HEIGHT, 0));
 
         emojiButton = new ChatActivityEnterViewAnimatedIconView(context) {
             @Override
@@ -4234,7 +4242,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             attachLayout.setOrientation(LinearLayout.HORIZONTAL);
             attachLayout.setEnabled(false);
             attachLayout.setClipChildren(false);
-            messageEditTextContainer.addView(attachLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, DEFAULT_HEIGHT, 0));
+            messageEditTextContainer.addView(attachLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, appleStyle ? 2 : DEFAULT_HEIGHT, 0));
 
             if (chatMode != ChatActivity.MODE_WELCOME_MESSAGES) {
                 notifyButton = new ImageView(context);
@@ -4298,7 +4306,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             attachButton.setImageResource(R.drawable.msg_input_attach2);
             ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-            messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
+            messageEditTextContainer.addView(attachButton, appleStyle
+                ? LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT,
+                    -org.telegram.ui.Components.chat.ChatInputViewsContainer.APPLE_CAPSULE_INSET, 0, 0, 0)
+                : LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
             attachButton.setOnClickListener(v -> {
                 if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
                     return;
@@ -4314,7 +4325,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         aiButton.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(aiButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         ThemeBind.selectorBackground(aiButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_20DP, dp(16)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-        textFieldContainer.addView(aiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.TOP | Gravity.LEFT, 0, 1, 0, 0));
+        textFieldContainer.addView(aiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.TOP | Gravity.LEFT,
+            appleStyle && isChat ? org.telegram.ui.Components.chat.ChatInputViewsContainer.APPLE_CAPSULE_INSET : 0, 1, 0, 0));
         aiButton.setContentDescription(getString(R.string.AIEditor));
         ScaleStateListAnimator.apply(aiButton);
         aiButton.setOnClickListener(v -> openAiEditor());
@@ -4328,7 +4340,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         richButton.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(richButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         ThemeBind.selectorBackground(richButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_20DP, dp(16)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-        textFieldContainer.addView(richButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.TOP | Gravity.RIGHT, 0, 1, 0, 0));
+        textFieldContainer.addView(richButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.TOP | Gravity.RIGHT, 0, 1,
+            appleStyle && isChat ? org.telegram.ui.Components.chat.ChatInputViewsContainer.APPLE_CAPSULE_INSET : 0, 0));
         richButton.setContentDescription(getString(R.string.ArticleEditor));
         ScaleStateListAnimator.apply(richButton);
         richButton.setOnClickListener(v -> openRichEditor());
@@ -5208,7 +5221,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             public void setTranslationX(float translationX) {
                 innerTranslationX = translationX;
                 super.setTranslationX(
-                    dp(-DEFAULT_HEIGHT) +
+                    dp(appleStyle && isChat ? -2 : -DEFAULT_HEIGHT) +
                     innerTranslationX + attachLayoutPaddingTranslationX + attachLayoutTranslationX +
                     dp(giftButton != null && giftButton.getVisibility() == View.VISIBLE ? -DEFAULT_HEIGHT : 0) * (giftButton == null ? 0 : giftButton.getAlpha()) +
                     dp(botButton != null && botButton.getVisibility() == VISIBLE ? -DEFAULT_HEIGHT : 0) * (botButton == null ? 0 : botButton.getAlpha())
@@ -7241,7 +7254,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             messageTextTranslationX = offset;
             updateMessageTextParams();
         }
-        attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + offset);
+        attachButton.setTranslationX(appleStyle && isChat ? offset : attachLayoutPaddingTranslationX + attachLayoutTranslationX + offset);
         audioVideoSendButton.setTranslationX(offset);
         if (botButton != null) {
             botButton.setTranslationX(offset);
@@ -7346,7 +7359,33 @@ public class ChatActivityEnterView extends FrameLayout implements
     private float composeShadowAlpha = 1f;
     @Override
     protected void onDraw(Canvas canvas) {
+        syncAppleSegments();
         drawBackground(canvas, true);
+    }
+
+    /**
+     * Apple three-segment glass is suspended (single transparent island instead) while a flow
+     * animates across the whole island: recording, dictation, voice preview, bot webview,
+     * live comments, side-button modes, or whenever the attach button itself is hidden
+     * (caption/edit states) so no empty circle is left behind.
+     */
+    private void syncAppleSegments() {
+        if (!appleStyle) {
+            return;
+        }
+        final boolean suspended = !isChat || isLiveComment || sideButtons != null
+            || attachButton == null || attachButton.getVisibility() != VISIBLE || attachButtonAlpha < 0.5f
+            || recordingAudioVideo || recordInterfaceState != 0
+            || (dictation != null && dictation.isActive())
+            || isNewVoicePreview() || audioToSend != null || videoToSendMessageObject != null
+            || (botWebViewButton != null && botWebViewButton.getVisibility() == VISIBLE);
+        if (suspended != appleSegmentsSuspended) {
+            appleSegmentsSuspended = suspended;
+            final org.telegram.ui.Components.chat.ChatInputViewsContainer c = findInputViewsContainer();
+            if (c != null) {
+                c.setAppleSegmentsSuspended(suspended);
+            }
+        }
     }
 
     public void drawBackground(Canvas canvas, boolean withComposeShadowDrawable) {
@@ -9017,6 +9056,31 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public boolean isRecordingAudioVideo() {
         return recordingAudioVideo || (runningAnimationAudio != null && runningAnimationAudio.isRunning()) && !recordIsCanceled;
+    }
+
+    /** 附件面板「视频」入口：与长按录制键走同一内置视频预览/发送链。 */
+    public boolean startHuanghunBuiltinVideoFromAttach() {
+        if (delegate == null || parentFragment == null || huanghunInputVideo.isPreparing() || huanghunInputVideo.isRecording()
+                || !shouldUseHuanghunBuiltinVideoRecording()) {
+            return false;
+        }
+        setRecordVideoButtonVisible(true, false);
+        pendingCameraFront = null;
+        huanghunInputVideo.beginPreview();
+        delegate.onPreAudioVideoRecord();
+        calledRecordRunnable = true;
+        recordAudioVideoRunnableStarted = false;
+        audioToSendPath = null;
+        audioToSend = null;
+        dispatchRecordVideo(0, true, 0, 0, 0, 0, 0);
+        if (findHuanghunBuiltinVideoPreview(parentFragment.getFragmentView()) != null) {
+            if (recordTimerView != null) recordTimerView.reset();
+            return true;
+        }
+        huanghunInputVideo.finish();
+        dispatchRecordVideo(2, true, 0, 0, 0, 0, 0);
+        calledRecordRunnable = false;
+        return false;
     }
 
     /** Starts UI feedback only after the library preview's confirm button has started recording. */
@@ -10860,7 +10924,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         topView = view;
-        addView(topView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height, Gravity.TOP | Gravity.LEFT));
+        // Apple: the reply/edit panel rides inside the center capsule, not over the side circles.
+        addView(topView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height, Gravity.TOP | Gravity.LEFT,
+            appleStyle && isChat ? org.telegram.ui.Components.chat.ChatInputViewsContainer.APPLE_CAPSULE_INSET : 0, 0,
+            appleStyle && isChat ? org.telegram.ui.Components.chat.ChatInputViewsContainer.APPLE_CAPSULE_INSET : 0, 0));
         needShowTopView = false;
 
         checkUi_TopViewVisibility();
@@ -12920,9 +12987,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                             sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
                         }
                         if (attachButton != null) {
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
+                            // Apple: attach stays in its left circle during slow mode.
+                            final float appleAttach = appleStyle && !attachHiddenBySend(false) ? 1.0f : 0.0f;
+                            animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = appleAttach));
+                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, appleAttach > 0 ? 1.0f : 0.5f));
+                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, appleAttach > 0 ? 1.0f : 0.5f));
                         }
                         if (scheduledButton != null) {
                             scheduledButton.setScaleY(1.0f);
@@ -13054,9 +13123,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                             sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, false);
                         }
                         if (attachButton != null) {
-                            attachButton.setAlpha(attachButtonAlpha = 0.0f);
-                            attachButton.setScaleX(0.5f);
-                            attachButton.setScaleY(0.5f);
+                            final float appleAttach = appleStyle && !attachHiddenBySend(false) ? 1.0f : 0.0f;
+                            attachButton.setAlpha(attachButtonAlpha = appleAttach);
+                            attachButton.setScaleX(appleAttach > 0 ? 1.0f : 0.5f);
+                            attachButton.setScaleY(appleAttach > 0 ? 1.0f : 0.5f);
                         }
                     }
                     scheduleButtonHidden = false;
@@ -13125,9 +13195,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f));
                             }
                         } else if (attachButton != null) {
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
+                            // Apple: attach stays in its left circle while typing; only the
+                            // in-capsule attachLayout buttons hide for the send button.
+                            final float appleAttach = appleStyle && !attachHiddenBySend(captionNearAttach) ? 1.0f : 0.0f;
+                            animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = appleAttach));
+                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, appleAttach > 0 ? 1.0f : 0.5f));
+                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, appleAttach > 0 ? 1.0f : 0.5f));
                         }
                         boolean hasScheduled = delegate != null && delegate.hasScheduledMessages();
                         scheduleButtonHidden = true;
@@ -13292,9 +13365,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 attachButton.setScaleY(attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f);
                             }
                         } else if (attachButton != null) {
-                            attachButton.setAlpha(attachButtonAlpha = 0.0f);
-                            attachButton.setScaleX(0.5f);
-                            attachButton.setScaleY(0.5f);
+                            final float appleAttach = appleStyle && !attachHiddenBySend(captionNearAttach) ? 1.0f : 0.0f;
+                            attachButton.setAlpha(attachButtonAlpha = appleAttach);
+                            attachButton.setScaleX(appleAttach > 0 ? 1.0f : 0.5f);
+                            attachButton.setScaleY(appleAttach > 0 ? 1.0f : 0.5f);
                         }
                     }
                     scheduleButtonHidden = true;
@@ -13753,6 +13827,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                 layoutParams.rightMargin = dp(50);
             } else {
                 layoutParams.rightMargin = dp(2);
+            }
+        }
+        if (appleStyle && isChat) {
+            // The attach button lives in the left circle now, so the capsule only reserves
+            // room for its own right-side buttons (gift / mute / bot / timer / suggest).
+            if (attachVisible == 1 || attachVisible == 2) {
+                layoutParams.rightMargin = Math.max(dp(6), layoutParams.rightMargin - dp(DEFAULT_HEIGHT));
+            } else if (layoutParams.rightMargin == dp(2)) {
+                layoutParams.rightMargin = dp(6); // capsule inner padding, send circle is outside
             }
         }
         if (dictHold() && recordingAudioVideo) {
@@ -20222,7 +20305,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             attachLayout.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + clipReturnDx);
             attachLayout.setAlpha(SystemClock.uptimeMillis() < clipHoldUntil ? 0f : attachLayoutAlpha * attachLayoutPaddingAlpha); // [CLIP-WITH-MIC] hold
             attachLayout.setVisibility(attachLayout.getAlpha() > 0 ? View.VISIBLE : View.GONE);
-            if (attachButton != null && isStories) {
+            if (attachButton != null && (isStories || appleStyle)) {
+                // Apple: the left circle fades with the horizontal-padding (share) transition
+                // like the emoji button, instead of staying opaque over the wallpaper.
                 attachButton.setAlpha(attachButtonAlpha * attachLayoutPaddingAlpha);
             }
         }
@@ -20237,6 +20322,12 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private void updateAttachButtonTranslationX() {
         if (attachButton == null) return;
+        if (appleStyle && isChat) {
+            // Left circle: only the short clip-return slide; the right-side padding /
+            // attachLayout / wide-send shifts belong to the capsule's right buttons.
+            attachButton.setTranslationX(clipReturnDx);
+            return;
+        }
         attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + clipReturnDx + (sendButton != null ? (
             -Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT + 12)) * sendButton.getAlpha()
         ) : 0));

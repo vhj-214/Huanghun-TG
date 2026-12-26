@@ -141,6 +141,7 @@ public class StickerMakerView extends FrameLayout implements NotificationCenter.
         dashPaint.setAlpha(140);
 
         actionTextView = new TextView(context);
+        actionTextView.setTypeface(AndroidUtilities.regular());
         actionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         actionTextView.setTextColor(Color.WHITE);
         actionTextView.setAlpha(0f);

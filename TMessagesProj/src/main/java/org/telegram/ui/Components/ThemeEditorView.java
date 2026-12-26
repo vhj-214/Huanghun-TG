@@ -858,6 +858,7 @@ public class ThemeEditorView {
             containerView.addView(bottomSaveLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.BOTTOM));
 
             TextView closeButton = new TextView(context);
+            closeButton.setTypeface(AndroidUtilities.regular());
             closeButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             closeButton.setTextColor(0xff19a7e8);
             closeButton.setGravity(Gravity.CENTER);
@@ -869,6 +870,7 @@ public class ThemeEditorView {
             closeButton.setOnClickListener(v -> dismiss());
 
             TextView saveButton = new TextView(context);
+            saveButton.setTypeface(AndroidUtilities.regular());
             saveButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             saveButton.setTextColor(0xff19a7e8);
             saveButton.setGravity(Gravity.CENTER);
@@ -890,6 +892,7 @@ public class ThemeEditorView {
             containerView.addView(bottomLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.BOTTOM));
 
             TextView cancelButton = new TextView(context);
+            cancelButton.setTypeface(AndroidUtilities.regular());
             cancelButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             cancelButton.setTextColor(0xff19a7e8);
             cancelButton.setGravity(Gravity.CENTER);
@@ -910,6 +913,7 @@ public class ThemeEditorView {
             bottomLayout.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.RIGHT));
 
             TextView defaultButtom = new TextView(context);
+            defaultButtom.setTypeface(AndroidUtilities.regular());
             defaultButtom.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             defaultButtom.setTextColor(0xff19a7e8);
             defaultButtom.setGravity(Gravity.CENTER);
@@ -926,6 +930,7 @@ public class ThemeEditorView {
             });
 
             saveButton = new TextView(context);
+            saveButton.setTypeface(AndroidUtilities.regular());
             saveButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             saveButton.setTextColor(0xff19a7e8);
             saveButton.setGravity(Gravity.CENTER);

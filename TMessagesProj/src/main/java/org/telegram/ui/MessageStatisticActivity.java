@@ -301,6 +301,7 @@ public class MessageStatisticActivity extends BaseFragment implements Notificati
         loadingTitle.setGravity(Gravity.CENTER_HORIZONTAL);
 
         TextView loadingSubtitle = new TextView(context);
+        loadingSubtitle.setTypeface(AndroidUtilities.regular());
         loadingSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         loadingSubtitle.setTextColor(Theme.getColor(Theme.key_player_actionBarSubtitle, getResourceProvider()));
         loadingSubtitle.setTag(Theme.key_player_actionBarSubtitle);
@@ -1083,6 +1084,7 @@ public class MessageStatisticActivity extends BaseFragment implements Notificati
                     infoLayout.setOrientation(HORIZONTAL);
                     primary[i * 2 + j] = new TextView(context);
                     title[i * 2 + j] = new TextView(context);
+                    title[i * 2 + j].setTypeface(AndroidUtilities.regular());
 
                     primary[i * 2 + j].setTypeface(AndroidUtilities.bold());
                     primary[i * 2 + j].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);

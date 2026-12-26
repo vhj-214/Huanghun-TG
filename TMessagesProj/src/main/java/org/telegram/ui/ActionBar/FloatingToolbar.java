@@ -446,6 +446,7 @@ public final class FloatingToolbar {
             mOverflowButtonIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             mOverflowButtonIcon.setImageDrawable(mOverflow);
             mOverflowButtonText = new TextView(mContext);
+            mOverflowButtonText.setTypeface(AndroidUtilities.regular());
             mOverflowButtonText.setText(LocaleController.getString(R.string.Back));
             mOverflowButtonText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             mOverflowButtonText.setAlpha(0f);
@@ -1420,6 +1421,7 @@ public final class FloatingToolbar {
         menuItemButton.setPaddingRelative(dp(16), 0, dp(16), 0);
 
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setGravity(Gravity.CENTER);
         textView.setSingleLine(true);
         textView.setEllipsize(TextUtils.TruncateAt.END);

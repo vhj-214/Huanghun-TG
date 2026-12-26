@@ -1678,6 +1678,7 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
             super(context);
             setWillNotDraw(false);
             final TextView title = new TextView(context);
+            title.setTypeface(AndroidUtilities.regular());
             title.setText(LocaleController.getString(R.string.SpeechToTextAllStyles));
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             title.setTextColor(textColor);
@@ -1760,6 +1761,7 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
             this.checked = checked;
             setWillNotDraw(false);
             final TextView title = new TextView(context);
+            title.setTypeface(AndroidUtilities.regular());
             title.setText(text);
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             title.setTextColor(textColor);
@@ -1771,6 +1773,7 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
                 lines.setGravity(Gravity.CENTER_VERTICAL);
                 lines.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
                 final TextView sub = new TextView(context);
+                sub.setTypeface(AndroidUtilities.regular());
                 final android.text.SpannableStringBuilder st = new android.text.SpannableStringBuilder(subtitle).append("\u00A0>");
                 st.setSpan(new ChevronSpan(3.25f, 1.25f), st.length() - 1, st.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); // menus: a small one
                 sub.setText(st);
@@ -1843,6 +1846,7 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
             this.checked = checked;
             setWillNotDraw(false);
             plainEmoji = new TextView(context);
+            plainEmoji.setTypeface(AndroidUtilities.regular());
             plainEmoji.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 19);
             plainEmoji.setGravity(Gravity.CENTER);
             addView(plainEmoji, LayoutHelper.createFrame(28, 28, Gravity.LEFT | Gravity.CENTER_VERTICAL, 14, 0, 0, 0));
@@ -1859,6 +1863,7 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
                 aiIcon.setColorFilter(new android.graphics.PorterDuffColorFilter(textColor, android.graphics.PorterDuff.Mode.SRC_IN));
             }
             title = new TextView(context);
+            title.setTypeface(AndroidUtilities.regular());
             title.setText(st.title());
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             title.setTextColor(textColor);

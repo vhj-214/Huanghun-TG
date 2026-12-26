@@ -178,6 +178,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
         textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 18, 0, 9, 0, 0));
 
         subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setSingleLine(true);
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);
         subtitleView.setIncludeFontPadding(false);
@@ -186,6 +187,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
         textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 16, 0, 2, 0, 0));
 
         dateView = new TextView(context);
+        dateView.setTypeface(AndroidUtilities.regular());
         dateView.setSingleLine(true);
         dateView.setEllipsize(TextUtils.TruncateAt.END);
         dateView.setIncludeFontPadding(false);
@@ -211,6 +213,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
         nftTextLayout.addView(nftTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 0, 0, 0, 0));
 
         nftText = new TextView(context);
+        nftText.setTypeface(AndroidUtilities.regular());
         nftText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         nftTextLayout.addView(nftText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 0, 0, 0, 0));
 
@@ -421,8 +424,8 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
                 nftImageView.setImageDrawable(thumb);
             }
             nftTitle.setText(uniqueGift ? org.telegram.ui.Gifts.OnchainGiftSale.giftName(transaction.nft.gift) : transaction.nft.name);
-            nftTitle.setTypeface(nftStatusBold ? Typeface.DEFAULT : AndroidUtilities.bold());
-            nftText.setTypeface(nftStatusBold ? AndroidUtilities.bold() : Typeface.DEFAULT);
+            nftTitle.setTypeface(nftStatusBold ? AndroidUtilities.regular() : AndroidUtilities.bold());
+            nftText.setTypeface(nftStatusBold ? AndroidUtilities.bold() : AndroidUtilities.regular());
             if (nftStatusBold) {
                 nftText.setText(onchain.listStatus());
             } else {

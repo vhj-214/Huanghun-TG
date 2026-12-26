@@ -129,6 +129,7 @@ public class CreateBotAlert {
         layout.addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 16, 0, 16, 8));
 
         final TextView subtitleTextView = new TextView(context);
+        subtitleTextView.setTypeface(AndroidUtilities.regular());
         subtitleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleTextView.setText(
@@ -158,6 +159,7 @@ public class CreateBotAlert {
         usernameEdit.editText.setRightText("bot");
         usernameEdit.editText.setPadding(0, dp(15), dp(42 + 21), dp(15));
         final TextView at = new TextView(context);
+        at.setTypeface(AndroidUtilities.regular());
         at.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         at.setText("@");
         at.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));

@@ -145,6 +145,7 @@ public class LinkEditActivity extends BaseFragment {
         });
 
         createTextView = new TextView(context);
+        createTextView.setTypeface(AndroidUtilities.regular());
         createTextView.setBackground(new Drawable() {
             final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -357,6 +358,7 @@ public class LinkEditActivity extends BaseFragment {
         timeChooseView = new SlideChooseView(context);
         linearLayout.addView(timeChooseView);
         timeEditText = new TextView(context);
+        timeEditText.setTypeface(AndroidUtilities.regular());
         timeEditText.setPadding(dp(22), 0, dp(22), 0);
         timeEditText.setGravity(Gravity.CENTER_VERTICAL);
         timeEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -546,6 +548,7 @@ public class LinkEditActivity extends BaseFragment {
                 linearLayout.addView(subCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
 
                 subPriceView = new TextView(context);
+                subPriceView.setTypeface(AndroidUtilities.regular());
                 subPriceView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 subPriceView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3));
                 subEditPriceCell = new EditTextCell(context, getString(getConnectionsManager().isTestBackend() ? R.string.RequireMonthlyFeePriceHintTest5Minutes : R.string.RequireMonthlyFeePriceHint), false, false, -1, resourceProvider) {

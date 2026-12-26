@@ -196,6 +196,7 @@ public class LiveCaptionsView extends LinearLayout {
             super(context);
             this.id = id;
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textView.setTextColor(Color.WHITE);
             textView.setIncludeFontPadding(false);

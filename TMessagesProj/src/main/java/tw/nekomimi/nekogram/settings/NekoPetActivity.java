@@ -274,6 +274,7 @@ public class NekoPetActivity extends BaseNekoSettingsActivity {
         challengeLayout.setPadding(dp(24), dp(2), dp(24), dp(8));
 
         TextView questionView = new TextView(activity);
+        questionView.setTypeface(AndroidUtilities.regular());
         questionView.setText(challenge.question + " = ?");
         questionView.setTextSize(18);
         questionView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
@@ -281,6 +282,7 @@ public class NekoPetActivity extends BaseNekoSettingsActivity {
         challengeLayout.addView(questionView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, dp(10)));
 
         EditText answerInput = new EditText(activity);
+        answerInput.setTypeface(AndroidUtilities.regular());
         answerInput.setTextSize(17);
         answerInput.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         answerInput.setHint("请输入题目答案");

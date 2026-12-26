@@ -58,6 +58,7 @@ public class ThemeCell extends FrameLayout {
         paintStroke.setStrokeWidth(AndroidUtilities.dp(2));
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setLines(1);
         textView.setMaxLines(1);

@@ -441,6 +441,7 @@ public class GroupCallPipContent implements PipContent {
             addView(micView);
 
             statusView = new TextView(context);
+            statusView.setTypeface(AndroidUtilities.regular());
             statusView.setTextColor(0xB3FFFFFF);
             statusView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             statusView.setSingleLine();
@@ -1055,6 +1056,7 @@ public class GroupCallPipContent implements PipContent {
             addView(avatarView);
 
             nameView = new TextView(context);
+            nameView.setTypeface(AndroidUtilities.regular());
             nameView.setTextColor(Color.WHITE);
             nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             nameView.setSingleLine();

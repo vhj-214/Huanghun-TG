@@ -35,6 +35,7 @@ import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class DictationOverlay extends FrameLayout {
 
@@ -468,7 +469,7 @@ public class DictationOverlay extends FrameLayout {
         if (lines == null || lines.length == 0 || alpha <= 0f) return;
         if (detectedText == null) {
             detectedText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            detectedText.setTypeface(Typeface.MONOSPACE);
+            detectedText.setTypeface(TypefaceHelper.monospace());
             detectedFill = new Paint(Paint.ANTI_ALIAS_FLAG);
         }
         detectedText.setTextSize(dp(12));

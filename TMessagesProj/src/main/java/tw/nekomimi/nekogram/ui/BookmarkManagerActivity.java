@@ -325,6 +325,7 @@ public class BookmarkManagerActivity extends BaseFragment {
         }
 
         emptyView = new TextView(context);
+        emptyView.setTypeface(AndroidUtilities.regular());
         emptyView.setText(getString(R.string.NoBookmarks));
         emptyView.setTextColor(Theme.getColor(Theme.key_emptyListPlaceholder));
         emptyView.setTextSize(15);

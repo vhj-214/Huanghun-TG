@@ -2303,6 +2303,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             checkbox.setDrawBackgroundAsArc(10);
             checkboxLayout.addView(checkbox, LayoutHelper.createLinear(26, 26, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
             final TextView checkboxTextView = new TextView(context);
+            checkboxTextView.setTypeface(AndroidUtilities.regular());
             checkboxTextView.setTextColor(Theme.getColor(Theme.key_dialogTextGray2, resourcesProvider));
             checkboxTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             checkboxTextView.setText(getString(R.string.AIEditorStyleAddLink));
@@ -2631,6 +2632,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             title.setText(tone.title);
 
             subtitle = new TextView(context);
+            subtitle.setTypeface(AndroidUtilities.regular());
             subtitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             subtitle.setGravity(Gravity.CENTER);

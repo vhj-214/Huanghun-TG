@@ -67,6 +67,7 @@ public class ProfileSuggestionView extends FrameLayout {
         textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 3));
 
         subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         subtitleView.setTextColor(Theme.multAlpha(0xFFFFFFFF, 0.75f));
         subtitleView.setSingleLine();

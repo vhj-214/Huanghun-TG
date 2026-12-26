@@ -414,8 +414,11 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
         exactSearchSwitch = new Switch(context, parent.getResourceProvider());
         forceUsernameSearchSwitch = new Switch(context, parent.getResourceProvider());
         deduplicateSearchLabel = new TextView(context);
+        deduplicateSearchLabel.setTypeface(AndroidUtilities.regular());
         exactSearchLabel = new TextView(context);
+        exactSearchLabel.setTypeface(AndroidUtilities.regular());
         forceUsernameSearchLabel = new TextView(context);
+        forceUsernameSearchLabel.setTypeface(AndroidUtilities.regular());
         messageSearchOptionsRow.addView(createMessageSearchOption(context, deduplicateSearchLabel, deduplicateSearchSwitch, getString(R.string.hh_chat_search_deduplicate)), LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
         messageSearchOptionsRow.addView(createMessageSearchOption(context, exactSearchLabel, exactSearchSwitch, getString(R.string.hh_chat_search_exact)), LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
         messageSearchOptionsRow.addView(createMessageSearchOption(context, forceUsernameSearchLabel, forceUsernameSearchSwitch, getString(R.string.hh_chat_search_force_username)), LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));

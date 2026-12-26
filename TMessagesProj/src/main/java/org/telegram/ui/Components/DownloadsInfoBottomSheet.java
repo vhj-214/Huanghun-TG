@@ -60,6 +60,7 @@ public class DownloadsInfoBottomSheet extends BottomSheet {
         linearLayout.addView(imageView, LayoutHelper.createLinear(110, 110, Gravity.CENTER_HORIZONTAL, 0, 26, 0, 0));
 
         TextView title = new TextView(context);
+        title.setTypeface(AndroidUtilities.regular());
         title.setGravity(Gravity.CENTER_HORIZONTAL);
         title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -67,6 +68,7 @@ public class DownloadsInfoBottomSheet extends BottomSheet {
         linearLayout.addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 21, 20, 21, 0));
 
         TextView description = new TextView(context);
+        description.setTypeface(AndroidUtilities.regular());
         description.setGravity(Gravity.CENTER_HORIZONTAL);
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         description.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
@@ -75,6 +77,7 @@ public class DownloadsInfoBottomSheet extends BottomSheet {
         linearLayout.addView(description, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 28, 7, 28, 0));
 
         TextView storageBtn = new TextView(context);
+        storageBtn.setTypeface(AndroidUtilities.regular());
         storageBtn.setGravity(Gravity.CENTER);
         storageBtn.setEllipsize(TextUtils.TruncateAt.END);
         storageBtn.setSingleLine(true);
@@ -86,6 +89,7 @@ public class DownloadsInfoBottomSheet extends BottomSheet {
         linearLayout.addView(storageBtn, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, 0, 14, 28, 14, 6));
 
         TextView clearBtn = new TextView(context);
+        clearBtn.setTypeface(AndroidUtilities.regular());
         clearBtn.setGravity(Gravity.CENTER);
         clearBtn.setEllipsize(TextUtils.TruncateAt.END);
         clearBtn.setSingleLine(true);

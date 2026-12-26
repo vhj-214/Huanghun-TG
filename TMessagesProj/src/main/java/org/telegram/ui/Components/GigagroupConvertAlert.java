@@ -44,6 +44,7 @@ public class GigagroupConvertAlert extends BottomSheet {
             addView(background, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, 0, 16, 16, 16, 16));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setLines(1);
             textView.setSingleLine(true);
             textView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -101,6 +102,7 @@ public class GigagroupConvertAlert extends BottomSheet {
             imageView.setImageResource(R.drawable.list_circle);
 
             TextView textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             textView.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
             textView.setGravity(Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT));
@@ -142,6 +144,7 @@ public class GigagroupConvertAlert extends BottomSheet {
         linearLayout.addView(clearButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50, Gravity.LEFT | Gravity.TOP, 0, 29, 0, 0));
 
         TextView cancelTextView = new TextView(context);
+        cancelTextView.setTypeface(AndroidUtilities.regular());
         cancelTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         cancelTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
         cancelTextView.setText(LocaleController.getString(R.string.GigagroupConvertCancelButton));

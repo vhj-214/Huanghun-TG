@@ -150,7 +150,7 @@ public final class HuanghunPetOverlay extends View {
         bubblePaint.setColor(Color.WHITE);
         bubbleTextPaint.setColor(0xff252525);
         bubbleTextPaint.setTextSize(dp(14));
-        bubbleTextPaint.setTypeface(android.graphics.Typeface.create("sans", android.graphics.Typeface.NORMAL));
+        bubbleTextPaint.setTypeface(org.telegram.messenger.AndroidUtilities.regular());
         // Keep this transparent full-screen overlay on the normal hardware
         // pipeline. A software layer here forces the entire chat window to be
         // rasterized on every tick and can starve a video wallpaper renderer.

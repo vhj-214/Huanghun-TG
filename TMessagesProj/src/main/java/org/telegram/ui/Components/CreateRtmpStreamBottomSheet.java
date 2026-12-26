@@ -164,6 +164,7 @@ public class CreateRtmpStreamBottomSheet extends BottomSheetWithRecyclerListView
         final boolean hasRevoke = ChatObject.isCreator(MessagesController.getInstance(currentAccount).getChat(-dialogId));
         hasButton = true;
         TextView startBtn = new TextView(context);
+        startBtn.setTypeface(AndroidUtilities.regular());
         startBtn.setGravity(Gravity.CENTER);
         startBtn.setEllipsize(TextUtils.TruncateAt.END);
         startBtn.setSingleLine(true);
@@ -301,6 +302,7 @@ public class CreateRtmpStreamBottomSheet extends BottomSheetWithRecyclerListView
             addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 14, 0, 7));
 
             TextView description = new TextView(context);
+            description.setTypeface(AndroidUtilities.regular());
             description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             description.setGravity(Gravity.CENTER_HORIZONTAL);
             description.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));

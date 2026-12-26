@@ -66,6 +66,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LoadingSpan;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class GramWalletTonConnect {
 
@@ -1210,6 +1211,7 @@ public class GramWalletTonConnect {
         }
 
         final TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setGravity(Gravity.CENTER);
         subtitleView.setText(oauth || wallet.tonConnect.requestsProof(connection)
@@ -1227,6 +1229,7 @@ public class GramWalletTonConnect {
         cardContainer.addView(card);
 
         final TextView footerView = new TextView(context);
+        footerView.setTypeface(AndroidUtilities.regular());
         footerView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         footerView.setGravity(Gravity.CENTER);
         footerView.setText(LocaleController.getString(R.string.WalletConnectPermissionInfo));
@@ -1432,7 +1435,7 @@ public class GramWalletTonConnect {
             label.setTypeface(AndroidUtilities.bold());
             ThemeBind.textColor(label, Theme.key_windowBackgroundWhiteBlueHeader, resourcesProvider);
             card.addView(label, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 12));
-            content.setTypeface(android.graphics.Typeface.MONOSPACE);
+            content.setTypeface(TypefaceHelper.monospace());
         } else {
             LinearLayout warning = new LinearLayout(context);
             warning.setGravity(Gravity.CENTER_VERTICAL);
@@ -1604,6 +1607,7 @@ public class GramWalletTonConnect {
 
         if (!TextUtils.isEmpty(domain)) {
             final TextView subtitle = new TextView(context);
+            subtitle.setTypeface(AndroidUtilities.regular());
             ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             actionBarText.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -1757,6 +1761,7 @@ public class GramWalletTonConnect {
 
     static TextView requestText(Context context, CharSequence text, int size, Theme.ResourcesProvider provider) {
         TextView view = new TextView(context);
+        view.setTypeface(AndroidUtilities.regular());
         view.setText(text);
         view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
         ThemeBind.textColor(view, Theme.key_windowBackgroundWhiteBlackText, provider);
@@ -1803,6 +1808,7 @@ public class GramWalletTonConnect {
 
         if (!TextUtils.isEmpty(subtitle)) {
             final TextView subtitleView = new TextView(context);
+            subtitleView.setTypeface(AndroidUtilities.regular());
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             ThemeBind.textColor(subtitleView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
             subtitleView.setSingleLine(true);
@@ -1813,6 +1819,7 @@ public class GramWalletTonConnect {
 
         if (!TextUtils.isEmpty(comment)) {
             final TextView commentView = new TextView(context);
+            commentView.setTypeface(AndroidUtilities.regular());
             final MessageDrawable bubble = new MessageDrawable(MessageDrawable.TYPE_TEXT, false, false);
             bubble.shadow = false;
             bubble.overrideColor = Theme.getColor(Theme.key_wallet_comment, resourcesProvider);

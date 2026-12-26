@@ -85,6 +85,7 @@ import org.telegram.ui.Stars.StarsIntroActivity;
 
 import java.util.ArrayList;
 import java.util.Map;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class AlertDialog extends Dialog implements Drawable.Callback, NotificationCenter.NotificationCenterDelegate {
 
@@ -333,6 +334,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             addView(imageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 40, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT)));
 
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setLines(1);
             textView.setSingleLine(true);
             textView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -414,6 +416,9 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         if (!AndroidUtilities.isSafeToShow(getContext())) return;
         dismissed = false;
         super.show();
+        if (getWindow() != null) {
+            TypefaceHelper.applyToViewTree(getWindow().getDecorView());
+        }
         if (progressViewContainer != null && progressViewStyle == ALERT_TYPE_SPINNER) {
             progressViewContainer.setScaleX(0);
             progressViewContainer.setScaleY(0);
@@ -868,6 +873,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
         if (secondTitle != null && title != null) {
             secondTitleTextView = new TextView(getContext());
+            secondTitleTextView.setTypeface(AndroidUtilities.regular());
             secondTitleTextView.setText(secondTitle);
             secondTitleTextView.setTextColor(getThemedColor(Theme.key_dialogTextGray3));
             secondTitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
@@ -877,6 +883,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
         if (subtitle != null) {
             subtitleTextView = new TextView(getContext());
+            subtitleTextView.setTypeface(AndroidUtilities.regular());
             subtitleTextView.setText(subtitle);
             subtitleTextView.setTextColor(getThemedColor(Theme.key_dialogIcon));
             subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

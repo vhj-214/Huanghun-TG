@@ -851,6 +851,7 @@ public class ChangeUsernameActivity extends BaseFragment {
                 field.setEnabled(false);
             }
             tme = new TextView(getContext());
+            tme.setTypeface(AndroidUtilities.regular());
             tme.setMaxLines(1);
             tme.setLines(1);
             tme.setPadding(0, 0, 0, 0);

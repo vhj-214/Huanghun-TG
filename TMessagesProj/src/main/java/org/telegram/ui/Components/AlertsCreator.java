@@ -790,6 +790,7 @@ public class AlertsCreator {
         }
 
         final TextView message = new TextView(activity);
+        message.setTypeface(AndroidUtilities.regular());
         message.setText(spanned);
         message.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         message.setLinkTextColor(Theme.getColor(Theme.key_dialogTextLink));
@@ -1551,6 +1552,7 @@ public class AlertsCreator {
                 continue;
             }
             TextView textView = new TextView(parentFragment.getParentActivity());
+            textView.setTypeface(AndroidUtilities.regular());
             Drawable drawable = parentFragment.getParentActivity().getResources().getDrawable(icons[a]);
             if (a == descriptions.length - 1) {
                 textView.setTextColor(Theme.getColor(Theme.key_text_RedBold));
@@ -1792,6 +1794,7 @@ public class AlertsCreator {
         builder.setTitle(LocaleController.getString(R.string.OpenUrlTitle));
 
         final TextView urlView = new TextView(context);
+        urlView.setTypeface(AndroidUtilities.regular());
         urlView.setText(urlFinal);
         urlView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         urlView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
@@ -1854,6 +1857,7 @@ public class AlertsCreator {
         builder.setTitle(LocaleController.getString(R.string.OpenUrlTitle));
 
         final TextView urlView = new TextView(context);
+        urlView.setTypeface(AndroidUtilities.regular());
         urlView.setText(url);
         urlView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         urlView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
@@ -2031,6 +2035,7 @@ public class AlertsCreator {
         long selfUserId = UserConfig.getInstance(account).getClientUserId();
 
         TextView messageTextView = new TextView(context);
+        messageTextView.setTypeface(AndroidUtilities.regular());
         messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -2152,6 +2157,7 @@ public class AlertsCreator {
         }
 
         TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue));
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setLines(1);
@@ -2273,6 +2279,7 @@ public class AlertsCreator {
         }
 
         TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue));
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setLines(1);
@@ -3044,6 +3051,7 @@ public class AlertsCreator {
         CheckBoxCell[] cell = new CheckBoxCell[1];
         boolean[] deleteForAll = new boolean[1];
         TextView messageTextView = new TextView(context);
+        messageTextView.setTypeface(AndroidUtilities.regular());
         messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -3306,6 +3314,7 @@ public class AlertsCreator {
 
         NumberTextView checkTextView = new NumberTextView(context);
         EditText editTextView = new EditText(context);
+        editTextView.setTypeface(AndroidUtilities.regular());
         editTextView.setTextColor(Theme.getColor(Theme.key_voipgroup_actionBarItems));
         editTextView.setHint(peerId > 0 ? LocaleController.getString(R.string.UserBio) : LocaleController.getString(R.string.DescriptionPlaceholder));
         editTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -3451,6 +3460,7 @@ public class AlertsCreator {
         dialogView.setOrientation(LinearLayout.VERTICAL);
 
         EditText firstNameEditTextView = new EditText(context);
+        firstNameEditTextView.setTypeface(AndroidUtilities.regular());
         firstNameEditTextView.setTextColor(Theme.getColor(Theme.key_voipgroup_actionBarItems));
         firstNameEditTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         firstNameEditTextView.setMaxLines(1);
@@ -3467,6 +3477,7 @@ public class AlertsCreator {
         EditText lastNameEditTextView = null;
         if (peerId > 0) {
             lastNameEditTextView = new EditText(context);
+            lastNameEditTextView.setTypeface(AndroidUtilities.regular());
             lastNameEditTextView.setTextColor(Theme.getColor(Theme.key_voipgroup_actionBarItems));
             lastNameEditTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             lastNameEditTextView.setMaxLines(1);
@@ -3585,6 +3596,7 @@ public class AlertsCreator {
         LinearLayout linearLayout = new LinearLayout(fragment.getParentActivity());
         linearLayout.setOrientation(LinearLayout.VERTICAL);
         TextView messageTextView = new TextView(fragment.getParentActivity());
+        messageTextView.setTypeface(AndroidUtilities.regular());
         linearLayout.addView(messageTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, 0, 21, 0, 21, 8));
         messageTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
@@ -3593,6 +3605,7 @@ public class AlertsCreator {
 
 
         TextView buttonTextView = new TextView(fragment.getParentActivity());
+        buttonTextView.setTypeface(AndroidUtilities.regular());
         buttonTextView.setPadding(dp(34), 0, dp(34), 0);
         buttonTextView.setGravity(Gravity.CENTER);
         buttonTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -3852,6 +3865,7 @@ public class AlertsCreator {
         FrameLayout titleLayout = new FrameLayout(context);
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(title);
         titleView.setTextColor(datePickerColors.textColor);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -4043,6 +4057,7 @@ public class AlertsCreator {
         FrameLayout titleLayout = new FrameLayout(context);
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(title);
         titleView.setTextColor(datePickerColors.textColor);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -4477,6 +4492,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         if (!TextUtils.isEmpty(forcedTitle)) {
             titleView.setText(forcedTitle);
         } else if (dialogId == selfUserId) {
@@ -4672,6 +4688,7 @@ public class AlertsCreator {
             final int selectorColor = datePickerColors != null ? Theme.multAlpha(datePickerColors.textColor, 0.1f) : Theme.getColor(Theme.key_listSelector, resourcesProvider);
 
             repeatTextView = new TextView(context);
+            repeatTextView.setTypeface(AndroidUtilities.regular());
             repeatTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             repeatTextView.setTextColor(textColor);
             repeatTextView.setPadding(dp(12), 0, dp(12), 0);
@@ -4896,6 +4913,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(title);
 
         titleView.setTextColor(datePickerColors.textColor);
@@ -5067,6 +5085,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(title);
         titleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -5420,6 +5439,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(getString(R.string.RelativeDateAddDate));
         titleView.setTextColor(datePickerColors.textColor);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -5616,6 +5636,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(LocaleController.getString(R.string.StopPollDeadlineHeader));
         titleView.setTextColor(datePickerColors.textColor);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -5629,6 +5650,7 @@ public class AlertsCreator {
         container.addView(linearLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 23, 0, 23));
 
         TextView closesInTextView = new TextView(context);
+        closesInTextView.setTypeface(AndroidUtilities.regular());
         closesInTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         closesInTextView.setTextColor(Theme.getColor(Theme.key_dialogTextGray2, resourcesProvider));
         closesInTextView.setGravity(Gravity.CENTER);
@@ -5814,6 +5836,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(LocaleController.getString(R.string.SetEmojiStatusUntilTitle));
 
         titleView.setTextColor(datePickerColors.textColor);
@@ -6019,6 +6042,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(LocaleController.getString(R.string.AutoDeleteAfteTitle));
 
         titleView.setTextColor(datePickerColors.textColor);
@@ -6160,6 +6184,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(LocaleController.getString(R.string.NotfificationsFrequencyTitle));
 
         titleView.setTextColor(datePickerColors.textColor);
@@ -6321,6 +6346,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(LocaleController.getString(R.string.MuteForAlert));
         titleView.setTextColor(datePickerColors.textColor);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -6486,6 +6512,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 0, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(LocaleController.getString(R.string.ChooseDate));
         titleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -7197,6 +7224,7 @@ public class AlertsCreator {
         linearLayout.setPadding(0, 0, 0, dp(4));
 
         TextView titleTextView = new TextView(parentActivity);
+        titleTextView.setTypeface(AndroidUtilities.regular());
         if (expand) {
             titleTextView.setText(LocaleController.getString(R.string.LiveLocationAlertExpandMessage));
         } else if (user != null) {
@@ -8473,6 +8501,7 @@ public class AlertsCreator {
         builder.setView(linearLayout);
 
         final TextView message = new TextView(context);
+        message.setTypeface(AndroidUtilities.regular());
         if (type != 0) {
             message.setText(replaceTags(LocaleController.getString(R.string.EnterThemeNameEdit)));
         } else {
@@ -8957,6 +8986,7 @@ public class AlertsCreator {
         dialogView.setClipChildren(false);
 
         EditText editTextView = new EditText(context);
+        editTextView.setTypeface(AndroidUtilities.regular());
         editTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         editTextView.setHint(LocaleController.getString(R.string.SuggestedMessageDeclineReasonHint));
         editTextView.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
@@ -9092,6 +9122,7 @@ public class AlertsCreator {
         container.addView(titleLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 0, 22, 4));
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(LocaleController.getString(mode == SUGGEST_DATE_PICKER_MODE_ACCEPT ? R.string.SuggestedPostAcceptTitle : R.string.PostSuggestionsAddTime));
         titleView.setTextColor(datePickerColors.textColor);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -9100,6 +9131,7 @@ public class AlertsCreator {
         titleView.setOnTouchListener((v, event) -> true);
 
         TextView subtitleView = new TextView(context);
+        subtitleView.setTypeface(AndroidUtilities.regular());
         subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         subtitleView.setText(LocaleController.getString(R.string.PostSuggestionsAddTimeHint));
@@ -9272,6 +9304,7 @@ public class AlertsCreator {
         linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 32, 16, 32, 8));
 
         textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         textView.setText(replaceTags(LocaleController.formatString(R.string.CallForbiddenInviteLinkText, DialogObject.getName(currentAccount, dialogId))));
@@ -9348,6 +9381,7 @@ public class AlertsCreator {
         topView.setOrientation(LinearLayout.VERTICAL);
         topView.addView(new StarGiftSheet.GiftThemeReuseTopView(context, gift, user), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, -4, 0, 0));
         final TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setText(replaceTags(formatString(R.string.GiftThemesSetInReuseInfo, DialogObject.getDialogTitle(user))));
@@ -9412,6 +9446,7 @@ public class AlertsCreator {
         FrameLayout titleLayout = new FrameLayout(context);
 
         TextView titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(title);
         titleView.setTextColor(datePickerColors.textColor);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);

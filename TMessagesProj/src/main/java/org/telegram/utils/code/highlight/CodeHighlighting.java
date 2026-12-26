@@ -30,6 +30,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 /** Drop-in adapter for Telegram Android's CodeHighlighting public API. */
 public class CodeHighlighting {
@@ -89,7 +90,7 @@ public class CodeHighlighting {
             if (style != null) {
                 style.applyStyle(p);
             } else {
-                p.setTypeface(Typeface.MONOSPACE);
+                p.setTypeface(TypefaceHelper.monospace());
                 p.setUnderlineText(false);
             }
         }
@@ -230,10 +231,10 @@ public class CodeHighlighting {
 
     private static final class SyntaxFontSpan extends MetricAffectingSpan {
         private static final Typeface[] FONTS = {
-            Typeface.MONOSPACE,
-            Typeface.create(Typeface.MONOSPACE, Typeface.BOLD),
-            Typeface.create(Typeface.MONOSPACE, Typeface.ITALIC),
-            Typeface.create(Typeface.MONOSPACE, Typeface.BOLD_ITALIC)
+            TypefaceHelper.monospace(),
+            TypefaceHelper.monospace(Typeface.BOLD),
+            TypefaceHelper.monospace(Typeface.ITALIC),
+            TypefaceHelper.monospace(Typeface.BOLD_ITALIC)
         };
         private final int style;
         private final int flags;

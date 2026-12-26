@@ -16,6 +16,7 @@ import android.text.style.MetricAffectingSpan;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class URLSpanMono extends MetricAffectingSpan {
 
@@ -48,7 +49,7 @@ public class URLSpanMono extends MetricAffectingSpan {
         if (style != null) {
             style.applyStyle(p);
         } else {
-            p.setTypeface(Typeface.MONOSPACE);
+            p.setTypeface(TypefaceHelper.monospace());
         }
     }
 
@@ -61,7 +62,7 @@ public class URLSpanMono extends MetricAffectingSpan {
         if (style != null) {
             style.applyStyle(p);
         } else {
-            p.setTypeface(Typeface.MONOSPACE);
+            p.setTypeface(TypefaceHelper.monospace());
             p.setUnderlineText(false);
         }
     }

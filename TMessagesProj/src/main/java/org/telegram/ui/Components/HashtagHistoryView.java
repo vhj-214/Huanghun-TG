@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.messenger.AndroidUtilities;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.PorterDuff;
@@ -54,6 +56,7 @@ public class HashtagHistoryView extends FrameLayout {
         emptyView.addView(emptyImage, LayoutHelper.createFrame(56, 56, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
 
         emptyText = new TextView(context);
+        emptyText.setTypeface(AndroidUtilities.regular());
         emptyText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider));
         emptyText.setText(LocaleController.getString(R.string.HashtagSearchPlaceholder));
         emptyText.setGravity(Gravity.CENTER);

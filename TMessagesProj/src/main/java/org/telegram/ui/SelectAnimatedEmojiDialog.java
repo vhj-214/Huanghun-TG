@@ -888,6 +888,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
             emojiSearchGridView.getItemAnimator().setMoveInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         }
         TextView emptyViewText = new TextView(context);
+        emptyViewText.setTypeface(AndroidUtilities.regular());
         if (type == TYPE_AVATAR_CONSTRUCTOR) {
             emptyViewText.setText(LocaleController.getString(R.string.NoEmojiOrStickersFound));
         } else if (type == TYPE_EMOJI_STATUS || type == TYPE_STICKER_SET_EMOJI || type == TYPE_EMOJI_STATUS_TOP || type == TYPE_TAGS || type == TYPE_EMOJI_STATUS_CHANNEL || type == TYPE_EMOJI_STATUS_CHANNEL_TOP) {

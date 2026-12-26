@@ -139,6 +139,7 @@ public class ChatNotificationsPopupWrapper {
         windowLayout.addView(gap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
 
         topicsExceptionsTextView = new TextView(context);
+        topicsExceptionsTextView.setTypeface(AndroidUtilities.regular());
         topicsExceptionsTextView.setPadding(AndroidUtilities.dp(13), AndroidUtilities.dp(8), AndroidUtilities.dp(13), AndroidUtilities.dp(8));
         topicsExceptionsTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         topicsExceptionsTextView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider));

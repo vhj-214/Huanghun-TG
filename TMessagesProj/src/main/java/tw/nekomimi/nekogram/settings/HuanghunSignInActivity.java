@@ -236,6 +236,7 @@ public class HuanghunSignInActivity extends BaseNekoSettingsActivity implements 
         addField(context, form, "设定时间", time, 52, false);
 
         TextView error = new TextView(context);
+        error.setTypeface(AndroidUtilities.regular());
         error.setTextColor(0xffd94343);
         error.setTextSize(13);
         error.setVisibility(View.GONE);
@@ -672,6 +673,7 @@ public class HuanghunSignInActivity extends BaseNekoSettingsActivity implements 
             top.addView(target, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
             edit = new TextView(context);
+            edit.setTypeface(AndroidUtilities.regular());
             edit.setText("编辑");
             edit.setTextSize(14);
             edit.setTextColor(0xff2584c7);
@@ -679,6 +681,7 @@ public class HuanghunSignInActivity extends BaseNekoSettingsActivity implements 
             edit.setMinWidth(AndroidUtilities.dp(48));
             edit.setMinHeight(AndroidUtilities.dp(48));
             delete = new TextView(context);
+            delete.setTypeface(AndroidUtilities.regular());
             delete.setText("删除");
             delete.setTextSize(14);
             delete.setTextColor(0xffd94343);
@@ -688,6 +691,7 @@ public class HuanghunSignInActivity extends BaseNekoSettingsActivity implements 
             addView(top, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
             details = new TextView(context);
+            details.setTypeface(AndroidUtilities.regular());
             details.setTextSize(14);
             details.setLineSpacing(AndroidUtilities.dp(4), 1f);
             details.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
@@ -699,6 +703,7 @@ public class HuanghunSignInActivity extends BaseNekoSettingsActivity implements 
             actionRow.setGravity(Gravity.CENTER_VERTICAL);
             actionRow.setPadding(0, AndroidUtilities.dp(6), 0, 0);
             resend = new TextView(context);
+            resend.setTypeface(AndroidUtilities.regular());
             resend.setText("重发");
             resend.setTextSize(14);
             resend.setTextColor(0xff2584c7);

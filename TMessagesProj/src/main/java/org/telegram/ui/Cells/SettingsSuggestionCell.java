@@ -68,6 +68,7 @@ public class SettingsSuggestionCell extends LinearLayout {
 
         for (int a = 0; a < 2; a++) {
             TextView textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setBackground(Theme.AdaptiveRipple.filledRectByKey(Theme.key_featuredStickers_addButton, 8));
             ScaleStateListAnimator.apply(textView, 0.02f, 1.5f);
             textView.setLines(1);

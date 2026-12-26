@@ -15,6 +15,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.SimpleActionBar;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -27,6 +29,9 @@ import org.telegram.ui.Components.TranslateAlert2;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
+
+import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
+import tw.nekomimi.nekogram.settings.NekoExtensionsActivity;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -47,7 +52,7 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
         default void onNewsSettingsSaved(boolean sources) {}
     }
 
-    private static final int ID_ARCHIVE = 1, ID_TRANSLATE = 2, ID_HIDDEN_PAGE = 3;
+    private static final int ID_ARCHIVE = 1, ID_TRANSLATE = 2, ID_HIDDEN_PAGE = 3, ID_BLOCK = 4, ID_BLOCK_RULES = 5;
     /** every row needs its own id: the adapter's diff matches rows of a type by id (all spaces would be one row) */
     private static final int ID_TRANSLATE_HEADER = 10, ID_GAP_TRANSLATE = 11, ID_GAP_LANGUAGES = 12, ID_TOP = 13;
 
@@ -187,6 +192,21 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
         return true;
     }
 
+    /** Huanghun: no white fade plate over the wallpaper; header stays transparent glass. */
+    @Override
+    protected boolean useFadeDrawableForActionBar() {
+        return false;
+    }
+
+    /** Transparent glass pills over the wallpaper, not near-opaque white. */
+    @Override
+    public SimpleActionBar createSimpleActionBar(Context context) {
+        SimpleActionBar bar = super.createSimpleActionBar(context);
+        bar.setButtonsGlassColorProvider(BlurredBackgroundProviderImpl.lightHeaderGlass(getResourceProvider()));
+        bar.setBackground(null);
+        return bar;
+    }
+
     @Override
     public View createView(Context context) {
         setHasOwnBackground(true);
@@ -320,6 +340,15 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
         items.add(UItem.asCheck(ID_ARCHIVE, getString(R.string.NewsSettingsIncludeArchive)).setChecked(NewsSettings.includesArchive(currentAccount)));
         items.add(UItem.asShadow(getString(R.string.NewsSettingsIncludeArchiveInfo)));
 
+        // Huanghun message blocking, shared with the blocking zone master switch.
+        items.add(UItem.asCheck(ID_BLOCK, "消息屏蔽").setChecked(HuanghunBlockHelper.isMasterEnabled(currentAccount)));
+        items.add(UItem.asShadow("开启后，命中屏蔽规则的帖子不在新闻中显示；与黄昏插件功能设置的屏蔽专区总开关同步。"));
+        java.util.List<String> enabledCategories = HuanghunBlockHelper.enabledCategoryNames(currentAccount);
+        String rulesValue = enabledCategories.isEmpty() ? "未开启分类"
+                : android.text.TextUtils.join("、", enabledCategories);
+        items.add(UItem.asSettingsCell(ID_BLOCK_RULES, "屏蔽规则", rulesValue));
+        items.add(UItem.asShadow("选择赌博、诈骗等分类与自定义关键词，默认勾选赌博、诈骗。"));
+
         if (!folders.isEmpty()) {
             items.add(UItem.asHeader(getString(R.string.NewsSettingsFolders)));
             FeedPromptCell.Prompt block = chipBlock("folders");
@@ -403,6 +432,16 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         final int id = item.id;
+        if (id == ID_BLOCK) {
+            HuanghunBlockHelper.setMasterEnabled(currentAccount,
+                    !HuanghunBlockHelper.isMasterEnabled(currentAccount));
+            listView.adapter.update(true);
+            return;
+        }
+        if (id == ID_BLOCK_RULES) {
+            presentFragment(new NekoExtensionsActivity(NekoExtensionsActivity.Section.BLOCK));
+            return;
+        }
         if (id == ID_HIDDEN_PAGE) {
             presentFragment(new NewsHiddenChannelsActivity(count -> {
                 changed = true;
@@ -441,6 +480,8 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
     @Override
     public void onResume() {
         super.onResume();
+        // back from the blocking zone: master switch / category value follow
+        if (listView != null) listView.adapter.update(true);
         // back from Hidden Channels: the row follows once the page is in view
         final int now = pendingHiddenCount;
         pendingHiddenCount = -1;

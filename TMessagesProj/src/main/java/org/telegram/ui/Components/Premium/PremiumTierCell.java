@@ -77,6 +77,7 @@ public class PremiumTierCell extends ViewGroup {
         addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 0, 8, 0, 0));
 
         discountView = new TextView(context);
+        discountView.setTypeface(AndroidUtilities.regular());
         discountView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         discountView.setTextColor(Color.WHITE);
         discountView.setPadding(AndroidUtilities.dp(3), 0, AndroidUtilities.dp(3), 0);
@@ -84,6 +85,7 @@ public class PremiumTierCell extends ViewGroup {
         addView(discountView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         pricePerYearStrikeView = new TextView(context);
+        pricePerYearStrikeView.setTypeface(AndroidUtilities.regular());
         pricePerYearStrikeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         pricePerYearStrikeView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         pricePerYearStrikeView.getPaint().setStrikeThruText(true);
@@ -91,12 +93,14 @@ public class PremiumTierCell extends ViewGroup {
         addView(pricePerYearStrikeView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         pricePerYearView = new TextView(context);
+        pricePerYearView.setTypeface(AndroidUtilities.regular());
         pricePerYearView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         pricePerYearView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         pricePerYearView.setSingleLine();
         addView(pricePerYearView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         pricePerMonthView = new TextView(context);
+        pricePerMonthView.setTypeface(AndroidUtilities.regular());
         pricePerMonthView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         pricePerMonthView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         pricePerMonthView.setSingleLine();

@@ -82,6 +82,7 @@ public class ChatGreetingsView extends LinearLayout {
         titleView.setGravity(Gravity.CENTER);
 
         descriptionView = new TextView(context);
+        descriptionView.setTypeface(AndroidUtilities.regular());
         descriptionView.setTextAlignment(TEXT_ALIGNMENT_CENTER);
         descriptionView.setGravity(Gravity.CENTER);
         descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -157,6 +158,7 @@ public class ChatGreetingsView extends LinearLayout {
             premiumIconView.playAnimation();
             if (premiumTextView == null) {
                 premiumTextView = new TextView(getContext());
+                premiumTextView.setTypeface(AndroidUtilities.regular());
                 premiumTextView.setTextAlignment(TEXT_ALIGNMENT_CENTER);
                 premiumTextView.setGravity(Gravity.CENTER);
                 premiumTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
@@ -553,6 +555,7 @@ public class ChatGreetingsView extends LinearLayout {
         layout.addView(headerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 0, 12, 0));
 
         TextView descriptionView = new TextView(context);
+        descriptionView.setTypeface(AndroidUtilities.regular());
         descriptionView.setGravity(Gravity.CENTER);
         descriptionView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

@@ -83,6 +83,7 @@ public class FeedPromptCell extends ViewGroup implements NotificationCenter.Noti
         }
         if (subtitle == null) {
             subtitle = new TextView(getContext());
+            subtitle.setTypeface(AndroidUtilities.regular());
             subtitle.setTextSize(13);
             subtitle.setGravity(Gravity.CENTER_HORIZONTAL);
             subtitle.setLineSpacing(dp(1.5f), 1f);

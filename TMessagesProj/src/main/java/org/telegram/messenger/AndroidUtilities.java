@@ -254,6 +254,7 @@ public class AndroidUtilities {
     public final static int REPLACING_TAG_TYPE_LINK_NBSP = 3;
     public final static int REPLACING_TAG_TYPE_UNDERLINE = 4;
 
+    public final static String TYPEFACE_ROBOTO_REGULAR = "fonts/rregular.ttf";
     public final static String TYPEFACE_ROBOTO_MEDIUM = "fonts/rmedium.ttf";
     public final static String TYPEFACE_ROBOTO_EXTRA_BOLD = "fonts/rextrabold.ttf";
     public final static String TYPEFACE_ROBOTO_MEDIUM_ITALIC = "fonts/rmediumitalic.ttf";
@@ -263,18 +264,40 @@ public class AndroidUtilities {
     public static final String TYPEFACE_RCONDENSED_BOLD = "fonts/rcondensedbold.ttf";
 
     public static Typeface mediumTypeface;
+    public static Typeface regularTypeface;
     public static ThreadLocal<byte[]> readBufferLocal = new ThreadLocal<>();
     public static ThreadLocal<byte[]> bufferLocal = new ThreadLocal<>();
 
     public static Typeface bold() {
         if (mediumTypeface == null) {
-            if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // A selected Huanghun font wins over the system-bold option, otherwise
+            // titles/headers stay in the system font while body text uses the custom one.
+            if (SharedConfig.useSystemBoldFont && !TypefaceHelper.isHuanghunTypefaceSelected()
+                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 mediumTypeface = Typeface.create(null, 500, false);
             } else {
                 mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
             }
         }
         return mediumTypeface;
+    }
+
+    /**
+     * Regular-weight counterpart of {@link #bold()}. Plain TextViews and paints that
+     * never called setTypeface used to stay in the system font, which mixed with the
+     * custom font on titles. Returns Typeface.DEFAULT when no custom/system font
+     * mode is active, so default appearance is unchanged.
+     */
+    public static Typeface regular() {
+        if (regularTypeface == null) {
+            if (TypefaceHelper.isHuanghunTypefaceSelected() || NekoConfig.typeface.Bool()) {
+                regularTypeface = getTypeface(TYPEFACE_ROBOTO_REGULAR);
+            }
+            if (regularTypeface == null) {
+                regularTypeface = Typeface.DEFAULT;
+            }
+        }
+        return regularTypeface;
     }
 
     private static final Hashtable<String, Typeface> typefaceCache = new Hashtable<>();
@@ -2400,6 +2423,7 @@ public class AndroidUtilities {
     public static void resetTypefaceCache() {
         typefaceCache.clear();
         mediumTypeface = null;
+        regularTypeface = null;
         TypefaceHelper.clearHuanghunTypefaceCache();
     }
 

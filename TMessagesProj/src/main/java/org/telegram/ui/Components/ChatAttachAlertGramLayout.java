@@ -393,6 +393,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         centerBottomContainer.addView(centerBottom, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         tapToSetAmount = new TextView(context);
+        tapToSetAmount.setTypeface(AndroidUtilities.regular());
         tapToSetAmount.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(tapToSetAmount, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
         tapToSetAmount.setPadding(dp(10), 0, dp(10), 0);
@@ -420,6 +421,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         centerBottomVisible = false;
 
         commentView = new TextView(context);
+        commentView.setTypeface(AndroidUtilities.regular());
         final MessageDrawable commentBackground = this.commentBackground = new MessageDrawable(MessageDrawable.TYPE_TEXT, true, false);
         commentBackground.shadow = false;
         commentBackground.paint.setStyle(Paint.Style.STROKE);
@@ -471,6 +473,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         bottomContainer.addView(bottomIntroContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         balanceView = new TextView(context);
+        balanceView.setTypeface(AndroidUtilities.regular());
         ThemeBind.textColor(balanceView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
         balanceView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         balanceView.setGravity(Gravity.CENTER);
@@ -481,6 +484,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         ));
 
         feeView = new TextView(context);
+        feeView.setTypeface(AndroidUtilities.regular());
         ThemeBind.textColor(feeView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
         feeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         feeView.setGravity(Gravity.CENTER);

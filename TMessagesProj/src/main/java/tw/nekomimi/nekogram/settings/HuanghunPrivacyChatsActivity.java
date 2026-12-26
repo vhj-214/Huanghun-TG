@@ -100,6 +100,7 @@ public class HuanghunPrivacyChatsActivity extends BaseFragment {
         actionBar.setBackgroundColor(0x20FFFFFF);
 
         selectionStatus = new TextView(context);
+        selectionStatus.setTypeface(AndroidUtilities.regular());
         selectionStatus.setTextSize(13);
         selectionStatus.setGravity(Gravity.CENTER_VERTICAL);
         selectionStatus.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);

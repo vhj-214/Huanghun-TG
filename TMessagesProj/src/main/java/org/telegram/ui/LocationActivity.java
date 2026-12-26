@@ -362,6 +362,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             lastPressedMarkerView.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), 18, 10, 18, 0));
 
             TextView addressTextView = new TextView(context);
+            addressTextView.setTypeface(AndroidUtilities.regular());
             addressTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             addressTextView.setMaxLines(1);
             addressTextView.setEllipsize(TextUtils.TruncateAt.END);
@@ -975,6 +976,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         emptyView.addView(emptyTitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 11, 0, 0));
 
         emptySubtitleTextView = new TextView(context);
+        emptySubtitleTextView.setTypeface(AndroidUtilities.regular());
         emptySubtitleTextView.setTextColor(getThemedColor(Theme.key_dialogEmptyText));
         emptySubtitleTextView.setGravity(Gravity.CENTER);
         emptySubtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -1676,6 +1678,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
 
     private TextView getAttributionOverlay(Context context) {
         attributionOverlay = new TextView(context);
+        attributionOverlay.setTypeface(AndroidUtilities.regular());
         attributionOverlay.setText(Html.fromHtml("© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"));
         attributionOverlay.setShadowLayer(1, -1, -1, Color.WHITE);
         attributionOverlay.setLinksClickable(true);

@@ -52,6 +52,7 @@ public class RegexFiltersExclusionPopupWrapper {
 
         ActionBarMenuItem.addColoredGap(windowLayout, resourcesProvider);
         TextView textView = new TextView(context);
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTag(R.id.fit_width_tag, 1);
         textView.setPadding(AndroidUtilities.dp(13), AndroidUtilities.dp(8), AndroidUtilities.dp(13), AndroidUtilities.dp(8));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);

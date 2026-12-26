@@ -68,6 +68,7 @@ public class WalletWordCell extends FrameLayout {
         setPadding(dp(20), 0, dp(11), 0);
 
         numberView = new TextView(context);
+        numberView.setTypeface(AndroidUtilities.regular());
         numberView.setTextSize(15);
         numberView.setGravity(Gravity.CENTER);
         numberView.setIncludeFontPadding(false);
@@ -85,7 +86,7 @@ public class WalletWordCell extends FrameLayout {
         editText.setIncludeFontPadding(false);
         editText.setSingleLine(true);
         editText.setImeOptions(EditorInfo.IME_ACTION_NEXT);
-        editText.setTypeface(Typeface.DEFAULT);
+        editText.setTypeface(AndroidUtilities.regular());
         ThemeBind.hintTextColor(editText, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
         ThemeBind.textColor(editText, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
         editText.setHint("");

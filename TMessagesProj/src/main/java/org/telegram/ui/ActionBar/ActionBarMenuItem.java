@@ -96,6 +96,7 @@ public class ActionBarMenuItem extends FrameLayout {
 
     public static void addText(ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout, String text, Theme.ResourcesProvider resourcesProvider) {
         final TextView textView = new TextView(popupLayout.getContext());
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
         textView.setPadding(AndroidUtilities.dp(13), AndroidUtilities.dp(8), AndroidUtilities.dp(13), AndroidUtilities.dp(8));
@@ -507,6 +508,7 @@ public class ActionBarMenuItem extends FrameLayout {
     public TextView addSubItem(int id, CharSequence text) {
         createPopupLayout();
         TextView textView = new TextView(getContext());
+        textView.setTypeface(AndroidUtilities.regular());
         textView.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
         textView.setBackgroundDrawable(Theme.getSelectorDrawable(false));
         if (!LocaleController.isRTL) {
@@ -694,6 +696,7 @@ public class ActionBarMenuItem extends FrameLayout {
         createPopupLayout();
 
         TextView cell = new TextView(getContext());
+        cell.setTypeface(AndroidUtilities.regular());
         cell.setBackgroundColor(color);
         cell.setMinimumWidth(AndroidUtilities.dp(196));
         popupLayout.addView(cell);
@@ -1492,6 +1495,7 @@ public class ActionBarMenuItem extends FrameLayout {
             searchContainer.setVisibility(GONE);
 
             searchFieldCaption = new TextView(getContext());
+            searchFieldCaption.setTypeface(AndroidUtilities.regular());
             searchFieldCaption.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
             searchFieldCaption.setTextColor(getThemedColor(Theme.key_actionBarDefaultSearch));
             searchFieldCaption.setSingleLine(true);
@@ -2301,6 +2305,7 @@ public class ActionBarMenuItem extends FrameLayout {
             addView(closeIconView, LayoutHelper.createFrame(24, 24, Gravity.CENTER_VERTICAL, 8, 0, 0, 0));
 
             titleView = new TextView(context);
+            titleView.setTypeface(AndroidUtilities.regular());
             titleView.setSingleLine();
             titleView.setEllipsize(TextUtils.TruncateAt.END);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);

@@ -256,7 +256,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         int padding = AndroidUtilities.dp(16);
         balanceEditText.setPadding(dp(6), padding, padding, padding);
         balanceEditText.setInputType(InputType.TYPE_CLASS_NUMBER);
-        balanceEditText.setTypeface(Typeface.DEFAULT);
+        balanceEditText.setTypeface(AndroidUtilities.regular());
         balanceEditText.setHighlightColor(getThemedColor(Theme.key_chat_inTextSelectionHighlight));
         balanceEditText.setHandlesColor(getThemedColor(Theme.key_chat_TextSelectionCursor));
         balanceEditText.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
@@ -948,6 +948,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
                     builder.setView(linearLayout);
 
                     TextView messageTextView = new TextView(parentActivity);
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -964,6 +965,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
                     dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
 
                     messageTextView = new TextView(parentActivity);
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -986,6 +988,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
                     dotImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.MULTIPLY));
 
                     messageTextView = new TextView(parentActivity);
+                    messageTextView.setTypeface(AndroidUtilities.regular());
                     messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                     messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -1003,6 +1006,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
                         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                     } else {
                         messageTextView = new TextView(parentActivity);
+                        messageTextView.setTypeface(AndroidUtilities.regular());
                         messageTextView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
                         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                         messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);

@@ -153,6 +153,7 @@ public class HuanghunVideoLibraryActivity extends BaseFragment {
         root.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP, 0, topOffset, 0, 0));
 
         emptyView = new TextView(context);
+        emptyView.setTypeface(AndroidUtilities.regular());
         emptyView.setGravity(Gravity.CENTER);
         emptyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         emptyView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
@@ -341,6 +342,7 @@ public class HuanghunVideoLibraryActivity extends BaseFragment {
             card.addView(textContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 122, 0, selectionEnabled ? 48 : 14, 0));
 
             title = new TextView(context);
+            title.setTypeface(AndroidUtilities.regular());
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -348,6 +350,7 @@ public class HuanghunVideoLibraryActivity extends BaseFragment {
             textContainer.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             subtitle = new TextView(context);
+            subtitle.setTypeface(AndroidUtilities.regular());
             subtitle.setSingleLine(true);
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             subtitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
@@ -404,6 +407,7 @@ public class HuanghunVideoLibraryActivity extends BaseFragment {
         container.setOrientation(LinearLayout.VERTICAL);
         container.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
         TextView titleView = new TextView(getParentActivity());
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setText(title);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));

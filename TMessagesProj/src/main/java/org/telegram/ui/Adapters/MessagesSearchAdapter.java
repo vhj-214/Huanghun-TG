@@ -348,6 +348,7 @@ public class MessagesSearchAdapter extends RecyclerListView.SelectionAdapter imp
                 addView(titleTextView[i], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 76, 7, 40, 0));
 
                 subtitleTextView[i] = new TextView(context);
+                subtitleTextView[i].setTypeface(AndroidUtilities.regular());
                 subtitleTextView[i].setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
                 subtitleTextView[i].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                 subtitleTextView[i].setVisibility(i == 0 ? View.VISIBLE : View.GONE);

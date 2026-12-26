@@ -714,6 +714,7 @@ public class TranslateAlert3 extends BottomSheetWithRecyclerListView {
             addView(shortTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             moreView = new TextView(context);
+            moreView.setTypeface(AndroidUtilities.regular());
             moreView.setText(getString(R.string.DescriptionMore));
             moreView.setPadding(dp(8), 0, dp(8), 0);
             moreView.setGravity(Gravity.CENTER);

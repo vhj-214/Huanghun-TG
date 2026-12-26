@@ -65,11 +65,13 @@ public class PremiumGiftTierCell extends ViewGroup {
         addView(checkBox);
 
         titleView = new TextView(context);
+        titleView.setTypeface(AndroidUtilities.regular());
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 0, 8, 0, 0));
 
         discountView = new TextView(context);
+        discountView.setTypeface(AndroidUtilities.regular());
         discountView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         discountView.setTextColor(Color.WHITE);
         discountView.setPadding(AndroidUtilities.dp(3), 0, AndroidUtilities.dp(3), 0);
@@ -77,11 +79,13 @@ public class PremiumGiftTierCell extends ViewGroup {
         addView(discountView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         pricePerMonthView = new TextView(context);
+        pricePerMonthView.setTypeface(AndroidUtilities.regular());
         pricePerMonthView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         pricePerMonthView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         addView(pricePerMonthView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         priceTotalView = new TextView(context);
+        priceTotalView.setTypeface(AndroidUtilities.regular());
         priceTotalView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         priceTotalView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         addView(priceTotalView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.END));

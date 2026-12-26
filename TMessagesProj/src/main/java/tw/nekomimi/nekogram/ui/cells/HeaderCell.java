@@ -95,6 +95,7 @@ public class HeaderCell extends LinearLayout {
         }
 
         textView2 = new TextView(getContext());
+        textView2.setTypeface(AndroidUtilities.regular());
         textView2.setTextSize(13);
         textView2.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
         textView2.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));

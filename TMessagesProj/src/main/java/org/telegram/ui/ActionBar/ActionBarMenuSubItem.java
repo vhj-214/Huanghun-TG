@@ -1,5 +1,7 @@
 package org.telegram.ui.ActionBar;
 
+import org.telegram.messenger.AndroidUtilities;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -393,6 +395,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     public void setSubtext(CharSequence text) {
         if (subtextView == null) {
             subtextView = new TextView(getContext());
+            subtextView.setTypeface(AndroidUtilities.regular());
             subtextView.setLines(1);
             subtextView.setSingleLine(true);
             subtextView.setGravity(Gravity.LEFT);

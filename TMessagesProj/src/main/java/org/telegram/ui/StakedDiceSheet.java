@@ -238,7 +238,7 @@ public class StakedDiceSheet extends BottomSheetWithRecyclerListView {
         int padding = AndroidUtilities.dp(16);
         editText.setPadding(dp(6), padding, padding, padding);
         editText.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        editText.setTypeface(Typeface.DEFAULT);
+        editText.setTypeface(AndroidUtilities.regular());
         editText.setSelectAllOnFocus(true);
         editText.setHighlightColor(Theme.getColor(Theme.key_chat_inTextSelectionHighlight, resourcesProvider));
         editText.setHandlesColor(Theme.getColor(Theme.key_chat_TextSelectionCursor, resourcesProvider));
@@ -256,6 +256,7 @@ public class StakedDiceSheet extends BottomSheetWithRecyclerListView {
         editView.addView(editTextContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView subPriceView = new TextView(context);
+        subPriceView.setTypeface(AndroidUtilities.regular());
         subPriceView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         subPriceView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3));
         editTextContainer.addView(subPriceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 14, 0));
@@ -496,7 +497,7 @@ public class StakedDiceSheet extends BottomSheetWithRecyclerListView {
         AndroidUtilities.removeFromParent(layout.textView);
         layout.textView = new ButtonSpan.TextViewButtons(f.getContext());
         layout.textView.setSingleLine();
-        layout.textView.setTypeface(Typeface.SANS_SERIF);
+        layout.textView.setTypeface(AndroidUtilities.regular());
         layout.textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         layout.textView.setEllipsize(TextUtils.TruncateAt.END);
         layout.textView.setPadding(0, dp(8), 0, dp(8));

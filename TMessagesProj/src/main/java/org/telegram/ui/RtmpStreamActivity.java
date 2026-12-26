@@ -389,6 +389,7 @@ public class RtmpStreamActivity extends Dialog implements NotificationCenter.Not
         progressView.setProgressColor(Color.WHITE);
         videoCard.addView(progressView, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
         noStreamView = new TextView(context);
+        noStreamView.setTypeface(AndroidUtilities.regular());
         noStreamView.setTextColor(ColorUtils.setAlphaComponent(Color.WHITE, 0xcc));
         noStreamView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         noStreamView.setGravity(Gravity.CENTER);
@@ -2195,6 +2196,7 @@ public class RtmpStreamActivity extends Dialog implements NotificationCenter.Not
             imageView.setColorFilter(Color.WHITE);
             addView(imageView, LayoutHelper.createLinear(52 + BUTTON_RIM_ROOM_DP * 2, 52 + BUTTON_RIM_ROOM_DP * 2, Gravity.CENTER_HORIZONTAL, 0, 6 - BUTTON_RIM_ROOM_DP, 0, 0));
             textView = new TextView(context);
+            textView.setTypeface(AndroidUtilities.regular());
             textView.setTextColor(Color.WHITE);
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             textView.setSingleLine(true);

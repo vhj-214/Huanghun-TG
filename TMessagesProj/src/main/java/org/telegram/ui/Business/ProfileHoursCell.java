@@ -38,6 +38,7 @@ import java.time.DayOfWeek;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Calendar;
+import org.telegram.messenger.AndroidUtilities;
 
 public class ProfileHoursCell extends LinearLayout {
 
@@ -74,11 +75,13 @@ public class ProfileHoursCell extends LinearLayout {
                 line.setMinimumHeight(dp(60));
 
                 textView = new TextView(context);
+                textView.setTypeface(AndroidUtilities.regular());
                 textView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 line.addView(textView, LayoutHelper.createFrameRelatively(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.START, 0, 9.33f, 0, 0));
 
                 labelText[i] = new TextView(context);
+                labelText[i].setTypeface(AndroidUtilities.regular());
                 labelText[i].setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
                 labelText[i].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                 labelText[i].setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
@@ -91,6 +94,7 @@ public class ProfileHoursCell extends LinearLayout {
                 timeText[i] = new TextView[2];
                 for (int a = 0; a < 2; ++a) {
                     timeText[i][a] = new TextView(context);
+                    timeText[i][a].setTypeface(AndroidUtilities.regular());
                     timeText[i][a].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     timeText[i][a].setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
                     timeText[i][a].setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
@@ -99,6 +103,7 @@ public class ProfileHoursCell extends LinearLayout {
 
                 for (int a = 0; a < 2; ++a) {
                     labelTimeText[a] = new TextView(context);
+                    labelTimeText[a].setTypeface(AndroidUtilities.regular());
                     labelTimeText[a].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     labelTimeText[a].setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
                     labelTimeText[a].setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
@@ -135,6 +140,7 @@ public class ProfileHoursCell extends LinearLayout {
                 line.setOrientation(HORIZONTAL);
 
                 labelText[i] = new TextView(context);
+                labelText[i].setTypeface(AndroidUtilities.regular());
                 labelText[i].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 labelText[i].setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
                 labelText[i].setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
@@ -143,6 +149,7 @@ public class ProfileHoursCell extends LinearLayout {
                 timeText[i] = new TextView[2];
                 for (int a = 0; a < 2; ++a) {
                     timeText[i][a] = new TextView(context);
+                    timeText[i][a].setTypeface(AndroidUtilities.regular());
                     timeText[i][a].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     timeText[i][a].setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
                     timeText[i][a].setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
