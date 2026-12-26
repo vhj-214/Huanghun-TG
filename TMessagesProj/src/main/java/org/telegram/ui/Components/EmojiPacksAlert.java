@@ -1311,8 +1311,9 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
             } else if (viewType == VIEW_TYPE_HEADER) {
                 view = new EmojiPackHeader(getContext(), customEmojiPacks.data.length <= 1);
             } else if (viewType == VIEW_TYPE_TEXT) {
-                view = new TextView(getContext());
-                view.setTypeface(AndroidUtilities.regular());
+                TextView textView = new TextView(getContext());
+                textView.setTypeface(AndroidUtilities.regular());
+                view = textView;
             } else if (viewType == VIEW_TYPE_SEPARATOR) {
                 view = new SeparatorView(getContext());
             }
