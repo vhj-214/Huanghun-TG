@@ -1772,7 +1772,7 @@ public final class HuanghunBlockHelper {
                 String content = entry.getValue().toString().trim();
                 if (name.equals("[排除词]")) {
                     state.excludeWords = content;
-                } else if (name.startsWith("[分类:") {
+                } else if (name.startsWith("[分类:")) {
                     int close = name.indexOf(']');
                     String categoryName = close > 4 ? name.substring(4, close) : "";
                     for (Category category : CATEGORIES) {
