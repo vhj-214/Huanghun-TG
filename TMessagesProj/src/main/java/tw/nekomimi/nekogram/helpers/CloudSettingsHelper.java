@@ -604,6 +604,10 @@ public class CloudSettingsHelper {
     }
 
     static boolean isEmptyPublicState(JSONObject state) {
+        JSONObject premium = state.optJSONObject("premium");
+        if (premium != null && premium.optBoolean("active", false)) {
+            return false;
+        }
         return (state.optJSONArray("gifts") == null
                 || state.optJSONArray("gifts").length() == 0)
                 && state.optLong("stars") == 0
@@ -723,7 +727,11 @@ public class CloudSettingsHelper {
         item.put("valueCurrency", truncate(gift.getValueCurrency()));
         item.put("valueUsdAmount", Math.max(0L, gift.getValueUsdAmount()));
         item.put("availabilityIssued", Math.max(0, gift.getAvailabilityIssued()));
-        item.put("availabilityTotal", Math.max(0, gift.getAvailabilityTotal()));
+        // Contract: at most 20 gift fields. Sending 21 (with
+        // availabilityTotal) made servers <= 1.2.0 reject the whole
+        // public-state PUT with 400, so premium/gifts never synced
+        // even though the settings backup uploaded fine. Server
+        // 1.2.1 raises the cap, but stay within 20 for old servers.
         return item;
     }
 

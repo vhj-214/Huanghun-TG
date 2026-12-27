@@ -993,19 +993,29 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 // stays transparent until its first video frame; without this
                 // wallpaper/theme fallback, expanded search exposes the window's
                 // black base above the search field.
-                // Theme base first: if wallpaper capture yields nothing
-                // (dynamic/video wallpaper, not yet attached), the strip
-                // must fall back to the theme color, never window black.
-                {
-                    int oldColor = blurScrimPaint.getColor();
-                    blurScrimPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-                    canvas.drawRect(rectTmp, blurScrimPaint);
-                    blurScrimPaint.setColor(oldColor);
-                }
                 if (getBackgroundImage() != null) {
+                    // Paint the wallpaper drawable directly, aligned to
+                    // the full screen, instead of capturing backgroundView.
+                    // Capture composited black in expanded search: the
+                    // background view is laid out below the fitsSystemWindows
+                    // top padding and its pattern/bitmap branches clip to
+                    // below the action bar, so the header strip (status bar
+                    // + search field) got only the theme/window base, which
+                    // is black in this theme. Direct draw cannot clip or
+                    // offset the strip away. Bounds are reset by
+                    // BackgroundView.onDraw later in the same frame.
                     canvas.save();
                     canvas.translate(0, -y);
-                    captureWallpaperBackground(canvas, new RectF(rectTmp));
+                    canvas.clipRect(rectTmp);
+                    android.graphics.drawable.Drawable wallpaper = getBackgroundImage();
+                    int rootHeight = getRootView() != null
+                            ? getRootView().getMeasuredHeight() : getMeasuredHeight();
+                    if (rootHeight <= 0) {
+                        rootHeight = getMeasuredHeight();
+                    }
+                    wallpaper.setAlpha(255);
+                    wallpaper.setBounds(0, 0, getMeasuredWidth(), rootHeight);
+                    wallpaper.draw(canvas);
                     canvas.restore();
                 } else {
                     int oldColor = blurScrimPaint.getColor();
