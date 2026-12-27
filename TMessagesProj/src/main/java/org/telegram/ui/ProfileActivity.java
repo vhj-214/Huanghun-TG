@@ -12254,13 +12254,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             // Another Huanghun user's published membership/gifts/balances
             // are read-only display data on their profile. Fetch is
-            // throttled and cached; the summary appears once it lands.
+            // throttled and cached. The one-line summary is not appended
+            // to the online status anymore.
             if (!user.bot && user.id != getUserConfig().getClientUserId()) {
                 tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.fetchIfStale(currentAccount, user.id);
-                String huanghunSummary = tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.summaryText(user.id);
-                if (huanghunSummary != null && newString2 != null && !newString2.isEmpty()) {
-                    newString2 = newString2 + " · " + huanghunSummary;
-                }
             }
             hasCustomPhoto = user.photo != null && user.photo.personal;
             try {
