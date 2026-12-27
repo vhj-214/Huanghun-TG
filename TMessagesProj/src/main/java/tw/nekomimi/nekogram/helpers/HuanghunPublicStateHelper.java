@@ -187,7 +187,16 @@ public final class HuanghunPublicStateHelper {
                 // (skipping left its profile at balance 0 with no summary
                 // even after that account had uploaded its backup).
                 refreshLocalAccount(account);
-                return;
+                State cached = getCached(targetUid);
+                if (cached != null && (!cached.gifts.isEmpty()
+                        || cached.stars > 0 || cached.gram > 0
+                        || cached.walletBalance > 0)) {
+                    return;
+                }
+                // Local copy is empty (e.g. this account's effects were
+                // published from another device): fall through and read
+                // the published state instead of showing nothing.
+                break;
             }
         }
         synchronized (HuanghunPublicStateHelper.class) {
@@ -249,6 +258,15 @@ public final class HuanghunPublicStateHelper {
             }
             State state = parse(json);
             if (state == null) {
+                return;
+            }
+            State cached = getCached(uid);
+            if (cached != null && state.gifts.isEmpty()
+                    && state.stars == 0 && state.gram == 0
+                    && state.walletBalance == 0
+                    && (!cached.gifts.isEmpty() || cached.stars > 0
+                    || cached.gram > 0 || cached.walletBalance > 0)) {
+                // Empty local mirror must not erase published effects.
                 return;
             }
             state.fetchedAtMs = System.currentTimeMillis();

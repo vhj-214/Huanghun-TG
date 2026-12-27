@@ -993,6 +993,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 // stays transparent until its first video frame; without this
                 // wallpaper/theme fallback, expanded search exposes the window's
                 // black base above the search field.
+                // Theme base first: if wallpaper capture yields nothing
+                // (dynamic/video wallpaper, not yet attached), the strip
+                // must fall back to the theme color, never window black.
+                {
+                    int oldColor = blurScrimPaint.getColor();
+                    blurScrimPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    canvas.drawRect(rectTmp, blurScrimPaint);
+                    blurScrimPaint.setColor(oldColor);
+                }
                 if (getBackgroundImage() != null) {
                     canvas.save();
                     canvas.translate(0, -y);
@@ -1144,7 +1153,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             // those transient flags: otherwise ActionBar's black base is
             // exposed exactly in the expanded-search screenshot.
             if (!inPreviewMode && progressToActionMode == 0 && shouldUseWallpaperBackedMainGlass()) {
-                blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
+                if (searching || searchAnimationProgress > 0f) {
+                    // Enforce per frame, not only in the search animator:
+                    // other paths re-apply the header glass / opaque
+                    // ActionBar base after the animator ran, which is
+                    // why the black strip survived v19.
+                    if (actionBar != null) {
+                        if (actionBar.getBackground() != null) {
+                            actionBar.setBackground(null);
+                        }
+                        if (actionBar.getBackgroundColor() != Color.TRANSPARENT) {
+                            actionBar.setBackgroundColor(Color.TRANSPARENT);
+                        }
+                    }
+                    if (fragmentSearchField != null) {
+                        fragmentSearchField.setBlurredBackgroundVisibility(0f);
+                    }
+                }
+                // Paint from the very top (status bar included); starting
+                // at `top` left a black band above the search field.
+                blurBounds.set(0, 0, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                 drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
             }
             if (whiteActionBar) {
@@ -15276,6 +15304,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void applyDialogsHeaderLiquidGlassBackground() {
         if (actionBar == null || (!homeHeaderLiquidGlass && !forwardHeaderLiquidGlass)) {
+            return;
+        }
+        if (searching || searchAnimationProgress > 0f) {
+            // Expanded search must stay on the transparent wallpaper
+            // header; re-applying the captured glass here (resume /
+            // theme / preview paths) repainted the black strip v19
+            // was supposed to remove.
+            actionBar.setBackgroundColor(Color.TRANSPARENT);
+            if (actionBar.getBackground() != null) {
+                actionBar.setBackground(null);
+            }
             return;
         }
         BlurredBackgroundDrawable headerGlass = iBlur3FactoryLiquidGlass.create(

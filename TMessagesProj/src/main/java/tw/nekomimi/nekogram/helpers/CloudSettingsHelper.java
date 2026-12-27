@@ -587,9 +587,28 @@ public class CloudSettingsHelper {
             return;
         }
         int account = accounts.get(index);
+        if (account != selectedAccount) {
+            // A logged-in account with no local display data on this
+            // device must not wipe its published state with an empty
+            // whole-state replace.
+            JSONObject local = buildPublicState(account);
+            if (local == null || isEmptyPublicState(local)) {
+                publishNextPublicState(accounts, index + 1, selectedAccount,
+                        selectedError, done);
+                return;
+            }
+        }
         publishPublicState(account, error -> publishNextPublicState(
                 accounts, index + 1, selectedAccount,
                 account == selectedAccount ? error : selectedError, done));
+    }
+
+    static boolean isEmptyPublicState(JSONObject state) {
+        return (state.optJSONArray("gifts") == null
+                || state.optJSONArray("gifts").length() == 0)
+                && state.optLong("stars") == 0
+                && state.optLong("gram") == 0
+                && state.optDouble("walletBalance", 0) == 0;
     }
 
     public void publishPublicState(int account) {
@@ -630,9 +649,13 @@ public class CloudSettingsHelper {
             Long emojiUntil = null;
             TLRPC.User self = UserConfig.getInstance(account).getCurrentUser();
             if (self == null) {
-                // Publishing is a whole-state replace; never wipe the
-                // published gifts because the user object is not loaded.
-                return null;
+                // Non-selected accounts often have no loaded user object;
+                // returning null here silently skipped publishing and
+                // mirroring their membership/gifts entirely. Local gift
+                // data is keyed by uid, so a bare user with the uid is
+                // enough to build the real state.
+                self = new TLRPC.TL_user();
+                self.id = uid;
             }
             {
 

@@ -454,8 +454,13 @@ public class CloudStorageHelper extends AccountInstance {
                 // Offset was refreshed from X-HH-Server-Time; retry once.
                 return signedRequest(uid, method, path, bodyBytes, includePublicKey);
             }
-            if (e.httpStatus == 401 && !"replay_detected".equals(e.code)
-                    && !includePublicKey) {
+            if (e.httpStatus == 401 && !"replay_detected".equals(e.code)) {
+                // Also for public-state reads: servers before 1.2 require
+                // a registered viewer device and reject the public-key
+                // read, and the old code skipped registration exactly
+                // there, so membership/gifts never synced to a viewer
+                // that had not synced itself yet. Register this viewer
+                // device (first-come for its own account) and retry.
                 registerDevice(uid);
                 return signedRequest(uid, method, path, bodyBytes, includePublicKey);
             }
