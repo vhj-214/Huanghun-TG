@@ -331,6 +331,13 @@ public class CloudStorageHelper extends AccountInstance {
                 deliver(callback, error == null ? res : null, error));
     }
 
+    /** Immediately merges a gifted gift/premium into recipient public state. */
+    public void mergePublicState(long targetUid, JSONObject body,
+                                 Utilities.Callback2<String, String> callback) {
+        requestJson("POST", "/v1/public-state/" + targetUid + "/gift-merge", body,
+                (res, error) -> deliver(callback, error == null ? res : null, error));
+    }
+
     /** Reads another Huanghun user's display-only state (404 when none). */
     public void getPublicState(long targetUid, Utilities.Callback2<JSONObject, String> callback) {
         // Public display state must stay readable even when this viewer

@@ -250,6 +250,13 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 checkStoriesRows();
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
             } else if (key.equals(NekoConfig.localPremium.getKey())) {
+                // Membership marker: publish shared state immediately so
+                // other Huanghun clients refresh without waiting backup.
+                try {
+                    tw.nekomimi.nekogram.helpers.CloudSettingsHelper
+                            .getInstance().publishPublicState(currentAccount);
+                } catch (Throwable ignored) {
+                }
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
                 // MainTabsActivity inserts/removes the News tab on this (per-account) event.

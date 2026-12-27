@@ -32386,6 +32386,10 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (dialog_id > 0) {
+            tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.fetchNow(currentAccount, dialog_id);
+            tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.watch(currentAccount, dialog_id);
+        }
         cachedIsGestureNavigation = AndroidUtil.isGestureNavigation(getContext());
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();

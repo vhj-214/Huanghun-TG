@@ -84,6 +84,13 @@ public final class LocalGiftedPremium {
         NotificationCenter.getInstance(account)
                 .postNotificationName(NotificationCenter.updateInterfaces,
                         MessagesController.UPDATE_MASK_STATUS);
+        // Immediately publish into recipient public state so the other
+        // Huanghun client sees membership without waiting for a backup.
+        try {
+            tw.nekomimi.nekogram.helpers.CloudSettingsHelper
+                    .publishPremiumGiftImmediately(account, recipientId, until * 1000L);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static synchronized boolean isGifted(int account, long recipientId) {

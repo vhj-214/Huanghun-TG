@@ -14,6 +14,7 @@ import org.telegram.ui.Components.AnimatedEmojiDrawable
 import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.tl.TL_stars
 import tw.nekomimi.nekogram.NekoConfig
+import tw.nekomimi.nekogram.helpers.CloudSettingsHelper
 import tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper
 import xyz.nextalone.nagram.NaConfig
 
@@ -135,7 +136,12 @@ object LocalProfileGiftHelper {
     fun getMountedGiftData(user: TLRPC.User?): ArrayList<LocalProfileGiftData> {
         if (user == null) return arrayListOf()
         if (!isLocalUser(user.id)) return remoteGiftData(user.id)
-        return ArrayList(getDataForUser(user.id))
+        // Union local + sender-merged published gifts so a received gift
+        // shows on own profile immediately after fetch, before any backup.
+        val merged = ArrayList(getDataForUser(user.id))
+        val ids = merged.mapTo(hashSetOf()) { it.collectibleId }
+        remoteGiftData(user.id).forEach { if (ids.add(it.collectibleId)) merged.add(it) }
+        return merged
     }
 
     /** Restores a locally stored collectible for visual-only surfaces such as the QR theme picker. */
@@ -319,6 +325,13 @@ object LocalProfileGiftHelper {
         )
         sessionGifts.getOrPut(userId) { mutableMapOf() }[cardId] = gift
         saveData(userId, current)
+        // Immediately publish into recipient public state (other Huanghun
+        // client / recipient device pulls on profile/chat open + polling).
+        try {
+            CloudSettingsHelper.publishGiftImmediately(
+                UserConfig.selectedAccount, userId, current.last())
+        } catch (_: Throwable) {
+        }
     }
 
     /** Returns the original official gift object while it is available in this session. */

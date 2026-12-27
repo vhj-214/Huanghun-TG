@@ -10254,6 +10254,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (userId > 0) {
+            tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.fetchNow(currentAccount, userId);
+            tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.watch(currentAccount, userId);
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }

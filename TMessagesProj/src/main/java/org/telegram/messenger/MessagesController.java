@@ -960,6 +960,12 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isPremiumUser(TLRPC.User currentUser) {
+        if (currentUser != null && !currentUser.bot) {
+            // Badge surface: pull shared state (5s throttle, deduped) so
+            // a marker changed on another client refreshes in realtime.
+            tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper
+                    .fetchIfStale(currentAccount, currentUser.id);
+        }
         // Display only: another Huanghun user's published local Premium
         // shows the same badge here. It grants no real Premium anywhere.
         return currentUser != null && (currentUser.premium
@@ -7120,6 +7126,12 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         // Huanghun: a locally gifted Premium badge rides on the official flag.
         LocalGiftedPremium.apply(currentAccount, user);
+        // Shared public state: membership marker from another Huanghun
+        // client stamps the official flag so every badge surface agrees.
+        if (!user.premium && !user.bot
+                && tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.isPremiumActive(user.id)) {
+            user.premium = true;
+        }
         fromCache = fromCache && user.id / 1000 != 333 && user.id != 777000;
         TLRPC.User oldUser = users.get(user.id);
         if (NaConfig.INSTANCE.getSaveLocalLastSeen().Bool() && user.id != getUserConfig().getClientUserId() && user.status instanceof TLRPC.TL_userStatusOffline) {

@@ -2,6 +2,8 @@ package tw.nekomimi.nekogram.helpers;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -36,7 +38,19 @@ import java.util.Locale;
 public final class HuanghunPublicStateHelper {
 
     private static final String PREFS = "huanghun_public_state_cache";
-    private static final long FETCH_THROTTLE_MS = 60_000L;
+    private static final long FETCH_THROTTLE_MS = 5_000L;
+    private static final long POLL_MS = 15_000L;
+    private static final Handler POLL_HANDLER = new Handler(Looper.getMainLooper());
+    private static int watchedAccount = -1;
+    private static long watchedUid;
+    private static final Runnable POLL_RUNNABLE = new Runnable() {
+        @Override public void run() {
+            if (watchedUid > 0 && watchedAccount >= 0) {
+                fetchIfStale(watchedAccount, watchedUid);
+                POLL_HANDLER.postDelayed(this, POLL_MS);
+            }
+        }
+    };
 
     public static final class Gift {
         public long collectibleId;
@@ -127,6 +141,11 @@ public final class HuanghunPublicStateHelper {
                 && (state.premiumUntilMs <= 0 || state.premiumUntilMs > System.currentTimeMillis());
     }
 
+    public static long premiumUntilMs(long uid) {
+        State s = getCached(uid);
+        return s == null ? 0L : s.premiumUntilMs;
+    }
+
     /** Published wallet balance in nanotons, 0 when unknown. Cache only. */
     public static long walletBalanceNanos(long uid) {
         State state = getCached(uid);
@@ -187,15 +206,10 @@ public final class HuanghunPublicStateHelper {
                 // (skipping left its profile at balance 0 with no summary
                 // even after that account had uploaded its backup).
                 refreshLocalAccount(account);
-                State cached = getCached(targetUid);
-                if (cached != null && (!cached.gifts.isEmpty()
-                        || cached.stars > 0 || cached.gram > 0
-                        || cached.walletBalance > 0)) {
-                    return;
-                }
-                // Local copy is empty (e.g. this account's effects were
-                // published from another device): fall through and read
-                // the published state instead of showing nothing.
+                // Own/other logged-in account: still pull published state.
+                // Gifts/premium merged in by another Huanghun sender only
+                // exist server-side until this fetch; returning on a
+                // non-empty local mirror hid them indefinitely.
                 break;
             }
         }
@@ -236,12 +250,38 @@ public final class HuanghunPublicStateHelper {
                 prefs().edit().putString(Long.toString(targetUid), stateJson.toString()).apply();
             } catch (Throwable ignored) {
             }
+            // Stamp membership marker onto live user object so direct
+            // user.premium badge surfaces refresh without restart.
+            try {
+                org.telegram.tgnet.TLRPC.User live =
+                        org.telegram.messenger.MessagesController
+                                .getInstance(currentAccount).getUser(targetUid);
+                if (live != null && state.premiumActive) live.premium = true;
+            } catch (Throwable ignored) {
+            }
             NotificationCenter.getInstance(currentAccount)
                     .postNotificationName(NotificationCenter.updateInterfaces,
                             org.telegram.messenger.MessagesController.UPDATE_MASK_STATUS);
             NotificationCenter.getInstance(currentAccount)
                     .postNotificationName(NotificationCenter.starUserGiftsLoaded, targetUid, null);
         });
+    }
+
+    /** Force-refresh now (profile/chat open, gift just sent/received). */
+    public static void fetchNow(int currentAccount, long targetUid) {
+        synchronized (HuanghunPublicStateHelper.class) {
+            LAST_FETCH_MS.remove(targetUid);
+        }
+        fetchIfStale(currentAccount, targetUid);
+    }
+
+    /** Polling fallback while a profile/chat is being viewed. */
+    public static synchronized void watch(int currentAccount, long targetUid) {
+        if (targetUid <= 0) return;
+        watchedAccount = currentAccount;
+        watchedUid = targetUid;
+        POLL_HANDLER.removeCallbacks(POLL_RUNNABLE);
+        POLL_HANDLER.postDelayed(POLL_RUNNABLE, POLL_MS);
     }
 
     /** Mirrors one logged-in account's local display state into the cache. */
@@ -261,6 +301,19 @@ public final class HuanghunPublicStateHelper {
                 return;
             }
             State cached = getCached(uid);
+            if (cached != null) {
+                // Union: sender-merged gifts live only in published cache
+                // until fetched; local mirror must not erase them.
+                java.util.HashSet<Long> ids = new java.util.HashSet<>();
+                for (Gift g : state.gifts) ids.add(g.collectibleId);
+                for (Gift g : cached.gifts) {
+                    if (!ids.contains(g.collectibleId)) state.gifts.add(g);
+                }
+                if (cached.premiumActive && !state.premiumActive) {
+                    state.premiumActive = true;
+                    state.premiumUntilMs = cached.premiumUntilMs;
+                }
+            }
             if (cached != null && state.gifts.isEmpty()
                     && state.stars == 0 && state.gram == 0
                     && state.walletBalance == 0

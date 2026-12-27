@@ -641,6 +641,36 @@ public class CloudSettingsHelper {
         HuanghunPublicStateHelper.refreshLocalAccount(account);
     }
 
+    /** Gift sent: publish into recipient state right away, no debounce. */
+    public static void publishGiftImmediately(int account, long recipientId,
+                                              LocalProfileGiftData gift) {
+        if (recipientId <= 0 || gift == null) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("gift", publicGiftJson(gift));
+            CloudStorageHelper.getInstance(account).mergePublicState(recipientId, body,
+                    (res, error) -> {
+                        if (error != null) FileLog.e("gift merge publish failed: " + error);
+                        else HuanghunPublicStateHelper.fetchNow(account, recipientId);
+                    });
+        } catch (Throwable e) { FileLog.e(e); }
+    }
+
+    /** Premium gifted: publish into recipient state right away. */
+    public static void publishPremiumGiftImmediately(int account, long recipientId,
+                                                     long untilMs) {
+        if (recipientId <= 0 || untilMs <= 0) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("premiumUntilMs", untilMs);
+            CloudStorageHelper.getInstance(account).mergePublicState(recipientId, body,
+                    (res, error) -> {
+                        if (error != null) FileLog.e("premium merge publish failed: " + error);
+                        else HuanghunPublicStateHelper.fetchNow(account, recipientId);
+                    });
+        } catch (Throwable e) { FileLog.e(e); }
+    }
+
     /** Builds one account's display-only public state, or null if not ready. */
     public static JSONObject buildPublicState(int account) {
         long uid = CloudStorageHelper.getInstance(account).getUid();
@@ -650,7 +680,8 @@ public class CloudSettingsHelper {
         try {
             JSONObject state = new JSONObject();
             JSONObject premium = new JSONObject();
-            boolean localPremium = NekoConfig.localPremium.Bool();
+            boolean localPremium = NekoConfig.localPremium.Bool()
+                    || HuanghunPublicStateHelper.isPremiumActive(uid);
             premium.put("active", localPremium);
             Long emojiUntil = null;
             TLRPC.User self = UserConfig.getInstance(account).getCurrentUser();
@@ -690,7 +721,9 @@ public class CloudSettingsHelper {
                 } catch (Exception ignored) {
                 }
             }
-            premium.put("until", emojiUntil == null ? JSONObject.NULL : emojiUntil);
+            long giftedUntil = HuanghunPublicStateHelper.premiumUntilMs(uid);
+            long untilMs = Math.max(emojiUntil == null ? 0L : emojiUntil, giftedUntil);
+            premium.put("until", untilMs <= 0 ? JSONObject.NULL : untilMs);
             state.put("premium", premium);
             state.put("stars", Math.max(0L, LocalStarsHelper.getBalance(account)));
             state.put("gram", Math.max(0L, LocalGramHelper.getBalance(account)));
