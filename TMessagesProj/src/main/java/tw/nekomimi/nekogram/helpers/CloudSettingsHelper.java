@@ -158,7 +158,9 @@ public class CloudSettingsHelper {
             // server address): retry with backoff and tell the user.
             FileLog.e("Huanghun cloud auto sync failed: " + error);
             autoSyncFailures++;
-            long delay = Math.min(300_000L, 30_000L << Math.min(autoSyncFailures - 1, 3));
+            long delay = error != null && error.contains("rate_limited")
+                    ? 10 * 60_000L
+                    : Math.min(300_000L, 30_000L << Math.min(autoSyncFailures - 1, 3));
             if (autoSync) {
                 scheduleCloudSyncRetry(delay);
             }

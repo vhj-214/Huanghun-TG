@@ -1264,6 +1264,29 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             updateContextViewPosition();
             updateStoriesViewAlpha(storiesAlpha);
             super.dispatchDraw(canvas);
+            if (!inPreviewMode && progressToActionMode == 0
+                    && shouldUseWallpaperBackedMainGlass()
+                    && (searching || searchIsShowed || searchAnimationProgress > 0f)) {
+                // Final guarantee, after every child has drawn: repaint
+                // the wallpaper strip over any opaque black a child
+                // (captured header glass / search pager / action bar
+                // base) composited, then redraw only the search field
+                // on top. Previous fixes painted before children, so
+                // the black child always won.
+                blurBounds.set(0, 0, getMeasuredWidth(),
+                        top + actionBarHeight - dp(2 * searchAnimationProgress));
+                drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
+                if (fragmentSearchField != null
+                        && fragmentSearchField.getVisibility() == View.VISIBLE) {
+                    canvas.save();
+                    canvas.translate(fragmentSearchField.getLeft()
+                                    + fragmentSearchField.getTranslationX(),
+                            fragmentSearchField.getTop()
+                                    + fragmentSearchField.getTranslationY());
+                    fragmentSearchField.draw(canvas);
+                    canvas.restore();
+                }
+            }
             drawHeaderShadow(canvas, top + actionBarHeight);
 
             /*if (fragmentContextView != null && fragmentContextView.isCallStyle()) {
@@ -15321,6 +15344,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             // header; re-applying the captured glass here (resume /
             // theme / preview paths) repainted the black strip v19
             // was supposed to remove.
+            actionBar.setBackgroundColor(Color.TRANSPARENT);
+            if (actionBar.getBackground() != null) {
+                actionBar.setBackground(null);
+            }
+            return;
+        }
+        if (!LiteMode.isLiquidGlassEnabled()) {
+            // v14 behaviour (before the v15 main-glass decouple in
+            // 707649799): with the global liquid-glass flag off the
+            // header must NOT carry the captured BlurredBackgroundDrawable.
+            // Its capture source is the hidden dialog list / empty
+            // search pager top and composites as the solid black strip
+            // over expanded search. ContentView.drawBlurRect already
+            // paints the wallpaper behind the transparent header.
+            // Rows/tabs keep their decoupled software glass; only this
+            // captured header surface returns to the v14 gate. The
+            // global flag itself is not changed.
             actionBar.setBackgroundColor(Color.TRANSPARENT);
             if (actionBar.getBackground() != null) {
                 actionBar.setBackground(null);
