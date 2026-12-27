@@ -616,7 +616,8 @@ public class CloudSettingsHelper {
                 && state.optLong("gram") == 0
                 && state.optDouble("walletBalance", 0) == 0
                 && (state.optJSONObject("emojiStatus") == null
-                || state.optJSONObject("emojiStatus").optLong("documentId") == 0);
+                || state.optJSONObject("emojiStatus").optLong("documentId") == 0)
+                && HuanghunBusinessHelper.isEmpty(state.optJSONObject("business"));
     }
 
     public void publishPublicState(int account) {
@@ -768,6 +769,41 @@ public class CloudSettingsHelper {
             double wallet = WalletLocalLedger.getSignedBalance(account)
                     / (double) WalletLocalLedger.NANOS_PER_TON;
             state.put("walletBalance", Math.max(0.0, wallet));
+            // Local business hours/location: shared display state, and
+            // the same JSON rides the private backup via nkmrcfg.
+            JSONObject business = HuanghunBusinessHelper.getLocalJson(uid);
+            if (business == null) {
+                HuanghunPublicStateHelper.State cached =
+                        HuanghunPublicStateHelper.getCached(uid);
+                if (cached != null && (cached.businessHours != null
+                        || cached.businessLocation != null)) {
+                    // Adopt published copy (set on another device) so a
+                    // whole-state republish does not wipe it.
+                    business = new JSONObject();
+                    if (cached.businessHours != null) {
+                        business.put("timezone", cached.businessHours.timezone_id);
+                        JSONArray weekly = new JSONArray();
+                        for (org.telegram.tgnet.tl.TL_account.TL_businessWeeklyOpen period
+                                : cached.businessHours.weekly_open) {
+                            JSONArray pair = new JSONArray();
+                            pair.put(period.start_minute);
+                            pair.put(period.end_minute);
+                            weekly.put(pair);
+                        }
+                        business.put("weekly", weekly);
+                    }
+                    if (cached.businessLocation != null) {
+                        business.put("location", cached.businessLocation.address);
+                        if (cached.businessLocation.geo_point != null) {
+                            business.put("lat", cached.businessLocation.geo_point.lat);
+                            business.put("lon", cached.businessLocation.geo_point._long);
+                        }
+                    }
+                }
+            }
+            if (business != null) {
+                state.put("business", business);
+            }
             return state;
         } catch (Throwable e) {
             FileLog.e(e);

@@ -64,6 +64,17 @@ import java.util.List;
 
 public class LocationActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
+    private final boolean localMode;
+
+    public LocationActivity() {
+        this(false);
+    }
+
+    /** Local Huanghun location: official editor UI, local/shared storage. */
+    public LocationActivity(boolean localMode) {
+        this.localMode = localMode;
+    }
+
     private UniversalRecyclerView listView;
 
     private static final int done_button = 1;
@@ -288,7 +299,10 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             return;
         }
 
-        currentLocation = userFull.business_location;
+        currentLocation = localMode
+                ? tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper
+                        .effectiveLocation(selfId, userFull.business_location)
+                : userFull.business_location;
         if (currentLocation != null) {
             geo = currentLocation.geo_point;
             address = currentLocation.address;
@@ -383,6 +397,23 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             }
         }
 
+        if (localMode) {
+            TLRPC.TL_businessLocation localLocation = null;
+            if (!empty) {
+                localLocation = new TLRPC.TL_businessLocation();
+                localLocation.address = address.trim();
+                if (geo != null && !(geo instanceof TLRPC.TL_geoPointEmpty)) {
+                    localLocation.flags |= 1;
+                    localLocation.geo_point = new TLRPC.TL_geoPoint();
+                    localLocation.geo_point.lat = geo.lat;
+                    localLocation.geo_point._long = geo._long;
+                }
+            }
+            tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.saveLocation(
+                    currentAccount, getUserConfig().getClientUserId(), localLocation);
+            finishFragment();
+            return;
+        }
         doneButtonDrawable.animateToProgress(1f);
         TLRPC.UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
         TL_account.updateBusinessLocation req = new TL_account.updateBusinessLocation();
@@ -483,6 +514,12 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             builder.setTitle(LocaleController.getString(R.string.BusinessLocationClearTitle));
             builder.setMessage(LocaleController.getString(R.string.BusinessLocationClearMessage));
             builder.setPositiveButton(LocaleController.getString(R.string.Remove), (di, w) -> {
+                if (localMode) {
+                    tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.saveLocation(
+                            currentAccount, getUserConfig().getClientUserId(), null);
+                    finishFragment();
+                    return;
+                }
                 doneButtonDrawable.animateToProgress(1f);
                 TLRPC.UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
                 TL_account.updateBusinessLocation req = new TL_account.updateBusinessLocation();

@@ -86,6 +86,8 @@ public final class HuanghunPublicStateHelper {
         public long stars;
         public long gram;
         public double walletBalance;
+        public org.telegram.tgnet.tl.TL_account.TL_businessWorkHours businessHours;
+        public org.telegram.tgnet.TLRPC.TL_businessLocation businessLocation;
         public long emojiDocumentId;
         public long emojiUntilSec;
         public long fetchedAtMs;
@@ -382,6 +384,8 @@ public final class HuanghunPublicStateHelper {
                 for (Gift g : cached.gifts) {
                     if (!ids.contains(g.collectibleId)) state.gifts.add(g);
                 }
+                if (state.businessHours == null) state.businessHours = cached.businessHours;
+                if (state.businessLocation == null) state.businessLocation = cached.businessLocation;
                 if (cached.premiumActive && !state.premiumActive) {
                     state.premiumActive = true;
                     state.premiumUntilMs = cached.premiumUntilMs;
@@ -470,6 +474,9 @@ public final class HuanghunPublicStateHelper {
                 state.emojiDocumentId = Math.max(0L, emoji.optLong("documentId", 0L));
                 state.emojiUntilSec = Math.max(0L, emoji.optLong("until", 0L));
             }
+            JSONObject business = json.optJSONObject("business");
+            state.businessHours = HuanghunBusinessHelper.hoursFromJson(business);
+            state.businessLocation = HuanghunBusinessHelper.locationFromJson(business);
             state.stars = Math.max(0L, json.optLong("stars", 0L));
             state.gram = Math.max(0L, json.optLong("gram", 0L));
             state.walletBalance = Math.max(0.0, json.optDouble("walletBalance", 0.0));

@@ -44,6 +44,17 @@ import java.util.Collections;
 
 public class OpeningHoursActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
+    private final boolean localMode;
+
+    public OpeningHoursActivity() {
+        this(false);
+    }
+
+    /** Local Huanghun hours: official editor UI, local/shared storage. */
+    public OpeningHoursActivity(boolean localMode) {
+        this.localMode = localMode;
+    }
+
     public static final int PERIODS_COUNT_LIMIT = 28;
 
     private UniversalRecyclerView listView;
@@ -167,10 +178,14 @@ public class OpeningHoursActivity extends BaseFragment implements NotificationCe
             return;
         }
 
-        if (enabled = userFull.business_work_hours != null) {
-            currentTimezoneId = timezoneId = userFull.business_work_hours.timezone_id;
-            currentValue = getDaysHours(userFull.business_work_hours.weekly_open);
-            value = getDaysHours(userFull.business_work_hours.weekly_open);
+        TL_account.TL_businessWorkHours effective = localMode
+                ? tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper
+                        .effectiveHours(selfId, userFull.business_work_hours)
+                : userFull.business_work_hours;
+        if (enabled = effective != null) {
+            currentTimezoneId = timezoneId = effective.timezone_id;
+            currentValue = getDaysHours(effective.weekly_open);
+            value = getDaysHours(effective.weekly_open);
         } else {
             currentTimezoneId = timezoneId = TimezonesController.getInstance(currentAccount).getSystemTimezoneId();
             currentValue = null;
@@ -379,6 +394,19 @@ public class OpeningHoursActivity extends BaseFragment implements NotificationCe
             return;
         }
 
+        if (localMode) {
+            ArrayList<TL_account.TL_businessWeeklyOpen> localPeriods = fromDaysHours(value);
+            TL_account.TL_businessWorkHours localHours = null;
+            if (enabled && !localPeriods.isEmpty()) {
+                localHours = new TL_account.TL_businessWorkHours();
+                localHours.timezone_id = timezoneId;
+                localHours.weekly_open.addAll(localPeriods);
+            }
+            tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.saveHours(
+                    currentAccount, getUserConfig().getClientUserId(), localHours);
+            if (!isFinished && !finishing) finishFragment();
+            return;
+        }
         doneButtonDrawable.animateToProgress(1f);
         TLRPC.UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
         TL_account.updateBusinessWorkHours req = new TL_account.updateBusinessWorkHours();

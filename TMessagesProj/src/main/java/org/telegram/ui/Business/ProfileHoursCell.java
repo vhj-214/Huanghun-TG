@@ -193,7 +193,16 @@ public class ProfileHoursCell extends LinearLayout {
         this.expanded = expanded;
         this.needDivider = divider;
 
-        if (value == null) return;
+        if (value == null) {
+            // Own profile placeholder row: long-press to add local hours.
+            textView.setText(getString(R.string.BusinessHours));
+            textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            labelText[0].setText("长按添加");
+            labelTimeText[0].setText("");
+            labelTimeText[1].setText("");
+            arrowView.setVisibility(View.GONE);
+            return;
+        }
 
         final boolean is24x7 = OpeningHoursActivity.is24x7(value);
         if (is24x7) {

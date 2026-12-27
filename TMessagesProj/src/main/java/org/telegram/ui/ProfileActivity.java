@@ -8255,12 +8255,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             final String finalText;
             if (position == bizHoursRow) {
-                if (userInfo.business_work_hours == null) return false;
-                finalText = OpeningHoursActivity.toString(currentAccount, userInfo.user, userInfo.business_work_hours);
+                if (myProfile && editRow(view, position)) return true;
+                org.telegram.tgnet.tl.TL_account.TL_businessWorkHours effHours =
+                        tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveHours(userId, userInfo.business_work_hours);
+                if (effHours == null) return false;
+                finalText = OpeningHoursActivity.toString(currentAccount, userInfo.user, effHours);
             } else if (position == bizLocationRow) {
                 if (editRow(view, position)) return true;
-                if (userInfo.business_location == null) return false;
-                finalText = userInfo.business_location.address;
+                TLRPC.TL_businessLocation effLocation =
+                        tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveLocation(userId, userInfo.business_location);
+                if (effLocation == null) return false;
+                finalText = effLocation.address;
             } else return true;
 
             AtomicReference<ActionBarPopupWindow> popupWindowRef = new AtomicReference<>();
@@ -11513,10 +11518,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (userInfo.birthday != null) {
                         birthdayRow = rowCount++;
                     }
-                    if (userInfo.business_work_hours != null) {
+                    // Local business hours/location: own profile always
+                    // shows both rows (long-press to add/edit like
+                    // official); others show when official or shared
+                    // Huanghun state has them.
+                    if (myProfile || tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveHours(userId, userInfo.business_work_hours) != null) {
                         bizHoursRow = rowCount++;
                     }
-                    if (userInfo.business_location != null) {
+                    if (myProfile || tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveLocation(userId, userInfo.business_location) != null) {
                         bizLocationRow = rowCount++;
                     }
                     if (userInfo.note != null) {
@@ -15194,7 +15203,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     textCheckCell.setTextAndCheck(LocaleController.getString(R.string.Notifications), !getMessagesController().isDialogMuted(getDialogId(), topicId), false);
                     break;
                 case VIEW_TYPE_LOCATION:
-                    ((ProfileLocationCell) holder.itemView).set(userInfo != null ? userInfo.business_location : null, notificationsDividerRow < 0 && !myProfile);
+                    ((ProfileLocationCell) holder.itemView).set(tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveLocation(userId, userInfo != null ? userInfo.business_location : null), notificationsDividerRow < 0 && !myProfile);
                     break;
                 case VIEW_TYPE_HOURS:
                     ProfileHoursCell hoursCell = (ProfileHoursCell) holder.itemView;
@@ -15210,7 +15219,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             layoutManager.scrollToPositionWithOffset(savedScrollPosition, savedScrollOffset - listView.getPaddingTop());
                         }
                     });
-                    hoursCell.set(userInfo != null ? userInfo.business_work_hours : null, hoursExpanded, hoursShownMine, notificationsDividerRow < 0 && !myProfile || bizLocationRow >= 0);
+                    hoursCell.set(tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveHours(userId, userInfo != null ? userInfo.business_work_hours : null), hoursExpanded, hoursShownMine, notificationsDividerRow < 0 && !myProfile || bizLocationRow >= 0);
                     break;
                 case VIEW_TYPE_CHANNEL:
                     if (userInfo != null) {
@@ -17317,8 +17326,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void openLocation(boolean inMapsApp) {
-        if (userInfo == null || userInfo.business_location == null) return;
-        if (userInfo.business_location.geo_point != null && !inMapsApp) {
+        TLRPC.TL_businessLocation effLocation = tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveLocation(
+                userId, userInfo != null ? userInfo.business_location : null);
+        if (effLocation == null) return;
+        if (effLocation.geo_point != null && !inMapsApp) {
             LocationActivity fragment = new LocationActivity(3) {
                 @Override
                 protected boolean disablePermissionCheck() {
@@ -17330,8 +17341,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             message.local_id = -1;
             message.peer_id = getMessagesController().getPeer(getDialogId());
             TLRPC.TL_messageMediaGeo media = new TLRPC.TL_messageMediaGeo();
-            media.geo = userInfo.business_location.geo_point;
-            media.address = userInfo.business_location.address;
+            media.geo = effLocation.geo_point;
+            media.address = effLocation.address;
             message.media = media;
             fragment.setSharingAllowed(false);
             fragment.setMessageObject(new MessageObject(UserConfig.selectedAccount, message, false, false));
@@ -17352,7 +17363,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 //                        }
 //                    } else {
             try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(String.format(Locale.US, domain + "?q=" + userInfo.business_location.address)));
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(String.format(Locale.US, domain + "?q=" + effLocation.address)));
                 getParentActivity().startActivity(intent);
             } catch (Exception e) {
                 FileLog.e(e);
@@ -17544,10 +17555,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (position == channelInfoRow || position == userInfoRow || position == bioRow) {
             textToCopy = userFull.about;
         } else if (position == bizHoursRow) {
-            textToCopy = OpeningHoursActivity.toString(currentAccount, user, userFull.business_work_hours);
+            textToCopy = OpeningHoursActivity.toString(currentAccount, user,
+                    tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveHours(user.id, userFull.business_work_hours));
             copyButton = getString(R.string.ProfileHoursCopy);
         } else if (position == bizLocationRow) {
-            textToCopy = userFull.business_location.address;
+            TLRPC.TL_businessLocation effLoc =
+                    tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveLocation(user.id, userFull.business_location);
+            textToCopy = effLoc != null ? effLoc.address : null;
             copyButton = getString(R.string.ProfileLocationCopy);
         } else if (position == usernameRow) {
             textToCopy = getDisplayedUsername(user);
@@ -17564,8 +17578,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         itemOptions.setLongPressSelectionEnabled(false);
         itemOptions.setGravity(Gravity.LEFT);
 
-        if (position == bizLocationRow && userFull.business_location != null) {
-            if (userFull.business_location.geo_point != null) {
+        if (position == bizLocationRow && tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveLocation(user.id, userFull.business_location) != null) {
+            if (tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.effectiveLocation(user.id, userFull.business_location).geo_point != null) {
                 itemOptions.add(R.drawable.msg_view_file, getString(R.string.ProfileLocationView), () -> {
                     openLocation(false);
                 });
@@ -17584,56 +17598,32 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         if (position == bizHoursRow) {
             itemOptions.add(R.drawable.msg_edit, getString(R.string.ProfileHoursEdit), () -> {
-                presentFragment(new OpeningHoursActivity());
+                presentFragment(new OpeningHoursActivity(true));
             });
             itemOptions.add(R.drawable.msg_delete, getString(R.string.ProfileHoursRemove), true, () -> {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setTitle(LocaleController.getString(R.string.BusinessHoursClearTitle));
                 builder.setMessage(LocaleController.getString(R.string.BusinessHoursClearMessage));
                 builder.setPositiveButton(LocaleController.getString(R.string.Remove), (di, w) -> {
-                    TL_account.updateBusinessWorkHours req = new TL_account.updateBusinessWorkHours();
-                    if (userFull != null) {
-                        userFull.business_work_hours = null;
-                        userFull.flags2 &= ~1;
-                    }
-                    getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                        if (err != null) {
-                            BulletinFactory.showError(err);
-                        } else if (res instanceof TLRPC.TL_boolFalse) {
-                            BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
-                        }
-                    }));
+                    tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.saveHours(currentAccount, user.id, null);
                     updateRowsIds();
-                    listAdapter.notifyItemRemoved(position);
-                    getMessagesStorage().updateUserInfo(userFull, false);
+                    listAdapter.notifyDataSetChanged();
                 });
                 builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                 showDialog(builder.create());
             });
         } else if (position == bizLocationRow) {
             itemOptions.add(R.drawable.msg_edit, getString(R.string.ProfileLocationEdit), () -> {
-                presentFragment(new org.telegram.ui.Business.LocationActivity());
+                presentFragment(new org.telegram.ui.Business.LocationActivity(true));
             });
             itemOptions.add(R.drawable.msg_delete, getString(R.string.ProfileLocationRemove), true, () -> {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setTitle(LocaleController.getString(R.string.BusinessLocationClearTitle));
                 builder.setMessage(LocaleController.getString(R.string.BusinessLocationClearMessage));
                 builder.setPositiveButton(LocaleController.getString(R.string.Remove), (di, w) -> {
-                    TL_account.updateBusinessLocation req = new TL_account.updateBusinessLocation();
-                    if (userFull != null) {
-                        userFull.business_location = null;
-                        userFull.flags2 &= ~2;
-                    }
-                    getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                        if (err != null) {
-                            BulletinFactory.showError(err);
-                        } else if (res instanceof TLRPC.TL_boolFalse) {
-                            BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
-                        }
-                    }));
+                    tw.nekomimi.nekogram.helpers.HuanghunBusinessHelper.saveLocation(currentAccount, user.id, null);
                     updateRowsIds();
-                    listAdapter.notifyItemRemoved(position);
-                    getMessagesStorage().updateUserInfo(userFull, false);
+                    listAdapter.notifyDataSetChanged();
                 });
                 builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                 showDialog(builder.create());

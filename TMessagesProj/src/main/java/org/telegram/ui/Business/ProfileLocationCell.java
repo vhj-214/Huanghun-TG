@@ -88,6 +88,11 @@ public class ProfileLocationCell extends LinearLayout {
 
     private boolean needDivider;
     public void set(TLRPC.TL_businessLocation value, boolean divider) {
+        if (value == null) {
+            // Own profile placeholder row: long-press to add local location.
+            textView1.setText("长按添加位置");
+            imageReceiver.setImageBitmap((Drawable) null);
+        }
         if (value != null) {
             textView1.setText(value.address);
             if (value.geo_point != null) {
