@@ -224,6 +224,14 @@ public class CloudSettingsHelper {
     }
 
     private void onPreferenceChanged(String key) {
+        try {
+            onPreferenceChangedInternal(key);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void onPreferenceChangedInternal(String key) {
         if (suppressAutoSyncCount > 0) {
             return;
         }
@@ -280,17 +288,19 @@ public class CloudSettingsHelper {
     // ------------------------------------------------------------------
 
     public void onAppForeground() {
-        registerAutoSyncListeners();
-        resumePendingAutoSync();
-        pullLatestIfNewer(UserConfig.selectedAccount);
-        checkPendingDeviceApprovals(UserConfig.selectedAccount);
+        // Each step isolated: cloud work runs on the startup path and
+        // must never crash the app on open, whatever the server returns.
+        try { registerAutoSyncListeners(); } catch (Throwable e) { FileLog.e(e); }
+        try { resumePendingAutoSync(); } catch (Throwable e) { FileLog.e(e); }
+        try { pullLatestIfNewer(UserConfig.selectedAccount); } catch (Throwable e) { FileLog.e(e); }
+        try { checkPendingDeviceApprovals(UserConfig.selectedAccount); } catch (Throwable e) { FileLog.e(e); }
     }
 
     public void onAccountSwitched(int account) {
-        registerAutoSyncListeners();
+        try { registerAutoSyncListeners(); } catch (Throwable e) { FileLog.e(e); }
         lastPullCheckAt = 0L;
-        pullLatestIfNewer(account);
-        checkPendingDeviceApprovals(account);
+        try { pullLatestIfNewer(account); } catch (Throwable e) { FileLog.e(e); }
+        try { checkPendingDeviceApprovals(account); } catch (Throwable e) { FileLog.e(e); }
     }
 
     /**
@@ -448,8 +458,9 @@ public class CloudSettingsHelper {
                     });
                 }
             });
-        } catch (Exception error) {
+        } catch (Throwable error) {
             syncInProgress = false;
+            FileLog.e(error);
             if (callback != null) {
                 callback.run(false, error.toString());
             }
@@ -573,7 +584,7 @@ public class CloudSettingsHelper {
                     FileLog.e("Huanghun public state publish failed: " + error);
                 }
             });
-        } catch (Exception e) {
+        } catch (Throwable e) {
             FileLog.e(e);
         }
     }

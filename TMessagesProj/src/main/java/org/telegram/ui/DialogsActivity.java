@@ -5157,13 +5157,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             dialogCell.setHuanghunLiquidGlassDrawable(null);
                         }
                         if (captureGlass && iBlur3FactoryLiquidGlass != null && !dialogCell.hasHuanghunLiquidGlassDrawable()) {
+                          try {
                             BlurredBackgroundDrawable glassDrawable = iBlur3FactoryLiquidGlass.create(
                                     dialogCell, BlurredBackgroundProviderImpl.mainChatRowGlass(resourceProvider));
                             // Full-bleed row glass: no rounded card frame.
-                            glassDrawable.setRadius(0);
+                            // Radius/thickness stay at a 1px floor instead
+                            // of literal 0: zero-size shader/path geometry
+                            // is a needless startup risk on some drivers,
+                            // and 1px is visually frameless.
+                            glassDrawable.setRadius(1);
                             glassDrawable.setIntensity(0.9f);
-                            glassDrawable.setThickness(0);
+                            glassDrawable.setThickness(1);
                             dialogCell.setHuanghunLiquidGlassDrawable(glassDrawable);
+                          } catch (Throwable e) {
+                            org.telegram.messenger.FileLog.e(e);
+                            dialogCell.setHuanghunLiquidGlassDrawable(null);
+                          }
                         }
                         if (captureGlass) {
                             dialogCell.updateHuanghunLiquidGlassColors();

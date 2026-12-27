@@ -411,14 +411,33 @@ public class ApplicationLoader extends Application {
                     ensureCurrentNetworkGet(true);
                     SimBindController.onAppForeground(); // official 13.4.6 ApplicationLoader:355
                     AndroidUtilities.runOnUIThread(() -> {
-                        tw.nekomimi.nekogram.helpers.SettingsBackupHelper.restoreAllPendingAccounts();
-                        // Huanghun cloud: pull the newest backup for the
-                        // selected account (multi-device membership sync).
-                        tw.nekomimi.nekogram.helpers.CloudSettingsHelper.getInstance().onAppForeground();
-                        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
-                            tw.nekomimi.nekogram.helpers.HuanghunSignInHelper.executeDueTasks(account);
+                        // Startup side-tasks are isolated: a cloud/sign-in
+                        // failure must never take the whole app down on open
+                        // (v16 crash-on-launch hardening).
+                        try {
+                            tw.nekomimi.nekogram.helpers.SettingsBackupHelper.restoreAllPendingAccounts();
+                        } catch (Throwable e) {
+                            FileLog.e(e);
                         }
-                        tw.nekomimi.nekogram.helpers.HuanghunSignInScheduler.scheduleAll();
+                        try {
+                            // Huanghun cloud: pull the newest backup for the
+                            // selected account (multi-device membership sync).
+                            tw.nekomimi.nekogram.helpers.CloudSettingsHelper.getInstance().onAppForeground();
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                            try {
+                                tw.nekomimi.nekogram.helpers.HuanghunSignInHelper.executeDueTasks(account);
+                            } catch (Throwable e) {
+                                FileLog.e(e);
+                            }
+                        }
+                        try {
+                            tw.nekomimi.nekogram.helpers.HuanghunSignInScheduler.scheduleAll();
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
                     }, 1200);
                 }
             }

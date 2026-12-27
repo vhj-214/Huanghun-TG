@@ -4176,9 +4176,16 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 final float pressScale = 1f - 0.014f * pressProgress;
                 canvas.scale(pressScale, pressScale, glassWidth * 0.5f, glassHeight * 0.5f);
                 if (huanghunLiquidGlassDrawable != null) {
-                    huanghunLiquidGlassDrawable.setBounds((int) horizontalInset, (int) verticalInset,
-                            glassWidth - (int) horizontalInset, glassHeight - (int) verticalInset);
-                    huanghunLiquidGlassDrawable.draw(canvas);
+                    try {
+                        huanghunLiquidGlassDrawable.setBounds((int) horizontalInset, (int) verticalInset,
+                                glassWidth - (int) horizontalInset, glassHeight - (int) verticalInset);
+                        huanghunLiquidGlassDrawable.draw(canvas);
+                    } catch (Throwable e) {
+                        // Glass must never crash the chat list on open;
+                        // drop the drawable and draw the row plain.
+                        org.telegram.messenger.FileLog.e(e);
+                        setHuanghunLiquidGlassDrawable(null);
+                    }
                 }
                 // Software fallback draws nothing: rows stay fully transparent
                 // over the wallpaper with no card fill, border or shadow box.

@@ -1311,7 +1311,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         updateCurrentConnectionState(currentAccount);
         // Huanghun cloud: this account's newest backup (membership,
         // gifts, balances) applies live after a switch.
-        tw.nekomimi.nekogram.helpers.CloudSettingsHelper.getInstance().onAccountSwitched(account);
+        try {
+            tw.nekomimi.nekogram.helpers.CloudSettingsHelper.getInstance().onAccountSwitched(account);
+        } catch (Throwable e) {
+            org.telegram.messenger.FileLog.e(e);
+        }
 
         switchingAccount = false;
     }
