@@ -50,30 +50,6 @@ public final class HuanghunExtensionHelper {
     private HuanghunExtensionHelper() {
     }
 
-    public static List<String> getKeywords() {
-        return new ArrayList<>(parseKeywords(NekoConfig.huanghunBlockedKeywords.String()));
-    }
-
-    public static int getKeywordCount() {
-        return getKeywords().size();
-    }
-
-    public static void setKeywords(String rawKeywords) {
-        setKeywords(rawKeywords, false);
-    }
-
-    /**
-     * @param preserveLines true in regex mode: each line is one pattern and must
-     *                      not be split on punctuation. Otherwise the legacy
-     *                      behaviour splits pasted text on punctuation/space.
-     */
-    public static void setKeywords(String rawKeywords, boolean preserveLines) {
-        LinkedHashSet<String> keywords = preserveLines
-                ? new LinkedHashSet<>(HuanghunBlockHelper.parseWordLines(rawKeywords))
-                : parseKeywords(rawKeywords);
-        NekoConfig.huanghunBlockedKeywords.setConfigString(TextUtils.join("\n", keywords));
-    }
-
     public static boolean shouldBlockIncomingMessage(int account, MessageObject messageObject) {
         return HuanghunBlockHelper.isHiddenMessage(account, messageObject);
     }
@@ -253,20 +229,6 @@ public final class HuanghunExtensionHelper {
         });
         controller.deleteUserPhoto(null);
         return 3;
-    }
-
-    private static LinkedHashSet<String> parseKeywords(String rawKeywords) {
-        LinkedHashSet<String> keywords = new LinkedHashSet<>();
-        if (rawKeywords == null) {
-            return keywords;
-        }
-        for (String part : rawKeywords.split("[\\p{P}\\p{S}\\p{Z}\\s]+")) {
-            String keyword = part.trim();
-            if (!keyword.isEmpty()) {
-                keywords.add(keyword);
-            }
-        }
-        return keywords;
     }
 
     private static int clearDeletedAccounts(int account) {

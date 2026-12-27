@@ -332,7 +332,11 @@ public class CloudStorageHelper extends AccountInstance {
 
     /** Reads another Huanghun user's display-only state (404 when none). */
     public void getPublicState(long targetUid, Utilities.Callback2<JSONObject, String> callback) {
-        requestJson("GET", "/v1/public-state/" + targetUid, null, (res, error) -> {
+        // Public display state must stay readable even when this viewer
+        // account's device is not registered/approved yet; the request
+        // carries our public key so the server can verify the signature
+        // without a registration. Private backups are unaffected.
+        requestJson("GET", "/v1/public-state/" + targetUid, null, true, (res, error) -> {
             if (error != null) {
                 deliver(callback, null, error);
                 return;
@@ -394,6 +398,12 @@ public class CloudStorageHelper extends AccountInstance {
 
     private void requestJson(String method, String path, JSONObject body,
                              Utilities.Callback2<String, String> callback) {
+        requestJson(method, path, body, false, callback);
+    }
+
+    private void requestJson(String method, String path, JSONObject body,
+                             boolean includePublicKey,
+                             Utilities.Callback2<String, String> callback) {
         long uid = getUid();
         if (uid <= 0) {
             deliver(callback, null, "NO_ACCOUNT");
@@ -404,7 +414,7 @@ public class CloudStorageHelper extends AccountInstance {
             String error = null;
             String result = null;
             try {
-                result = requestJsonBlocking(uid, method, path, bodyBytes, true);
+                result = requestJsonBlocking(uid, method, path, bodyBytes, true, includePublicKey);
             } catch (CloudException e) {
                 error = e.getMessage();
             } catch (Throwable e) {
@@ -431,27 +441,30 @@ public class CloudStorageHelper extends AccountInstance {
      * registers this device once and retries the original request once.
      */
     private String requestJsonBlocking(long uid, String method, String path, byte[] bodyBytes,
-                                       boolean allowRegisterRetry) throws Exception {
+                                       boolean allowRegisterRetry,
+                                       boolean includePublicKey) throws Exception {
         ensureDeviceKey(uid);
         try {
-            return signedRequest(uid, method, path, bodyBytes);
+            return signedRequest(uid, method, path, bodyBytes, includePublicKey);
         } catch (CloudException e) {
             if (!allowRegisterRetry) {
                 throw e;
             }
             if ("timestamp_out_of_range".equals(e.code)) {
                 // Offset was refreshed from X-HH-Server-Time; retry once.
-                return signedRequest(uid, method, path, bodyBytes);
+                return signedRequest(uid, method, path, bodyBytes, includePublicKey);
             }
-            if (e.httpStatus == 401 && !"replay_detected".equals(e.code)) {
+            if (e.httpStatus == 401 && !"replay_detected".equals(e.code)
+                    && !includePublicKey) {
                 registerDevice(uid);
-                return signedRequest(uid, method, path, bodyBytes);
+                return signedRequest(uid, method, path, bodyBytes, includePublicKey);
             }
             throw e;
         }
     }
 
-    private String signedRequest(long uid, String method, String path, byte[] bodyBytes) throws Exception {
+    private String signedRequest(long uid, String method, String path, byte[] bodyBytes,
+                                 boolean includePublicKey) throws Exception {
         String deviceId = deviceId(uid);
         long timestamp = System.currentTimeMillis() / 1000L + prefs().getLong(KEY_SERVER_TIME_OFFSET, 0L);
         String nonce = randomHex(16);
@@ -464,6 +477,10 @@ public class CloudStorageHelper extends AccountInstance {
         connection.setRequestProperty("X-HH-Timestamp", Long.toString(timestamp));
         connection.setRequestProperty("X-HH-Nonce", nonce);
         connection.setRequestProperty("X-HH-Signature", sign(uid, canonical));
+        if (includePublicKey) {
+            connection.setRequestProperty("X-HH-Public-Key",
+                    Base64.encodeToString(publicKeySpki(uid), Base64.NO_WRAP));
+        }
         return execute(connection, bodyBytes);
     }
 

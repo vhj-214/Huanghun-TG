@@ -10080,6 +10080,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         } else if (id == NotificationCenter.starUserGiftsLoaded) {
             final long dialogId = (long) args[0];
             if (dialogId == getDialogId() && !isSettings()) {
+                // Synced membership/gifts/balance also live in the header
+                // (summary line, balance pill), not only the gift wall.
+                updateRowsIds();
+                updateProfileData(false);
                 if (giftsView != null) {
                     giftsView.update();
                 }
@@ -11294,9 +11298,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         // Own profile also shows the pill for a purely local balance (no
         // server wallet_card yet); the amount is chain + local merged.
         final boolean ownProfile = myProfile || userId == getUserConfig().getClientUserId();
+        // Another Huanghun user's synced wallet (published public state,
+        // or the local ledger when that account is logged in here) also
+        // shows in the pill; chain-only left it at 0 after backup upload.
+        final long syncedWallet = ownProfile ? WalletLocalLedger.getBalance(currentAccount)
+                : Math.max(WalletLocalLedger.getSignedBalanceForUid(userId),
+                        tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.walletBalanceNanos(userId));
         hasBalance = getMessagesController().config.walletAvailable.get() && userId != 0
                 && ((userInfo != null && userInfo.wallet_card != null)
-                    || (ownProfile && WalletLocalLedger.getBalance(currentAccount) > 0))
+                    || syncedWallet > 0)
                 && (imageUpdater == null || myProfile);
 
         unblockRow = -1;
@@ -11843,7 +11853,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             ? userInfo.wallet_card.balance
                             : GramWallet.getInstance(currentAccount).getBalance();
                     final boolean own = myProfile || userId == getUserConfig().getClientUserId();
-                    balanceView.setBalance(own ? WalletLocalLedger.mergedBalance(currentAccount, chain) : chain);
+                    final long synced = own ? WalletLocalLedger.getSignedBalance(currentAccount)
+                            : Math.max(WalletLocalLedger.getSignedBalanceForUid(userId),
+                                    tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.walletBalanceNanos(userId));
+                    balanceView.setBalance(Math.max(0L, chain + synced));
                 }
                 balanceView.setVisibility(hasBalance ? View.VISIBLE : View.GONE);
                 musicView.invalidate();

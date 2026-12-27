@@ -30,8 +30,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 import tw.nekomimi.nekogram.NekoConfig;
 
@@ -57,9 +55,6 @@ public final class HuanghunBlockHelper {
     public static final int DISPOSITION_DELETE = 2; // hide + record + delete hit message for me
     public static final int DISPOSITION_BLOCK = 3;  // hide + record + official block
 
-    public static final int MATCH_CONTAINS = 0;
-    public static final int MATCH_EXACT = 1;
-    public static final int MATCH_REGEX = 2;
 
     private static final int MAX_RECORDS = 500;
     private static final int GROUP_MESSAGE_HIT_THRESHOLD = 5;
@@ -121,7 +116,7 @@ public final class HuanghunBlockHelper {
 
     public static final class Hit {
         public String categoryId = "";
-        public String categoryName = "自定义关键词";
+        public String categoryName = "";
         public String keyword = "";
         public int disposition = DISPOSITION_BOX;
     }
@@ -158,7 +153,6 @@ public final class HuanghunBlockHelper {
         // Read on hot paths without synchronized(state); written under it.
         volatile boolean masterEnabled = true;
         int disposition = DISPOSITION_BOX;
-        int matchMode = MATCH_CONTAINS;
         String excludeWords = "";
         boolean whitelistContacts = true;
         final LinkedHashSet<Long> blacklist = new LinkedHashSet<>();
@@ -211,19 +205,17 @@ public final class HuanghunBlockHelper {
     private static final class MatchSnapshot {
         final long version;
         final boolean whitelistContacts;
-        final int matchMode;
         final int disposition;
         final CompiledWords excludeWords;
         final int[] categoryIndexes;      // enabled categories only
         final CompiledWords[] categoryWords;
         final int[] categoryDispositions;
 
-        MatchSnapshot(long version, boolean whitelistContacts, int matchMode, int disposition,
+        MatchSnapshot(long version, boolean whitelistContacts, int disposition,
                       CompiledWords excludeWords, int[] categoryIndexes,
                       CompiledWords[] categoryWords, int[] categoryDispositions) {
             this.version = version;
             this.whitelistContacts = whitelistContacts;
-            this.matchMode = matchMode;
             this.disposition = disposition;
             this.excludeWords = excludeWords;
             this.categoryIndexes = categoryIndexes;
@@ -239,10 +231,6 @@ public final class HuanghunBlockHelper {
     // every incoming hit forced a full re-evaluation storm in sortDialogs).
     private static final Map<Long, Boolean> VERDICT_CACHE = new ConcurrentHashMap<>();
     private static final Map<Long, DialogScore> DIALOG_SCORE_CACHE = new ConcurrentHashMap<>();
-    private static final Map<String, Pattern> REGEX_CACHE = new ConcurrentHashMap<>();
-    private static final Set<String> REGEX_INVALID = ConcurrentHashMap.newKeySet();
-    private static volatile String customKeywordsSource;
-    private static volatile CompiledWords customKeywordsCache;
 
     private static long mixKey(long seed, long value) {
         long z = seed + value + 0x9E3779B97F4A7C15L;
@@ -310,7 +298,8 @@ public final class HuanghunBlockHelper {
             JSONObject json = new JSONObject(raw);
             state.masterEnabled = json.optBoolean("masterEnabled", true);
             state.disposition = clampDisposition(json.optInt("disposition", DISPOSITION_BOX));
-            state.matchMode = Math.max(0, Math.min(2, json.optInt("matchMode", MATCH_CONTAINS)));
+            // Legacy matchMode/custom keywords in old state are ignored:
+            // category rules are the only word rules now.
             state.excludeWords = json.optString("excludeWords", "");
             state.whitelistContacts = json.optBoolean("whitelistContacts", true);
             readLongSet(json.optJSONArray("blacklist"), state.blacklist);
@@ -419,7 +408,6 @@ public final class HuanghunBlockHelper {
             JSONObject json = new JSONObject();
             json.put("masterEnabled", state.masterEnabled);
             json.put("disposition", state.disposition);
-            json.put("matchMode", state.matchMode);
             json.put("excludeWords", state.excludeWords);
             json.put("whitelistContacts", state.whitelistContacts);
             json.put("blacklist", writeLongSet(state.blacklist));
@@ -521,15 +509,6 @@ public final class HuanghunBlockHelper {
         }
     }
 
-    public static String matchModeName(int mode) {
-        switch (mode) {
-            case MATCH_EXACT: return "精确";
-            case MATCH_REGEX: return "正则";
-            case MATCH_CONTAINS:
-            default: return "包含";
-        }
-    }
-
     // ------------------------------------------------------------- settings
 
     /** Master switch (消息屏蔽), default on; shared by news settings and the blocking zone. */
@@ -565,19 +544,6 @@ public final class HuanghunBlockHelper {
         State state = state(account);
         synchronized (state) {
             state.disposition = clampDisposition(disposition);
-            save(account, state);
-        }
-        notifyChanged(account);
-    }
-
-    public static int getMatchMode(int account) {
-        return state(account).matchMode;
-    }
-
-    public static void setMatchMode(int account, int mode) {
-        State state = state(account);
-        synchronized (state) {
-            state.matchMode = Math.max(0, Math.min(2, mode));
             save(account, state);
         }
         notifyChanged(account);
@@ -936,86 +902,34 @@ public final class HuanghunBlockHelper {
         return new ArrayList<>(words);
     }
 
-    private static Pattern compiledRegex(String word) {
-        Pattern pattern = REGEX_CACHE.get(word);
-        if (pattern != null || REGEX_INVALID.contains(word)) {
-            return pattern;
-        }
-        try {
-            pattern = Pattern.compile(word, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-        } catch (PatternSyntaxException ignored) {
-            // Invalid user regex never matches and never crashes rendering.
-            if (REGEX_INVALID.size() > 512) {
-                REGEX_INVALID.clear();
-            }
-            REGEX_INVALID.add(word);
-            return null;
-        }
-        if (REGEX_CACHE.size() > 512) {
-            REGEX_CACHE.clear();
-        }
-        REGEX_CACHE.put(word, pattern);
-        return pattern;
-    }
-
     /**
-     * Matches against a pre-compiled word list. The text is lowercased once
-     * and normalized at most once (lazily, only if the cheap lowercase
-     * contains misses for every word checked so far); previously the text
-     * was re-normalized and every word re-lowercased/re-normalized for each
-     * word, and regexes were recompiled per message.
+     * Category matching: normalized contains only. The text is lowercased
+     * once and normalized at most once (lazily); separator evasions
+     * (博 彩 / 博*彩 / 全角) are caught by the normalized form.
      */
-    private static String matchCompiled(String text, CompiledWords compiled, int mode) {
+    private static String matchCompiled(String text, CompiledWords compiled) {
         if (TextUtils.isEmpty(text) || compiled == null || compiled.words.length == 0) {
             return null;
         }
-        switch (mode) {
-            case MATCH_EXACT: {
-                String trimmed = text.trim();
-                for (String word : compiled.words) {
-                    if (!word.isEmpty() && trimmed.equalsIgnoreCase(word.trim())) {
-                        return word;
-                    }
-                }
-                return null;
+        String lowerText = text.toLowerCase(Locale.ROOT);
+        String normalizedText = null;
+        for (int i = 0; i < compiled.words.length; i++) {
+            if (compiled.words[i].isEmpty()) {
+                continue;
             }
-            case MATCH_REGEX: {
-                for (String word : compiled.words) {
-                    if (word.isEmpty()) {
-                        continue;
-                    }
-                    Pattern pattern = compiledRegex(word);
-                    if (pattern != null && pattern.matcher(text).find()) {
-                        return word;
-                    }
-                }
-                return null;
+            if (lowerText.contains(compiled.lower[i])) {
+                return compiled.words[i];
             }
-            case MATCH_CONTAINS:
-            default: {
-                String lowerText = text.toLowerCase(Locale.ROOT);
-                String normalizedText = null;
-                for (int i = 0; i < compiled.words.length; i++) {
-                    if (compiled.words[i].isEmpty()) {
-                        continue;
-                    }
-                    // Normalized contains also catches separator evasions
-                    // (博 彩 / 博*彩 / 全角) without regex cost.
-                    if (lowerText.contains(compiled.lower[i])) {
-                        return compiled.words[i];
-                    }
-                    if (!compiled.normalized[i].isEmpty()) {
-                        if (normalizedText == null) {
-                            normalizedText = normalizeForMatch(text);
-                        }
-                        if (normalizedText.contains(compiled.normalized[i])) {
-                            return compiled.words[i];
-                        }
-                    }
+            if (!compiled.normalized[i].isEmpty()) {
+                if (normalizedText == null) {
+                    normalizedText = normalizeForMatch(text);
                 }
-                return null;
+                if (normalizedText.contains(compiled.normalized[i])) {
+                    return compiled.words[i];
+                }
             }
         }
+        return null;
     }
 
     /** Compiled words for one category; caller must hold synchronized(state). */
@@ -1074,24 +988,11 @@ public final class HuanghunBlockHelper {
                 dispositionArray[i] = dispositions.get(i);
             }
             snapshot = new MatchSnapshot(state.settingsVersion, state.whitelistContacts,
-                    state.matchMode, state.disposition, compiledExcludeWords(state),
+                    state.disposition, compiledExcludeWords(state),
                     indexArray, words.toArray(new CompiledWords[0]), dispositionArray);
             state.matchSnapshot = snapshot;
             return snapshot;
         }
-    }
-
-    /** Custom keywords, re-parsed only when the stored string actually changes. */
-    private static CompiledWords compiledCustomKeywords() {
-        String raw = NekoConfig.huanghunBlockedKeywords.String();
-        CompiledWords cached = customKeywordsCache;
-        if (cached != null && raw.equals(customKeywordsSource)) {
-            return cached;
-        }
-        cached = new CompiledWords(HuanghunExtensionHelper.getKeywords());
-        customKeywordsSource = raw;
-        customKeywordsCache = cached;
-        return cached;
     }
 
     /** Lowercase, fullwidth->halfwidth, drop whitespace/punctuation/symbols/emoji separators. */
@@ -1112,18 +1013,6 @@ public final class HuanghunBlockHelper {
             }
         }
         return builder.toString();
-    }
-
-    public static int countInvalidRegex(String raw) {
-        int invalid = 0;
-        for (String word : parseWordLines(raw)) {
-            try {
-                Pattern.compile(word);
-            } catch (PatternSyntaxException error) {
-                invalid++;
-            }
-        }
-        return invalid;
     }
 
     private static boolean isExcluded(CompiledWords excludeWords, String text) {
@@ -1206,25 +1095,13 @@ public final class HuanghunBlockHelper {
         if (isExcluded(snapshot.excludeWords, text)) {
             return null;
         }
-        // Custom keywords: legacy switch gates them, now in every dialog kind
-        // (private, group, channel comments) for non-contact senders.
-        if (NekoConfig.huanghunBlockNonContacts.Bool()
-                && (senderId < 0 || !isContact(account, senderId))) {
-            String keyword = matchCompiled(text, compiledCustomKeywords(), snapshot.matchMode);
-            if (keyword != null) {
-                Hit hit = new Hit();
-                hit.categoryId = "";
-                hit.categoryName = "自定义关键词";
-                hit.keyword = keyword;
-                hit.disposition = snapshot.disposition;
-                return hit;
-            }
-        }
+        // Category rules are the only word rules (custom keyword
+        // management was removed). First enabled category that hits wins.
         for (int i = 0; i < snapshot.categoryIndexes.length; i++) {
             Category category = CATEGORIES.get(snapshot.categoryIndexes[i]);
             // Category words always use contains matching; the global mode
             // (exact/regex) applies to the custom keyword list.
-            String keyword = matchCompiled(text, snapshot.categoryWords[i], MATCH_CONTAINS);
+            String keyword = matchCompiled(text, snapshot.categoryWords[i]);
             if (keyword != null) {
                 Hit hit = new Hit();
                 hit.categoryId = category.id;
@@ -1290,12 +1167,7 @@ public final class HuanghunBlockHelper {
         cacheKey = mixKey(cacheKey, senderId);
         cacheKey = mixKey(cacheKey, text.hashCode());
         cacheKey = mixKey(cacheKey, text.length());
-        cacheKey = mixKey(cacheKey, (NekoConfig.huanghunBlockNonContacts.Bool() ? 2 : 0)
-                | (NekoConfig.huanghunBlockMutualGroupMessages.Bool() ? 1 : 0));
-        if (NekoConfig.huanghunBlockNonContacts.Bool()) {
-            // Custom keywords live in NekoConfig, outside the state epochs.
-            cacheKey = mixKey(cacheKey, NekoConfig.huanghunBlockedKeywords.String().hashCode());
-        }
+        cacheKey = mixKey(cacheKey, NekoConfig.huanghunBlockMutualGroupMessages.Bool() ? 1 : 0);
         Boolean cached = VERDICT_CACHE.get(cacheKey);
         if (cached != null) {
             return cached;
@@ -1804,14 +1676,11 @@ public final class HuanghunBlockHelper {
     public static String exportText(int account) {
         State state = state(account);
         StringBuilder builder = new StringBuilder();
-        builder.append("# 黄昏屏蔽配置 v1（粘贴到导入即可恢复）\n");
+        builder.append("# 黄昏屏蔽配置 v2（分类规则）（粘贴到导入即可恢复）\n");
         synchronized (state) {
             builder.append("处置=").append(dispositionName(state.disposition)).append('\n');
-            builder.append("匹配=").append(matchModeName(state.matchMode)).append('\n');
             builder.append("联系人白名单=").append(state.whitelistContacts ? "开" : "关").append('\n');
             builder.append("[排除词]\n").append(state.excludeWords).append('\n');
-            builder.append("[自定义关键词]\n")
-                    .append(NekoConfig.huanghunBlockedKeywords.String()).append('\n');
             for (Category category : CATEGORIES) {
                 CategoryState categoryState = categoryState(state, category.id);
                 builder.append("[分类:").append(category.name).append("] 开关=")
@@ -1885,9 +1754,6 @@ public final class HuanghunBlockHelper {
                 if (section.isEmpty()) {
                     if (trimmed.startsWith("处置=")) {
                         state.disposition = parseDisposition(trimmed, state.disposition);
-                    } else if (trimmed.startsWith("匹配=")) {
-                        state.matchMode = trimmed.contains("正则") ? MATCH_REGEX
-                                : trimmed.contains("精确") ? MATCH_EXACT : MATCH_CONTAINS;
                     } else if (trimmed.startsWith("联系人白名单=")) {
                         state.whitelistContacts = !trimmed.contains("关");
                     }
@@ -1906,9 +1772,7 @@ public final class HuanghunBlockHelper {
                 String content = entry.getValue().toString().trim();
                 if (name.equals("[排除词]")) {
                     state.excludeWords = content;
-                } else if (name.equals("[自定义关键词]")) {
-                    HuanghunExtensionHelper.setKeywords(content, state.matchMode == MATCH_REGEX);
-                } else if (name.startsWith("[分类:")) {
+                } else if (name.startsWith("[分类:") {
                     int close = name.indexOf(']');
                     String categoryName = close > 4 ? name.substring(4, close) : "";
                     for (Category category : CATEGORIES) {

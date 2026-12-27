@@ -5727,9 +5727,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             // 避免它自己在列表上面盖出一块不透明的面板。
             fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField,
                     BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider)));
-            // Keep the search field's own rounded background clear as well; otherwise
-            // its default theme drawable paints a dark strip above the transparent tabs.
-            fragmentSearchField.setGlassBackground(new ColorDrawable(Color.TRANSPARENT));
+            // Keep the search field's own rounded background a faint
+            // translucent tint over the wallpaper (readable in light/dark,
+            // never a dark strip above the transparent tabs).
+            fragmentSearchField.setGlassBackground(Theme.createRoundRectDrawable(dp(20),
+                    Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlackText),
+                            Theme.isCurrentThemeDark() ? 0.10f : 0.06f)));
         }
 
         dialogStoriesCell = new DialogStoriesCell(context, this, currentAccount, isArchive() ? DialogStoriesCell.TYPE_ARCHIVE : DialogStoriesCell.TYPE_DIALOGS) {
@@ -8391,9 +8394,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             // ActionBar colors can otherwise restore the theme's opaque
             // (black in dark mode) base behind the search field.
             actionBar.setBackgroundColor(Color.TRANSPARENT);
-            if (!homeHeaderLiquidGlass && !forwardHeaderLiquidGlass) {
+            if (progress > 0f && shouldUseWallpaperBackedMainGlass()) {
+                // Expanded search: the header glass drawable's captured
+                // source is the (hidden) dialog list / empty search pager
+                // top, which composites as a solid black strip over the
+                // wallpaper ContentView already painted in dispatchDraw.
+                // Drop only this local header background while searching
+                // so the transparent wallpaper glass shows through; the
+                // global liquid-glass flag/pipeline is untouched.
+                if (actionBar.getBackground() != null) {
+                    actionBar.setBackground(null);
+                }
+            } else if (!homeHeaderLiquidGlass && !forwardHeaderLiquidGlass) {
                 actionBar.setBackground(null);
             }
+        }
+        if (actionBar != null && progress == 0f && !searching
+                && (homeHeaderLiquidGlass || forwardHeaderLiquidGlass)
+                && actionBar.getBackground() == null) {
+            // Search collapsed: restore the normal header glass surface.
+            applyDialogsHeaderLiquidGlassBackground();
         }
         if (whiteActionBar && actionBar != null) {
             int color1 = (folderId != 0 || communityId != 0) ? getThemedColor(Theme.key_actionBarDefaultArchivedIcon) : getThemedColor(Theme.key_actionBarDefaultIcon);
@@ -15127,7 +15147,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_searchFieldStyle() {
-        fragmentSearchField.setBlurredBackgroundVisibility(animatorSearchVisible.getFloatValue());
+        // On the wallpaper-backed home, the captured glass source behind
+        // the expanded search field composites black; keep the field on
+        // its translucent tint background instead (see setup above).
+        fragmentSearchField.setBlurredBackgroundVisibility(
+                shouldUseWallpaperBackedMainGlass() ? 0f : animatorSearchVisible.getFloatValue());
     }
 
     private void checkUi_searchFieldHint() {

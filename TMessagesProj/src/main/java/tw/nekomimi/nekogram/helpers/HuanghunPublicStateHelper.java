@@ -127,6 +127,12 @@ public final class HuanghunPublicStateHelper {
                 && (state.premiumUntilMs <= 0 || state.premiumUntilMs > System.currentTimeMillis());
     }
 
+    /** Published wallet balance in nanotons, 0 when unknown. Cache only. */
+    public static long walletBalanceNanos(long uid) {
+        State state = getCached(uid);
+        return state == null ? 0L : Math.round(state.walletBalance * 1_000_000_000.0);
+    }
+
     public static ArrayList<Gift> getCachedGifts(long uid) {
         State state = getCached(uid);
         return state == null ? new ArrayList<>() : new ArrayList<>(state.gifts);
@@ -175,6 +181,12 @@ public final class HuanghunPublicStateHelper {
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             UserConfig config = UserConfig.getInstance(account);
             if (config.isClientActivated() && config.getClientUserId() == targetUid) {
+                // Another account logged in on this device: its local
+                // membership/gifts/balances are the freshest copy, so
+                // mirror them into the display cache instead of skipping
+                // (skipping left its profile at balance 0 with no summary
+                // even after that account had uploaded its backup).
+                refreshLocalAccount(account);
                 return;
             }
         }
@@ -195,7 +207,12 @@ public final class HuanghunPublicStateHelper {
             }
             if (error != null) {
                 // 404 simply means that user is not a Huanghun user (or
-                // never published); keep any older cache untouched.
+                // never published); keep any older cache untouched. Clear
+                // the throttle so reopening the profile retries instead
+                // of staying blank for a minute after a transient error.
+                synchronized (HuanghunPublicStateHelper.class) {
+                    LAST_FETCH_MS.remove(targetUid);
+                }
                 return;
             }
             State state = parse(stateJson);
@@ -216,6 +233,42 @@ public final class HuanghunPublicStateHelper {
             NotificationCenter.getInstance(currentAccount)
                     .postNotificationName(NotificationCenter.starUserGiftsLoaded, targetUid, null);
         });
+    }
+
+    /** Mirrors one logged-in account's local display state into the cache. */
+    public static void refreshLocalAccount(int account) {
+        try {
+            UserConfig config = UserConfig.getInstance(account);
+            if (!config.isClientActivated() || config.getClientUserId() <= 0) {
+                return;
+            }
+            long uid = config.getClientUserId();
+            JSONObject json = CloudSettingsHelper.buildPublicState(account);
+            if (json == null) {
+                return;
+            }
+            State state = parse(json);
+            if (state == null) {
+                return;
+            }
+            state.fetchedAtMs = System.currentTimeMillis();
+            synchronized (HuanghunPublicStateHelper.class) {
+                CACHE.put(uid, state);
+            }
+            try {
+                prefs().edit().putString(Long.toString(uid), json.toString()).apply();
+            } catch (Throwable ignored) {
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /** Refreshes the display cache for every logged-in account. */
+    public static void refreshAllLocalAccounts() {
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            refreshLocalAccount(account);
+        }
     }
 
     private static State parse(JSONObject json) {

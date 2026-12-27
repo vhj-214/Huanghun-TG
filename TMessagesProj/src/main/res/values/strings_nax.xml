@@ -399,7 +399,7 @@ Source: %2$s</string>
     <string name="HuanghunBlockKeywords">Keyword management</string>
     <string name="HuanghunBlockKeywordsCount">%1$d keywords configured</string>
     <string name="HuanghunBlockKeywordsHint">Contains/exact mode splits pasted text on whitespace and punctuation. Regex mode keeps one pattern per line. Exact mode means the whole message equals the keyword.</string>
-    <string name="HuanghunBlockNotice">Per-account local hiding only; server history is kept and restoring brings everything back. The default disposition hides into the blocking box without an official block. A single spammer never hides a whole group; whole-group hiding only targets category groups whose title/about match, and can be restored or whitelisted.</string>
+    <string name="HuanghunBlockNotice">Order: master switch, whitelist/contact exemption, exclude words, category rules (gambling and fraud on by default), then disposition. Per-account local hiding only; a single spammer never hides a whole group.</string>
     <string name="HuanghunBlockBox">Blocking box</string>
     <string name="HuanghunBlockCategory">Category lexicon</string>
     <string name="HuanghunBlockBlacklist">Local blacklist</string>

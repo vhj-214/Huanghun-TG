@@ -118,6 +118,13 @@ public final class WalletLocalLedger {
         return cachedBalance;
     }
 
+    /** Signed local balance for any uid (e.g. another logged-in account's profile). */
+    public static synchronized long getSignedBalanceForUid(long uid) {
+        if (uid == 0) return 0;
+        SharedPreferences prefs = prefs();
+        return prefs == null ? 0 : prefs.getLong(uid + "_balance", 0);
+    }
+
     /** Chain + local: the balance every purchase / gift / funds check must read. */
     public static long mergedBalance(int account, long chainNanos) {
         long merged = chainNanos + getSignedBalance(account);

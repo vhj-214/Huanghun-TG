@@ -129,6 +129,11 @@ public class CloudSettingsHelper {
     private long lastFailureNoticeAt;
     private long lastPendingCheckAt;
     private long syncStartedChangeAt;
+    // Preference writes before the first pull check finishes are mostly
+    // startup/system writes; counting them as local edits made every
+    // cold start look newer than the cloud copy, so a second device
+    // never pulled the uploaded backup and republished its empty state.
+    private boolean initialPullDone;
 
     private final Runnable cloudSyncRunnable = () -> {
         // Handler-thread entry on the startup path: never crash open.
@@ -241,7 +246,7 @@ public class CloudSettingsHelper {
     }
 
     private void onPreferenceChangedInternal(String key) {
-        if (suppressAutoSyncCount > 0) {
+        if (suppressAutoSyncCount > 0 || !initialPullDone) {
             return;
         }
         if (key != null && SettingsBackupHelper.isExcludedCloudKey(key)) {
@@ -303,6 +308,7 @@ public class CloudSettingsHelper {
         try { resumePendingAutoSync(); } catch (Throwable e) { FileLog.e(e); }
         try { pullLatestIfNewer(UserConfig.selectedAccount); } catch (Throwable e) { FileLog.e(e); }
         try { checkPendingDeviceApprovals(UserConfig.selectedAccount); } catch (Throwable e) { FileLog.e(e); }
+        try { HuanghunPublicStateHelper.refreshAllLocalAccounts(); } catch (Throwable e) { FileLog.e(e); }
     }
 
     public void onAccountSwitched(int account) {
@@ -376,14 +382,19 @@ public class CloudSettingsHelper {
             return;
         }
         storage.getItem(SETTINGS_UPDATED_AT_KEY, (res, error) -> {
-            if (error != null || !AndroidUtilities.isNumeric(res)) {
-                // No cloud backup yet (or server unreachable): publish
-                // the public state at least, and seed a first backup
-                // when auto sync is on.
+            initialPullDone = true;
+            if (error != null) {
+                // Unreachable / not yet approved device: never seed an
+                // upload or publish this device's possibly-empty state
+                // over the real backup. Retry on the next foreground.
+                FileLog.e("Huanghun cloud pull check failed: " + error);
+                lastPullCheckAt = System.currentTimeMillis() - PULL_THROTTLE_MS + 5_000L;
+                return;
+            }
+            if (!AndroidUtilities.isNumeric(res)) {
+                // Confirmed: no cloud backup yet for this account.
                 publishPublicState(account);
                 if (autoSync) {
-                    // No backup yet, or the server was unreachable: seed
-                    // the first backup now instead of waiting ten minutes.
                     scheduleAutoSync(0L);
                 }
                 return;
@@ -436,36 +447,39 @@ public class CloudSettingsHelper {
             return;
         }
         syncInProgress = true;
+        initialPullDone = true;
         syncStartedChangeAt = lastLocalChangeAt;
         try {
             String settingsJson = SettingsBackupHelper.backupSettingsJson(true, 0);
             String payload = gzipBase64Encode(settingsJson);
             int numChunks = (int) Math.ceil((double) payload.length() / MAX_CHUNK_CHARS);
             syncChunk(account, payload, 0, numChunks, (success, error) -> {
-                syncInProgress = false;
                 if (success) {
                     if (preferences.getLong("pending_auto_sync_at", 0L) <= syncStartedChangeAt) {
                         preferences.edit().remove("pending_auto_sync_at").apply();
                         handler.removeCallbacks(cloudSyncRunnable);
                     }
-                    publishPublicState(account);
-                }
-                if (callback != null) {
-                    callback.run(success, error);
-                }
-                if (syncQueued) {
-                    syncQueued = false;
-                    ArrayList<Utilities.Callback2<Boolean, String>> queued =
-                            new ArrayList<>(queuedSyncCallbacks);
-                    queuedSyncCallbacks.clear();
-                    // Manual taps queued behind an auto upload run now,
-                    // immediately, not after another ten quiet minutes.
-                    syncToCloud(account, (queuedSuccess, queuedError) -> {
-                        for (Utilities.Callback2<Boolean, String> queuedCallback : queued) {
-                            queuedCallback.run(queuedSuccess, queuedError);
+                    // Backup uploaded is not enough: the membership /
+                    // gifts / balances other devices see come from the
+                    // public state, so publish it (for every logged-in
+                    // account in the backup) and only then report the
+                    // real result instead of silent success.
+                    publishAllPublicStates(account, publishError -> {
+                        syncInProgress = false;
+                        if (callback != null) {
+                            callback.run(publishError == null,
+                                    publishError == null ? null
+                                            : "备份已上传，效果发布失败: " + publishError);
                         }
+                        drainQueuedSync(account);
                     });
+                    return;
                 }
+                syncInProgress = false;
+                if (callback != null) {
+                    callback.run(false, error);
+                }
+                drainQueuedSync(account);
             });
         } catch (Throwable error) {
             syncInProgress = false;
@@ -534,11 +548,79 @@ public class CloudSettingsHelper {
      * wallet display data. Other Huanghun clients read it read-only;
      * it grants nothing on Telegram's side.
      */
+    private void drainQueuedSync(int account) {
+        if (!syncQueued) {
+            return;
+        }
+        syncQueued = false;
+        ArrayList<Utilities.Callback2<Boolean, String>> queued =
+                new ArrayList<>(queuedSyncCallbacks);
+        queuedSyncCallbacks.clear();
+        syncToCloud(account, (queuedSuccess, queuedError) -> {
+            for (Utilities.Callback2<Boolean, String> queuedCallback : queued) {
+                queuedCallback.run(queuedSuccess, queuedError);
+            }
+        });
+    }
+
+    /** Publishes every logged-in account; selected account's error wins. */
+    private void publishAllPublicStates(int selectedAccount,
+                                        Utilities.Callback<String> done) {
+        ArrayList<Integer> accounts = new ArrayList<>();
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            UserConfig config = UserConfig.getInstance(account);
+            if (config.isClientActivated() && config.getClientUserId() > 0) {
+                accounts.add(account);
+            }
+        }
+        if (!accounts.contains(selectedAccount)) {
+            accounts.add(0, selectedAccount);
+        }
+        publishNextPublicState(accounts, 0, selectedAccount, null, done);
+    }
+
+    private void publishNextPublicState(ArrayList<Integer> accounts, int index,
+                                        int selectedAccount, String selectedError,
+                                        Utilities.Callback<String> done) {
+        if (index >= accounts.size()) {
+            done.run(selectedError);
+            return;
+        }
+        int account = accounts.get(index);
+        publishPublicState(account, error -> publishNextPublicState(
+                accounts, index + 1, selectedAccount,
+                account == selectedAccount ? error : selectedError, done));
+    }
+
     public void publishPublicState(int account) {
+        publishPublicState(account, error -> {
+            if (error != null) {
+                FileLog.e("Huanghun public state publish failed: " + error);
+            }
+        });
+    }
+
+    public void publishPublicState(int account, Utilities.Callback<String> done) {
         CloudStorageHelper storage = CloudStorageHelper.getInstance(account);
         long uid = storage.getUid();
         if (uid <= 0) {
+            done.run("NO_ACCOUNT");
             return;
+        }
+        JSONObject state = buildPublicState(account);
+        if (state == null) {
+            done.run("USER_NOT_LOADED");
+            return;
+        }
+        storage.putPublicState(state, (res, error) -> done.run(error));
+        HuanghunPublicStateHelper.refreshLocalAccount(account);
+    }
+
+    /** Builds one account's display-only public state, or null if not ready. */
+    public static JSONObject buildPublicState(int account) {
+        long uid = CloudStorageHelper.getInstance(account).getUid();
+        if (uid <= 0) {
+            return null;
         }
         try {
             JSONObject state = new JSONObject();
@@ -550,7 +632,7 @@ public class CloudSettingsHelper {
             if (self == null) {
                 // Publishing is a whole-state replace; never wipe the
                 // published gifts because the user object is not loaded.
-                return;
+                return null;
             }
             {
 
@@ -588,13 +670,10 @@ public class CloudSettingsHelper {
             double wallet = WalletLocalLedger.getSignedBalance(account)
                     / (double) WalletLocalLedger.NANOS_PER_TON;
             state.put("walletBalance", Math.max(0.0, wallet));
-            storage.putPublicState(state, (res, error) -> {
-                if (error != null) {
-                    FileLog.e("Huanghun public state publish failed: " + error);
-                }
-            });
+            return state;
         } catch (Throwable e) {
             FileLog.e(e);
+            return null;
         }
     }
 

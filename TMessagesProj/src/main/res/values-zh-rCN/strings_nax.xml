@@ -207,7 +207,7 @@
     <string name="HuanghunBlockKeywords">关键词管理</string>
     <string name="HuanghunBlockKeywordsCount">目前已设定 %1$d 个词</string>
     <string name="HuanghunBlockKeywordsHint">包含/精确模式可粘贴多行，空格与标点会自动分隔并去重；正则模式每行一条表达式，不拆分。精确模式指整条消息与关键词完全一致。</string>
-    <string name="HuanghunBlockNotice">按当前账号隔离、仅本机隐藏，不删服务端历史，解除即可恢复。默认处置为隐藏进屏蔽箱，不会直接拉黑；只有选择“拉黑”处置或在屏蔽箱手动拉黑才会调用官方拉黑。普通群里个别引流者只屏蔽其本人，不会屏蔽整个群；整群隐藏仅针对群名/简介本身命中分类的赌博等分类群，可在“已隐藏群/频道”恢复或加白。</string>
+    <string name="HuanghunBlockNotice">判定顺序：总开关 → 白名单/联系人豁免 → 排除词 → 分类规则（默认只开赌博、诈骗）→ 命中处置。按当前账号隔离、仅本机隐藏，不删服务端历史，解除即可恢复。默认处置为隐藏进屏蔽箱，不会直接拉黑。普通群里个别引流者只屏蔽其本人，不会屏蔽整个群；整群隐藏仅针对群名/简介本身命中分类的分类群，可在屏蔽箱或已隐藏群/频道里恢复、加白，记录含加入时间、屏蔽时间和命中原因。</string>
     <string name="HuanghunBlockBox">屏蔽箱</string>
     <string name="HuanghunBlockCategory">分类词库</string>
     <string name="HuanghunBlockBlacklist">本地黑名单</string>
