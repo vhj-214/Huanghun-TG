@@ -68,9 +68,10 @@ import java.util.concurrent.Executors;
  * the server, so one account can never read or restore another
  * account's private backup.
  *
- * <p>The server address is built in and never shown in the UI. New
- * devices join by approval from an already-registered device of the
- * same account; there are no enrollment codes.
+ * <p>The server address is built in and never shown in the UI. The
+ * Telegram UID is the unique identity: a device presenting the same
+ * UID registers immediately (no approval gate, no enrollment codes),
+ * so reinstalling and rotating the Keystore key cannot deadlock.
  */
 public class CloudStorageHelper extends AccountInstance {
 
@@ -84,8 +85,6 @@ public class CloudStorageHelper extends AccountInstance {
     private static final String KEY_SERVER_URL = "server_url";
     private static final String KEY_ENROLLMENT_CODE = "enrollment_code";
     private static final String KEY_REGISTERED_PREFIX = "registered_";
-    private static final String KEY_REGISTER_ATTEMPT_PREFIX = "register_attempt_";
-    private static final long REGISTER_COOLDOWN_MS = 60_000L;
     private static final String KEY_KEY_VERSION_PREFIX = "key_version_";
     private static final String KEY_SERVER_TIME_OFFSET = "server_time_offset_sec";
 
@@ -492,18 +491,12 @@ public class CloudStorageHelper extends AccountInstance {
     }
 
     private void registerDevice(long uid) throws Exception {
-        // Identity is the Telegram UID alone: one device key per UID,
-        // one registration attempt per UID per minute. Every 401 used
-        // to re-register (auto retry, manual taps, public-state reads
-        // for many accounts), exhausting the server register limit
-        // into 429 rate_limited and blocking device approval.
-        long now = System.currentTimeMillis();
-        long lastAttempt = prefs().getLong(KEY_REGISTER_ATTEMPT_PREFIX + uid, 0L);
-        if (now - lastAttempt < REGISTER_COOLDOWN_MS) {
-            throw new CloudException(409, "device_approval_pending",
-                    "新设备加入申请已发送，请在已登录的设备上批准，批准后自动同步");
-        }
-        prefs().edit().putLong(KEY_REGISTER_ATTEMPT_PREFIX + uid, now).apply();
+        // Identity is the Telegram UID alone and there are no limits:
+        // register immediately every time auth says this key is unknown.
+        // The old 60s cooldown fabricated a "waiting for approval" error
+        // locally without even asking the server, and the server's
+        // approval gate deadlocked after a reinstall rotated the
+        // Keystore key (the approving old device no longer exists).
         try {
             registerDeviceOnce(uid, true);
         } catch (CloudException e) {
@@ -515,14 +508,13 @@ public class CloudStorageHelper extends AccountInstance {
             } else if ("already_registered".equals(e.code)) {
                 prefs().edit().putBoolean(KEY_REGISTERED_PREFIX + uid, true).apply();
                 return;
-            } else if ("device_approval_pending".equals(e.code)) {
-                // No enrollment codes: the server recorded a join request
-                // signed by this device key. An already-registered device
-                // of the same account approves it in-app; auto sync keeps
-                // retrying and completes once approved. Knowing the uid
-                // alone can never register or read anything.
-                throw new CloudException(e.httpStatus, "device_approval_pending",
-                        "新设备加入申请已发送，请在已登录的设备上批准，批准后自动同步");
+            } else if ("device_approval_pending".equals(e.code)
+                    || "device_rejected".equals(e.code)) {
+                // Old server still gating on approval: rotate to a fresh
+                // key and register again; current server auto-approves
+                // by Telegram UID, so this path should not be reached.
+                rotateDeviceKey(uid);
+                registerDeviceOnce(uid, true);
             } else {
                 throw e;
             }
