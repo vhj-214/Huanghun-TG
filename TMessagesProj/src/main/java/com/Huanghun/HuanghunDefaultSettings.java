@@ -4,30 +4,29 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 
-import com.google.gson.JsonObject;
-
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 
 import tw.nekomimi.nekogram.NekoConfig;
-import tw.nekomimi.nekogram.helpers.SettingsBackupHelper;
+import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.translate.Translator;
-import tw.nekomimi.nekogram.utils.GsonUtil;
 import xyz.nextalone.nagram.NaConfig;
 
 /**
- * Applies Huanghun's bundled N-Settings backup exactly once for a newly installed app.
- * Existing installations, upgrades, and all subsequent user edits are intentionally preserved.
+ * Huanghun plugin preset defaults, written directly in code.
+ * No bundled/cloud backup data is read: every plugin feature that should be
+ * on is switched on here, once per preset version and on explicit reset.
+ * Later user edits are preserved until the next preset version / reset.
  */
 public final class HuanghunDefaultSettings {
-    private static final String ASSET_NAME = "huanghun_default_settings.json";
     private static final String PREFS_NAME = "huanghun_bootstrap";
     private static final String KEY_APPLIED = "builtin_default_settings_v1_applied";
+    private static final String KEY_PRESET_V2_APPLIED = "huanghun_plugin_preset_v2_applied";
+    private static final String KEY_PRESET_PENDING = "huanghun_plugin_preset_pending";
     private static final String KEY_DEFAULT_LANGUAGE_APPLIED = "official_zh_hans_language_applied";
     private static final String KEY_CHINESE_PREFERENCE_SEEDED = "official_zh_hans_preference_seeded_v2";
     private static final String KEY_TRANSLATION_PROVIDERS_APPLIED = "translation_providers_v1_applied";
@@ -43,36 +42,188 @@ public final class HuanghunDefaultSettings {
         if (context == null) {
             return;
         }
-
         SharedPreferences bootstrap = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        if (readBooleanPreference(bootstrap, KEY_APPLIED, false) || !isFreshInstall(context)) {
+        boolean pending = readBooleanPreference(bootstrap, KEY_PRESET_PENDING, false);
+        boolean presetApplied = readBooleanPreference(bootstrap, KEY_PRESET_V2_APPLIED, false);
+        // Fresh install, explicit reset, or the one-time v2 restore for
+        // installs whose preset was lost (reset used to clear the plugin
+        // prefs but never re-applied the preset, and upgrades were skipped
+        // by the old fresh-install-only gate).
+        if (!pending && presetApplied) {
             return;
         }
-
         try {
-            JsonObject settings = GsonUtil.toJsonObject(readAsset(context, ASSET_NAME));
-            SettingsBackupHelper.importSettings(settings);
-
-            // LocaleController reads this preference during initialization. The remote zh-hans
-            // pack itself is downloaded and applied once its metadata becomes available.
-            seedOfficialChinesePreference(context, true);
-
-            // The importer may initialize these caches while validating N-Settings entries.
-            // Reload once so this first launch immediately uses the bundled values.
-            NekoConfig.loadConfig(true);
-            NaConfig.INSTANCE.loadConfig(true);
-
-            // Explicit Huanghun defaults requested for a fresh install. They are written only
-            // after the bundled JSON has been imported, then remain fully user-editable.
-            NekoConfig.customSavePath.setConfigString(CUSTOM_SAVE_PATH);
-            NaConfig.INSTANCE.getSaveToChatSubfolder().setConfigBool(true);
-
-            if (!bootstrap.edit().putBoolean(KEY_APPLIED, true).commit()) {
-                throw new IllegalStateException("Unable to save Huanghun default-settings marker");
+            applyPresetDefaults();
+            seedOfficialChinesePreference(context, pending || isFreshInstall(context));
+            if (!bootstrap.edit()
+                    .putBoolean(KEY_APPLIED, true)
+                    .putBoolean(KEY_PRESET_V2_APPLIED, true)
+                    .putBoolean(KEY_PRESET_PENDING, false)
+                    .commit()) {
+                throw new IllegalStateException("Unable to save Huanghun preset marker");
             }
         } catch (Throwable error) {
             FileLog.e(error);
         }
+    }
+
+    /** Called by the reset-settings entry before restart. */
+    public static void requestPresetRestore() {
+        Context context = ApplicationLoader.applicationContext;
+        if (context == null) {
+            return;
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_PRESET_PENDING, true)
+                .putBoolean(KEY_PRESET_V2_APPLIED, false)
+                .commit();
+    }
+
+    /**
+     * Direct preset for Huanghun plugin features: features that should be
+     * on are on. Boolean semantics are per-key: show/enable/use/save style
+     * keys turn on, disable/hide/skip style keys turn off so the underlying
+     * feature stays available. Explicit overrides below carry the old
+     * hand-tuned preset values (without any personal/backup data).
+     */
+    public static void applyPresetDefaults() {
+        NekoConfig.loadConfig(true);
+        NaConfig.INSTANCE.loadConfig(true);
+        Map<String, Boolean> overrides = presetBoolOverrides();
+        for (ConfigItem item : NekoConfig.getConfigs()) {
+            applyPresetItem(item, overrides);
+        }
+        for (ConfigItem item : NaConfig.INSTANCE.getConfigs()) {
+            applyPresetItem(item, overrides);
+        }
+        // Explicit Huanghun defaults, fully user-editable afterwards.
+        NekoConfig.customSavePath.setConfigString(CUSTOM_SAVE_PATH);
+        NekoConfig.translationProvider.setConfigInt(Translator.providerGoogle);
+        NaConfig.INSTANCE.getOutgoingAutoTranslateProvider().setConfigInt(Translator.providerYandex);
+        NaConfig.INSTANCE.getSaveToChatSubfolder().setConfigBool(true);
+        NekoConfig.loadConfig(true);
+        NaConfig.INSTANCE.loadConfig(true);
+        // Preset is the newest local state: a cloud backup must not
+        // overwrite it on the next foreground pull.
+        Context context = ApplicationLoader.applicationContext;
+        if (context != null) {
+            context.getSharedPreferences("nekocloud", Context.MODE_PRIVATE).edit()
+                    .putLong("pending_auto_sync_at", System.currentTimeMillis())
+                    .apply();
+        }
+    }
+
+    private static void applyPresetItem(ConfigItem item, Map<String, Boolean> overrides) {
+        if (item.type != ConfigItem.configTypeBool) {
+            return;
+        }
+        Boolean override = overrides.get(item.key);
+        item.setConfigBool(override != null ? override : presetBoolForKey(item.key));
+    }
+
+    private static boolean presetBoolForKey(String key) {
+        String k = key.toLowerCase(Locale.ROOT);
+        // Negative-semantics switches: off keeps the feature available.
+        if (k.contains("disable") || k.contains("hide") || k.contains("dont")
+                || k.contains("skip") || k.contains("ignore") || k.contains("noauto")
+                || k.contains("block") && !k.contains("blockmutual")) {
+            return false;
+        }
+        return true;
+    }
+
+    private static Map<String, Boolean> presetBoolOverrides() {
+        Map<String, Boolean> m = new HashMap<>();
+        // Core Huanghun features on.
+        m.put("localPremium", true);
+        m.put("HuanghunAppleStyle", true);
+        m.put("HuanghunBlockMutualGroupMessages", true);
+        m.put("HuanghunActiveZoneEnabled", true);
+        m.put("HuanghunLocalEditMessage", true);
+        m.put("HuanghunLocalEditTime", true);
+        m.put("HuanghunLocalEditAvatar", true);
+        m.put("HuanghunLocalEditBio", true);
+        m.put("HuanghunBuiltinCameraEnabled", true);
+        m.put("HuanghunBuiltinVideoSound", true);
+        m.put("HuanghunBuiltinRoundVideo", true);
+        // Mutually exclusive / layout-replacing options stay off by preset.
+        m.put("HuanghunBuiltinSquareVideo", false);
+        m.put("HuanghunBuiltinRectangleVideo", false);
+        m.put("HuanghunVideoToGif", false);
+        m.put("HuanghunSpecialAttentionEnabled", false);
+        m.put("HuanghunCallVirtualCameraEnabled", false);
+        m.put("HuanghunCallVirtualVideoSound", true);
+        m.put("DisableInstantCamera", false);
+        // Ghost mode preset: packets off and locked on.
+        m.put("sendReadMessagePackets", false);
+        m.put("sendReadStoriesPackets", false);
+        m.put("sendOnlinePackets", false);
+        m.put("sendUploadProgress", false);
+        m.put("sendOfflinePacketAfterOnline", true);
+        m.put("sendReadMessagePacketsLocked", true);
+        m.put("sendReadStoriesPacketsLocked", true);
+        m.put("sendOnlinePacketsLocked", true);
+        m.put("sendUploadProgressLocked", true);
+        m.put("sendOfflinePacketAfterOnlineLocked", true);
+        m.put("markReadAfterSend", false);
+        m.put("showGhostInDrawer", true);
+        m.put("showGhostModeStatus", true);
+        // Hand-tuned preset values kept from the original defaults.
+        m.put("HidePhone", false);
+        m.put("HideAllTab", false);
+        m.put("DisableSystemAccount", false);
+        m.put("DisableDialogsFloatingButton", false);
+        m.put("DisableLinkPreviewByDefault", false);
+        m.put("DontSendGreetingSticker", false);
+        m.put("DontAutoPlayNextVoice", false);
+        m.put("EnableSeparateArticleTranslator", false);
+        m.put("CenterActionBarTitle", false);
+        m.put("CustomTitleUserName", false);
+        m.put("HideHelpSection", false);
+        m.put("HidePremiumSection", false);
+        m.put("HideReactions", false);
+        m.put("KeepTranslatorPreferences", false);
+        m.put("LlmUseContext", false);
+        m.put("PushServiceTypeInAppDialog", false);
+        m.put("RearVideoMessages", false);
+        m.put("RegexFiltersEnableInChats", false);
+        m.put("ShowRPCError", false);
+        m.put("ShowSmallGIF", false);
+        m.put("SortByUnread", false);
+        m.put("TranslatorKeepMarkdown", false);
+        m.put("TypefaceUseDefault", false);
+        m.put("UseDeletedIcon", false);
+        m.put("disableNotificationBubbles", false);
+        m.put("hideGroupSticker", false);
+        m.put("mapDriftingFixForGoogleMaps", false);
+        m.put("sort_by_unread", false);
+        m.put("sort_by_unmuted", false);
+        m.put("sort_by_user", false);
+        m.put("sort_by_contacts", false);
+        // Historical preset: these negative-named switches were on.
+        m.put("DisableStories", true);
+        m.put("DisableAvatarBlur", true);
+        m.put("DisableChannelMuteButton", true);
+        m.put("DisableNumberRounding", true);
+        m.put("DisableProximityEvents", true);
+        m.put("DisableVibration", true);
+        m.put("HideArchive", true);
+        m.put("HideDividers", true);
+        m.put("HideShareButtonInChannel", true);
+        m.put("HideStoriesFromHeader", true);
+        m.put("HideTimeForSticker", true);
+        m.put("HideKeyboardOnChatScroll", true);
+        m.put("disableChoosingSticker", true);
+        m.put("disableSwipeToNextChannel", true);
+        m.put("disableSwipeToNextTopic", true);
+        m.put("hideSendAsChannel", true);
+        m.put("SkipOpenLinkConfirm", true);
+        m.put("SilentMessageByDefault", true);
+        m.put("ConfirmAllLinks", false);
+        m.put("UsePersianCalendar", false);
+        m.put("DisplayPersianCalendarByLatin", false);
+        m.put("EmojiUseDefault", false);
+        return m;
     }
 
     /**
@@ -224,16 +375,4 @@ public final class HuanghunDefaultSettings {
         }
     }
 
-    private static String readAsset(Context context, String assetName) throws Exception {
-        StringBuilder content = new StringBuilder();
-        try (InputStream input = context.getAssets().open(assetName);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-            char[] buffer = new char[4096];
-            int count;
-            while ((count = reader.read(buffer)) != -1) {
-                content.append(buffer, 0, count);
-            }
-        }
-        return content.toString();
-    }
 }

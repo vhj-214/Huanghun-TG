@@ -419,6 +419,9 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                         ApplicationLoader.applicationContext.getSharedPreferences("nekocloud", Activity.MODE_PRIVATE).edit().clear().commit();
                         ApplicationLoader.applicationContext.getSharedPreferences("nekox_config", Activity.MODE_PRIVATE).edit().clear().commit();
                         NekoConfig.getPreferences().edit().clear().commit();
+                        // Restore Huanghun plugin preset defaults on next
+                        // launch (direct code preset, no backup data).
+                        com.Huanghun.HuanghunDefaultSettings.requestPresetRestore();
                         AppRestartHelper.triggerRebirth(getParentActivity(), new Intent(getParentActivity(), LaunchActivity.class));
                     });
         } else if (position == exportSettingsRow) {

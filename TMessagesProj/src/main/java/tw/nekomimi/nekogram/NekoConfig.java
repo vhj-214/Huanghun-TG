@@ -282,6 +282,10 @@ public class NekoConfig {
         loadConfig(false);
     }
 
+    public static java.util.List<ConfigItem> getConfigs() {
+        return java.util.Collections.unmodifiableList(configs);
+    }
+
     public static ConfigItem addConfig(String k, int t, Object d) {
         ConfigItem a = new ConfigItem(k, t, d);
         configs.add(a);
