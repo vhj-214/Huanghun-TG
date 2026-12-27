@@ -340,7 +340,7 @@ final class HuanghunRealtimeRoundVideoRecorder {
         }
 
         void draw(Bitmap bitmap) {
-            GLES20.glViewport(0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+            GLES20.glViewport(0, 0, bitmap.getWidth(), bitmap.getHeight());
             GLES20.glClearColor(0f, 0f, 0f, 1f);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
             GLES20.glUseProgram(program);

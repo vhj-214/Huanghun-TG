@@ -146,8 +146,7 @@ public class CloudSettingsHelper {
             autoSyncFailures++;
             long delay = Math.min(300_000L, 30_000L << Math.min(autoSyncFailures - 1, 3));
             if (autoSync) {
-                handler.removeCallbacks(cloudSyncRunnable);
-                handler.postDelayed(cloudSyncRunnable, delay);
+                scheduleCloudSyncRetry(delay);
             }
             long now = System.currentTimeMillis();
             if (now - lastFailureNoticeAt > 10 * 60_000L) {
@@ -157,12 +156,17 @@ public class CloudSettingsHelper {
         });
     };
 
+    private void scheduleCloudSyncRetry(long delay) {
+        handler.removeCallbacks(cloudSyncRunnable);
+        handler.postDelayed(cloudSyncRunnable, delay);
+    }
+
     private void showAutoSyncFailureNotice(String error) {
         AndroidUtilities.runOnUIThread(() -> {
             try {
                 LaunchActivity activity = LaunchActivity.instance;
                 if (activity != null && !activity.isFinishing()) {
-                    BulletinFactory.of(Bulletin.BulletinWindow.make(activity), activity.getResourceProvider())
+                    BulletinFactory.of(Bulletin.BulletinWindow.make(activity), null)
                             .createSimpleBulletin(R.raw.error, "黄昏云自动同步失败，将自动重试",
                                     error == null ? "" : error)
                             .show();
@@ -319,7 +323,7 @@ public class CloudSettingsHelper {
                     if (activity == null || activity.isFinishing()) {
                         return;
                     }
-                    new AlertDialog.Builder(activity, activity.getResourceProvider())
+                    new AlertDialog.Builder(activity, null)
                             .setTitle("新设备加入黄昏云备份")
                             .setMessage("设备「" + label + "」请求加入本账号的云备份。批准后它可以同步和恢复本账号备份。不是你的设备请拒绝。")
                             .setPositiveButton("批准", (dialog, which) ->
