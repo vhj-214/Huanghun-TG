@@ -849,11 +849,17 @@ public class CloudSettingsHelper {
         item.put("valueCurrency", truncate(gift.getValueCurrency()));
         item.put("valueUsdAmount", Math.max(0L, gift.getValueUsdAmount()));
         item.put("availabilityIssued", Math.max(0, gift.getAvailabilityIssued()));
-        // Contract: at most 20 gift fields. Sending 21 (with
-        // availabilityTotal) made servers <= 1.2.0 reject the whole
-        // public-state PUT with 400, so premium/gifts never synced
-        // even though the settings backup uploaded fine. Server
-        // 1.2.1 raises the cap, but stay within 20 for old servers.
+        item.put("availabilityTotal", Math.max(0, gift.getAvailabilityTotal()));
+        item.put("originalSenderId", gift.getOriginalSenderId());
+        item.put("originalRecipientId", gift.getOriginalRecipientId());
+        item.put("originalDate", gift.getOriginalDate());
+        item.put("originalMessage", truncate(gift.getOriginalMessage()));
+        // Full appearance: compact metadata rebuilt an ordinary-looking
+        // card on the recipient profile (pattern/rarity/model lost).
+        // Server field limits are cancelled; send the exact gift.
+        item.put("patternDocumentData", gift.getPatternDocumentData() == null
+                ? "" : gift.getPatternDocumentData());
+        item.put("giftData", gift.getGiftData() == null ? "" : gift.getGiftData());
         return item;
     }
 

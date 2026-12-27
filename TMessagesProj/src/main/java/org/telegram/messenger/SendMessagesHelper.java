@@ -1982,20 +1982,47 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 record.put("senderAddress",
                         org.telegram.ui.Wallet.WalletLocalLedger
                                 .localAddressForUser(currentAccount, selfId));
-            } else if (action instanceof TLRPC.TL_messageActionStarGift) {
-                TLRPC.TL_messageActionStarGift a =
-                        (TLRPC.TL_messageActionStarGift) action;
-                if (a.gift == null) return;
-                record.put("type", "gift");
-                record.put("catalogGiftId",
-                        a.gift.gift_id != 0 ? a.gift.gift_id : a.gift.id);
-                record.put("giftTitle", a.gift.title == null ? "" : a.gift.title);
-                record.put("anonymous", a.name_hidden);
-                record.put("canUpgrade", a.can_upgrade);
-                record.put("convertStars", a.convert_stars);
-                record.put("upgradeStars", a.upgrade_stars);
-                record.put("message", a.message == null || a.message.text == null
-                        ? "" : a.message.text);
+            } else if (action instanceof TLRPC.TL_messageActionStarGift
+                    || action instanceof TLRPC.TL_messageActionStarGiftUnique) {
+                // Unique/resale/onchain gifts use the Unique action;
+                // handling only StarGift silently dropped their records.
+                org.telegram.tgnet.tl.TL_stars.StarGift gift;
+                boolean anonymous;
+                TLRPC.TL_textWithEntities giftMessage;
+                if (action instanceof TLRPC.TL_messageActionStarGiftUnique) {
+                    TLRPC.TL_messageActionStarGiftUnique a =
+                            (TLRPC.TL_messageActionStarGiftUnique) action;
+                    gift = a.gift;
+                    anonymous = a.name_hidden;
+                    giftMessage = a.message;
+                    record.put("type", "giftUnique");
+                } else {
+                    TLRPC.TL_messageActionStarGift a =
+                            (TLRPC.TL_messageActionStarGift) action;
+                    gift = a.gift;
+                    anonymous = a.name_hidden;
+                    giftMessage = a.message;
+                    record.put("type", "gift");
+                    record.put("canUpgrade", a.can_upgrade);
+                    record.put("convertStars", a.convert_stars);
+                    record.put("upgradeStars", a.upgrade_stars);
+                }
+                if (gift == null) return;
+                boolean unique = gift instanceof
+                        org.telegram.tgnet.tl.TL_stars.TL_starGiftUnique;
+                record.put("catalogGiftId", unique && gift.gift_id != 0
+                        ? gift.gift_id : gift.id);
+                record.put("giftTitle", gift.title == null ? "" : gift.title);
+                record.put("documentId", gift.getDocument() == null
+                        ? 0L : gift.getDocument().id);
+                // Exact gift object: recipient must not depend on its
+                // catalog (unloaded/sold-out dropped the record) nor
+                // rebuild an ordinary-looking card from metadata.
+                record.put("giftData", xyz.nextalone.nagram.helper
+                        .LocalProfileGiftHelper.serializeGift(gift));
+                record.put("anonymous", anonymous);
+                record.put("message", giftMessage == null || giftMessage.text == null
+                        ? "" : giftMessage.text);
             } else if (action instanceof TLRPC.TL_messageActionGiftPremium
                     || action instanceof TLRPC.TL_messageActionGiftCode) {
                 record.put("type", "premium");

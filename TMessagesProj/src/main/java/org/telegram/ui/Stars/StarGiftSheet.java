@@ -100,6 +100,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
@@ -7343,6 +7344,21 @@ private TL_account.tmpPassword getValidTmpPassword() {
                 }
                 LocalProfileGiftHelper.addLocalGift(to, gift, "");
                 LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, to);
+                // Resale gift to someone else previously wrote no chat
+                // record at all (sender or recipient). Unique service
+                // message now mirrors to the recipient like other gifts.
+                if (to > 0 && to != UserConfig.getInstance(currentAccount).getClientUserId()) {
+                    TLRPC.TL_messageActionStarGiftUnique giftAction =
+                            new TLRPC.TL_messageActionStarGiftUnique();
+                    giftAction.gift = gift;
+                    giftAction.transferred = true;
+                    giftAction.saved = true;
+                    giftAction.from_id = MessagesController.getInstance(currentAccount)
+                            .getPeer(UserConfig.getInstance(currentAccount).getClientUserId());
+                    giftAction.peer = MessagesController.getInstance(currentAccount).getPeer(to);
+                    SendMessagesHelper.getInstance(currentAccount)
+                            .createLocalServiceMessage(to, giftAction);
+                }
                 progress.end();
                 if (boughtGift != null) {
                     boughtGift.run(gift, to);

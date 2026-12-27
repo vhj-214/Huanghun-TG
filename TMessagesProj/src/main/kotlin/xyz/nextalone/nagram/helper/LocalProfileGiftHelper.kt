@@ -47,7 +47,11 @@ data class LocalProfileGiftData(
     var originalRecipientId: Long = 0L,
     var originalDate: Int = 0,
     var originalMessage: String = "",
-    var patternDocumentData: String = ""
+    var patternDocumentData: String = "",
+    // Full serialized StarGift: recipient reconstructs the exact
+    // collectible (backdrop/pattern/model/rarity) instead of an
+    // ordinary-looking card rebuilt from compact metadata.
+    var giftData: String = ""
 )
 
 /**
@@ -114,8 +118,9 @@ object LocalProfileGiftHelper {
                 gift.originalSenderId,
                 gift.originalRecipientId,
                 gift.originalDate,
-                "",
-                ""
+                gift.originalMessage,
+                gift.patternDocumentData,
+                gift.giftData
             )
         })
     }
@@ -149,8 +154,10 @@ object LocalProfileGiftHelper {
     fun getLocalStyleGift(currentAccount: Int, userId: Long, data: LocalProfileGiftData): TL_stars.TL_starGiftUnique? {
         if (data.collectibleId == 0L) return null
         val sessionGift = getSessionGift(currentAccount, userId, data)
-        val restored = when (sessionGift) {
-            is TL_stars.TL_starGiftUnique -> sessionGift
+        val restored = when {
+            sessionGift is TL_stars.TL_starGiftUnique -> sessionGift
+            deserializeGift(data.giftData) is TL_stars.TL_starGiftUnique ->
+                deserializeGift(data.giftData) as TL_stars.TL_starGiftUnique
             else -> TL_stars.TL_starGiftUnique().apply {
                 id = data.collectibleId
                 gift_id = data.catalogGiftId
@@ -320,7 +327,8 @@ object LocalProfileGiftHelper {
                 original?.recipient_id?.let { DialogObject.getPeerDialogId(it) } ?: 0L,
                 original?.date ?: 0,
                 original?.message?.text ?: "",
-                serializeDocument(pattern?.document)
+                serializeDocument(pattern?.document),
+                serializeGift(gift)
             )
         )
         sessionGifts.getOrPut(userId) { mutableMapOf() }[cardId] = gift
@@ -519,8 +527,32 @@ object LocalProfileGiftHelper {
             gift?.attributes?.filterIsInstance<TL_stars.starGiftAttributeOriginalDetails>()?.firstOrNull()?.recipient_id?.let { DialogObject.getPeerDialogId(it) } ?: 0L,
             gift?.attributes?.filterIsInstance<TL_stars.starGiftAttributeOriginalDetails>()?.firstOrNull()?.date ?: 0,
             gift?.attributes?.filterIsInstance<TL_stars.starGiftAttributeOriginalDetails>()?.firstOrNull()?.message?.text ?: "",
-            serializeDocument(gift?.attributes?.filterIsInstance<TL_stars.starGiftAttributePattern>()?.firstOrNull()?.document)
+            serializeDocument(gift?.attributes?.filterIsInstance<TL_stars.starGiftAttributePattern>()?.firstOrNull()?.document),
+            serializeGift(gift)
         )
+    }
+
+    @JvmStatic
+    fun serializeGift(gift: TL_stars.StarGift?): String {
+        if (gift == null) return ""
+        return try {
+            val stream = SerializedData()
+            gift.serializeToStream(stream)
+            Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    @JvmStatic
+    fun deserializeGift(data: String?): TL_stars.StarGift? {
+        if (data.isNullOrEmpty()) return null
+        return try {
+            val stream = SerializedData(Base64.decode(data, Base64.DEFAULT))
+            TL_stars.StarGift.TLdeserialize(stream, stream.readInt32(false), false)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun serializeDocument(document: TLRPC.Document?): String {

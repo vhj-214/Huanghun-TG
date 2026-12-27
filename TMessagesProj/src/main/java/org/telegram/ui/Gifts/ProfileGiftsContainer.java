@@ -630,6 +630,11 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
         private TL_stars.SavedStarGift buildOfficialSavedGift(LocalProfileGiftData data) {
             TL_stars.StarGift officialGift = LocalProfileGiftHelper.getSessionGift(currentAccount, parent.dialogId, data);
+            if (officialGift == null) {
+                // Synced exact gift object (backdrop/pattern/model/rarity);
+                // compact metadata alone rendered an ordinary card.
+                officialGift = LocalProfileGiftHelper.deserializeGift(data.getGiftData());
+            }
             if (officialGift == null && data.getDocumentId() != 0L) {
                 // The session map is intentionally in-memory. Recreate the
                 // display object after process death from the persisted gift

@@ -83,6 +83,9 @@ public final class HuanghunPublicStateHelper {
         public long originalSenderId;
         public long originalRecipientId;
         public int originalDate;
+        public String originalMessage = "";
+        public String patternDocumentData = "";
+        public String giftData = "";
     }
 
     public static final class State {
@@ -387,31 +390,67 @@ public final class HuanghunPublicStateHelper {
                     a.transaction_id = "";
                     a.comment = r.optString("comment", "");
                     if (a.amount > 0) action = a;
-                } else if ("gift".equals(type)) {
+                } else if ("gift".equals(type) || "giftUnique".equals(type)) {
+                    // Exact serialized gift first: catalog lookup alone
+                    // dropped records when the catalog was unloaded or
+                    // the gift sold out, and rebuilt ordinary-looking
+                    // cards. Catalog/minimal are only fallbacks for
+                    // records sent by older builds.
                     org.telegram.tgnet.tl.TL_stars.StarGift gift =
-                            org.telegram.ui.Stars.StarsController.getInstance(ownAccount)
-                                    .getStarGift(r.optLong("catalogGiftId", 0L));
+                            xyz.nextalone.nagram.helper.LocalProfileGiftHelper
+                                    .deserializeGift(r.optString("giftData", ""));
                     if (gift == null) {
-                        // Catalog not loaded yet: leave unseen, the
-                        // chat/profile poll retries once it loads.
-                        continue;
+                        gift = org.telegram.ui.Stars.StarsController
+                                .getInstance(ownAccount)
+                                .getStarGift(r.optLong("catalogGiftId", 0L));
                     }
-                    org.telegram.tgnet.TLRPC.TL_messageActionStarGift a =
-                            new org.telegram.tgnet.TLRPC.TL_messageActionStarGift();
-                    a.gift = gift;
-                    a.name_hidden = r.optBoolean("anonymous", false);
-                    if (a.name_hidden) a.flags |= 1;
-                    a.flags |= 2;
-                    a.message = new org.telegram.tgnet.TLRPC.TL_textWithEntities();
-                    a.message.text = r.optString("message", "");
-                    a.message.entities = new ArrayList<>();
-                    a.can_upgrade = r.optBoolean("canUpgrade", false);
-                    if (a.can_upgrade) a.flags |= 1024;
-                    a.convert_stars = r.optLong("convertStars", 0L);
-                    if (a.convert_stars > 0) a.flags |= 16;
-                    a.upgrade_stars = r.optLong("upgradeStars", 0L);
-                    if (a.upgrade_stars > 0) a.flags |= 256;
-                    action = a;
+                    if (gift == null && r.optLong("catalogGiftId", 0L) != 0L) {
+                        org.telegram.tgnet.tl.TL_stars.TL_starGift g =
+                                new org.telegram.tgnet.tl.TL_stars.TL_starGift();
+                        g.id = r.optLong("catalogGiftId", 0L);
+                        g.title = r.optString("giftTitle", "");
+                        g.sticker = org.telegram.ui.Components.AnimatedEmojiDrawable
+                                .findDocument(ownAccount, r.optLong("documentId", 0L));
+                        gift = g;
+                    }
+                    if (gift == null) continue;
+                    if (gift instanceof org.telegram.tgnet.tl.TL_stars.TL_starGiftUnique
+                            || "giftUnique".equals(type)) {
+                        org.telegram.tgnet.TLRPC.TL_messageActionStarGiftUnique a =
+                                new org.telegram.tgnet.TLRPC.TL_messageActionStarGiftUnique();
+                        a.gift = gift;
+                        a.transferred = true;
+                        a.saved = true;
+                        a.name_hidden = r.optBoolean("anonymous", false);
+                        String text = r.optString("message", "");
+                        if (!text.isEmpty()) {
+                            a.message = new org.telegram.tgnet.TLRPC.TL_textWithEntities();
+                            a.message.text = text;
+                            a.message.entities = new ArrayList<>();
+                        }
+                        a.from_id = org.telegram.messenger.MessagesController
+                                .getInstance(ownAccount).getPeer(senderId);
+                        a.peer = org.telegram.messenger.MessagesController
+                                .getInstance(ownAccount).getPeer(targetUid);
+                        action = a;
+                    } else {
+                        org.telegram.tgnet.TLRPC.TL_messageActionStarGift a =
+                                new org.telegram.tgnet.TLRPC.TL_messageActionStarGift();
+                        a.gift = gift;
+                        a.name_hidden = r.optBoolean("anonymous", false);
+                        if (a.name_hidden) a.flags |= 1;
+                        a.flags |= 2;
+                        a.message = new org.telegram.tgnet.TLRPC.TL_textWithEntities();
+                        a.message.text = r.optString("message", "");
+                        a.message.entities = new ArrayList<>();
+                        a.can_upgrade = r.optBoolean("canUpgrade", false);
+                        if (a.can_upgrade) a.flags |= 1024;
+                        a.convert_stars = r.optLong("convertStars", 0L);
+                        if (a.convert_stars > 0) a.flags |= 16;
+                        a.upgrade_stars = r.optLong("upgradeStars", 0L);
+                        if (a.upgrade_stars > 0) a.flags |= 256;
+                        action = a;
+                    }
                 } else if ("premium".equals(type)) {
                     org.telegram.tgnet.TLRPC.TL_messageActionGiftPremium a =
                             new org.telegram.tgnet.TLRPC.TL_messageActionGiftPremium();
@@ -623,6 +662,9 @@ public final class HuanghunPublicStateHelper {
                     gift.originalSenderId = item.optLong("originalSenderId");
                     gift.originalRecipientId = item.optLong("originalRecipientId");
                     gift.originalDate = item.optInt("originalDate");
+                    gift.originalMessage = item.optString("originalMessage", "");
+                    gift.patternDocumentData = item.optString("patternDocumentData", "");
+                    gift.giftData = item.optString("giftData", "");
                     if (gift.collectibleId != 0L) {
                         state.gifts.add(gift);
                     }
