@@ -232,6 +232,7 @@ public class ApplicationLoader extends Application {
         HuanghunDefaultSettings.applyForFreshInstall();
         HuanghunDefaultSettings.migrateCustomSavePathIfNeeded();
         HuanghunDefaultSettings.applyTranslationProviderDefaultsIfNeeded();
+        HuanghunDefaultSettings.disableOutgoingAutoTranslateIfNeeded();
         HuanghunDefaultSettings.applyOfficialChineseDefaultIfNeeded();
 
         try {

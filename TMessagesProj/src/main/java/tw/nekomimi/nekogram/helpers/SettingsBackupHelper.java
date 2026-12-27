@@ -474,6 +474,13 @@ public final class SettingsBackupHelper {
         SharedPreferences.Editor presetEditor = pluginPrefs.edit();
         boolean presetTrimmed = false;
         for (String key : pluginPrefs.getAll().keySet()) {
+            // Outgoing auto-translation is off by default (slow provider
+            // calls stall sending): an old backup must not re-enable it.
+            if ("OutgoingAutoTranslate".equals(key)) {
+                presetEditor.remove(key);
+                presetTrimmed = true;
+                continue;
+            }
             if (explicitPluginKeys.contains(key)) continue;
             Integer type = configTypes.get(key);
             boolean presetManaged = com.Huanghun.HuanghunDefaultSettings.isPresetManagedKey(key)

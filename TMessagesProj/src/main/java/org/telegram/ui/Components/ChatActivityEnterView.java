@@ -12321,13 +12321,22 @@ public class ChatActivityEnterView extends FrameLayout implements
         Locale target = TextUtils.isEmpty(targetCode) ? LocaleController.getInstance().getCurrentLocale() : TranslatorKt.getCode2Locale(targetCode);
         final boolean includeOriginal = NaConfig.INSTANCE.getOutgoingAutoTranslateIncludeOriginal().Bool();
         Translator.translateFromWithFallback(source, target, input, NaConfig.INSTANCE.getOutgoingAutoTranslateProvider().Int(), new Translator.Companion.TranslateCallBack() {
+            {
+                // Never stall sending on a slow provider: after 5s with no
+                // result, send the original text. The generation guard in
+                // complete() makes a late provider reply a no-op.
+                AndroidUtilities.runOnUIThread(() -> complete(null, false), 5000);
+            }
             private void complete(String translation, boolean success) {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (generation != outgoingTranslationGeneration) return;
                     outgoingAutoTranslationInProgress = false;
-                    if (destroyed || messageEditText == null || !HuanghunInputTranslation.isCurrent(outgoingTranslationGeneration,
-                        generation, currentAccount, account, dialog_id, dialog, messageEditText.getTextToUse(), original)) return;
+                    boolean current = !destroyed && messageEditText != null && HuanghunInputTranslation.isCurrent(outgoingTranslationGeneration,
+                        generation, currentAccount, account, dialog_id, dialog, messageEditText.getTextToUse(), original);
+                    // Invalidate first: timeout/failure/success whichever
+                    // lands first wins, late callbacks cannot send again.
                     outgoingTranslationGeneration++;
+                    if (!current) return;
                     String translated = HuanghunInputTranslation.restore(translation, emojis, original);
                     if (success && !TextUtils.equals(original, translated)) {
                         messageEditText.setText(includeOriginal ? original + "\n\n" + translated : translated);

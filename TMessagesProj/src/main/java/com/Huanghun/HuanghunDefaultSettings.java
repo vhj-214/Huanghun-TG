@@ -32,6 +32,7 @@ public final class HuanghunDefaultSettings {
     private static final String KEY_DEFAULT_LANGUAGE_APPLIED = "official_zh_hans_language_applied";
     private static final String KEY_CHINESE_PREFERENCE_SEEDED = "official_zh_hans_preference_seeded_v2";
     private static final String KEY_TRANSLATION_PROVIDERS_APPLIED = "translation_providers_v1_applied";
+    private static final String KEY_OUTGOING_AUTO_TRANSLATE_DISABLED = "outgoing_auto_translate_default_off_v1_applied";
     private static final String KEY_CUSTOM_SAVE_PATH_MIGRATED = "custom_save_path_v2_migrated";
     private static final String CUSTOM_SAVE_PATH = "黄昏-资料保存";
     public static final String OFFICIAL_SIMPLIFIED_CHINESE = "zh_hans";
@@ -196,6 +197,9 @@ public final class HuanghunDefaultSettings {
         m.put("HuanghunBuiltinCameraEnabled", true);
         m.put("HuanghunBuiltinVideoSound", true);
         m.put("HuanghunBuiltinRoundVideo", true);
+        // Outgoing auto-translation stalls sending on slow provider calls:
+        // off by default, user can still enable it manually.
+        m.put("OutgoingAutoTranslate", false);
         // Mutually exclusive / layout-replacing options stay off by preset.
         m.put("HuanghunBuiltinSquareVideo", false);
         m.put("HuanghunBuiltinRectangleVideo", false);
@@ -299,6 +303,32 @@ public final class HuanghunDefaultSettings {
             }
             if (!bootstrap.edit().putBoolean(KEY_CUSTOM_SAVE_PATH_MIGRATED, true).commit()) {
                 throw new IllegalStateException("Unable to save custom-save-path migration marker");
+            }
+        } catch (Throwable error) {
+            FileLog.e(error);
+        }
+    }
+
+    /**
+     * One-time migration: existing installs may have outgoing
+     * auto-translation stored on (the old preset turned every bool on).
+     * Force it off once; afterwards the user may re-enable it manually
+     * and that choice is kept.
+     */
+    public static void disableOutgoingAutoTranslateIfNeeded() {
+        Context context = ApplicationLoader.applicationContext;
+        if (context == null) {
+            return;
+        }
+        SharedPreferences bootstrap = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (readBooleanPreference(bootstrap, KEY_OUTGOING_AUTO_TRANSLATE_DISABLED, false)) {
+            return;
+        }
+        try {
+            NaConfig.INSTANCE.loadConfig(true);
+            NaConfig.INSTANCE.getOutgoingAutoTranslate().setConfigBool(false);
+            if (!bootstrap.edit().putBoolean(KEY_OUTGOING_AUTO_TRANSLATE_DISABLED, true).commit()) {
+                throw new IllegalStateException("Unable to save outgoing-auto-translate migration marker");
             }
         } catch (Throwable error) {
             FileLog.e(error);
