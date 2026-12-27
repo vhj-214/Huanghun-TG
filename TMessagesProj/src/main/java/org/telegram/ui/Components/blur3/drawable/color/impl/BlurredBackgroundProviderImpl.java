@@ -71,12 +71,15 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> 0x00000000)
             .setLiquidGlassTintColor((r, isDark) -> HuanghunLiquidGlass.tintColor(0xFFFFFFFF, isDark))
-            // No border/shadow box on main-interface transparent surfaces.
+            // No border/shadow box: stroke/shadow colours stay fully
+            // transparent. Width keeps its pre-v16 non-zero geometry --
+            // literal 0 stroke width is fed to RenderNode stroke paths
+            // on the startup frame and is a needless native-crash risk.
             .setStrokeColorTop(0, 0)
             .setStrokeColorBottom(0, 0)
             .setShadowColor(0, 0)
             .setShadowLayer(0, 0, 0)
-            .setStrokeWidth(0, 0)
+            .setStrokeWidth(dpf2(0.7f), dpf2(0.7f))
             .build();
     }
 
@@ -88,12 +91,14 @@ public class BlurredBackgroundProviderImpl {
                 // visibility jump at every row edge; use the same transparent base/tint.
                 .setBackgroundColor((r, isDark) -> 0x00000000)
                 .setLiquidGlassTintColor((r, isDark) -> HuanghunLiquidGlass.tintColor(0xFFFFFFFF, isDark))
-                // Dialog rows have no card border or shadow box.
+                // Dialog rows have no card border or shadow box:
+                // colours transparent, width keeps pre-v16 geometry
+                // (see mainNavigationTransparentGlass).
                 .setStrokeColorTop(0, 0)
                 .setStrokeColorBottom(0, 0)
                 .setShadowColor(0, 0)
                 .setShadowLayer(0, 0, 0)
-                .setStrokeWidth(0, 0)
+                .setStrokeWidth(dpf2(0.75f), dpf2(0.6f))
                 .build();
     }
 

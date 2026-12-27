@@ -5160,14 +5160,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                           try {
                             BlurredBackgroundDrawable glassDrawable = iBlur3FactoryLiquidGlass.create(
                                     dialogCell, BlurredBackgroundProviderImpl.mainChatRowGlass(resourceProvider));
-                            // Full-bleed row glass: no rounded card frame.
-                            // Radius/thickness stay at a 1px floor instead
-                            // of literal 0: zero-size shader/path geometry
-                            // is a needless startup risk on some drivers,
-                            // and 1px is visually frameless.
-                            glassDrawable.setRadius(1);
+                            // Row glass geometry restored to the
+                            // pre-v16 values that opened fine on device;
+                            // the provider colours are transparent, so
+                            // no card frame is visible. v16 zeroed
+                            // radius/thickness and v17's 1px floor still
+                            // crashed on open -- do not shrink again.
+                            glassDrawable.setRadius(dp(18));
                             glassDrawable.setIntensity(0.9f);
-                            glassDrawable.setThickness(1);
+                            glassDrawable.setThickness(dp(9));
                             dialogCell.setHuanghunLiquidGlassDrawable(glassDrawable);
                           } catch (Throwable e) {
                             org.telegram.messenger.FileLog.e(e);

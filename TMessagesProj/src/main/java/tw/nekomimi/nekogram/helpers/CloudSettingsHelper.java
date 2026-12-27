@@ -131,6 +131,15 @@ public class CloudSettingsHelper {
     private long syncStartedChangeAt;
 
     private final Runnable cloudSyncRunnable = () -> {
+        // Handler-thread entry on the startup path: never crash open.
+        try {
+            cloudSyncRunnableInternal();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    };
+
+    private void cloudSyncRunnableInternal() {
         syncQueued = false;
         syncToCloud(UserConfig.selectedAccount, (success, error) -> {
             if (success) {
@@ -154,7 +163,7 @@ public class CloudSettingsHelper {
                 showAutoSyncFailureNotice(error);
             }
         });
-    };
+    }
 
     private void scheduleCloudSyncRetry(long delay) {
         handler.removeCallbacks(cloudSyncRunnable);

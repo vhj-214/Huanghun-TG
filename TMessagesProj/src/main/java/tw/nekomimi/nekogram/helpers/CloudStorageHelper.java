@@ -380,7 +380,16 @@ public class CloudStorageHelper extends AccountInstance {
         if (callback == null) {
             return;
         }
-        AndroidUtilities.runOnUIThread(() -> callback.run(result, error));
+        // Async cloud callbacks run after the startup try/catch has
+        // returned; an exception here would crash the app on open
+        // (first reachable-server sync in v16/v17). Isolate centrally.
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                callback.run(result, error);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
     }
 
     private void requestJson(String method, String path, JSONObject body,
@@ -406,7 +415,11 @@ public class CloudStorageHelper extends AccountInstance {
             final String finalError = error;
             AndroidUtilities.runOnUIThread(() -> {
                 if (callback != null) {
-                    callback.run(finalResult, finalError);
+                    try {
+                        callback.run(finalResult, finalError);
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
                 }
             });
         });
