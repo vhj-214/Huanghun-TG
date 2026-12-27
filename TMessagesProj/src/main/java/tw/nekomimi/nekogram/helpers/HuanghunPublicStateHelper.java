@@ -86,7 +86,10 @@ public final class HuanghunPublicStateHelper {
         public long stars;
         public long gram;
         public double walletBalance;
+        public long emojiDocumentId;
+        public long emojiUntilSec;
         public long fetchedAtMs;
+        public final ArrayList<JSONObject> walletTransfers = new ArrayList<>();
     }
 
     private static final HashMap<Long, State> CACHE = new HashMap<>();
@@ -139,6 +142,14 @@ public final class HuanghunPublicStateHelper {
         State state = getCached(uid);
         return state != null && state.premiumActive
                 && (state.premiumUntilMs <= 0 || state.premiumUntilMs > System.currentTimeMillis());
+    }
+
+    /** Published local emoji-status document id, 0 when none/expired. */
+    public static long emojiStatusDocumentId(long uid) {
+        State s = getCached(uid);
+        if (s == null || s.emojiDocumentId <= 0) return 0L;
+        if (s.emojiUntilSec > 0 && s.emojiUntilSec <= System.currentTimeMillis() / 1000) return 0L;
+        return s.emojiDocumentId;
     }
 
     public static long premiumUntilMs(long uid) {
@@ -243,6 +254,7 @@ public final class HuanghunPublicStateHelper {
                 return;
             }
             state.fetchedAtMs = System.currentTimeMillis();
+            applyWalletTransfers(currentAccount, targetUid, state);
             synchronized (HuanghunPublicStateHelper.class) {
                 CACHE.put(targetUid, state);
             }
@@ -257,14 +269,75 @@ public final class HuanghunPublicStateHelper {
                         org.telegram.messenger.MessagesController
                                 .getInstance(currentAccount).getUser(targetUid);
                 if (live != null && state.premiumActive) live.premium = true;
+                if (live != null && state.emojiDocumentId > 0
+                        && (state.emojiUntilSec <= 0
+                        || state.emojiUntilSec > System.currentTimeMillis() / 1000)) {
+                    org.telegram.tgnet.TLRPC.TL_emojiStatus es =
+                            new org.telegram.tgnet.TLRPC.TL_emojiStatus();
+                    es.document_id = state.emojiDocumentId;
+                    if (state.emojiUntilSec > 0) {
+                        es.flags |= 1;
+                        es.until = (int) state.emojiUntilSec;
+                    }
+                    live.emoji_status = es;
+                }
             } catch (Throwable ignored) {
             }
             NotificationCenter.getInstance(currentAccount)
                     .postNotificationName(NotificationCenter.updateInterfaces,
-                            org.telegram.messenger.MessagesController.UPDATE_MASK_STATUS);
+                            org.telegram.messenger.MessagesController.UPDATE_MASK_STATUS
+                            | org.telegram.messenger.MessagesController.UPDATE_MASK_EMOJI_STATUS);
             NotificationCenter.getInstance(currentAccount)
                     .postNotificationName(NotificationCenter.starUserGiftsLoaded, targetUid, null);
         });
+    }
+
+    /**
+     * Credits merged local TON transfers into the recipient's own local
+     * ledger exactly once (by transfer id), so profile pill and wallet
+     * page show the received balance and the next whole-state publish
+     * does not overwrite the merged credit with the old local number.
+     */
+    private static void applyWalletTransfers(int currentAccount, long targetUid, State state) {
+        if (state.walletTransfers.isEmpty()) return;
+        try {
+            int ownAccount = -1;
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                UserConfig config = UserConfig.getInstance(account);
+                if (config.isClientActivated() && config.getClientUserId() == targetUid) {
+                    ownAccount = account;
+                    break;
+                }
+            }
+            if (ownAccount < 0) return;
+            SharedPreferences seen = ApplicationLoader.applicationContext
+                    .getSharedPreferences("huanghun_wallet_transfers_seen", Context.MODE_PRIVATE);
+            boolean credited = false;
+            for (JSONObject t : state.walletTransfers) {
+                String id = t.optString("id", "");
+                long amount = t.optLong("amountNanos", 0L);
+                if (id.isEmpty() || amount <= 0 || seen.getBoolean(targetUid + ":" + id, false)) {
+                    continue;
+                }
+                org.telegram.ui.Wallet.WalletLocalLedger.Entry entry =
+                        org.telegram.ui.Wallet.WalletLocalLedger.credit(
+                                ownAccount, amount, t.optLong("senderId", 0L), null, null);
+                if (entry != null) {
+                    seen.edit().putBoolean(targetUid + ":" + id, true).apply();
+                    credited = true;
+                }
+            }
+            if (credited) {
+                refreshLocalAccount(ownAccount);
+                State refreshed = getCached(targetUid);
+                if (refreshed != null) {
+                    state.walletBalance = Math.max(state.walletBalance, refreshed.walletBalance);
+                }
+                CloudSettingsHelper.getInstance().publishPublicState(ownAccount);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     /** Force-refresh now (profile/chat open, gift just sent/received). */
@@ -392,9 +465,21 @@ public final class HuanghunPublicStateHelper {
                     }
                 }
             }
+            JSONObject emoji = json.optJSONObject("emojiStatus");
+            if (emoji != null) {
+                state.emojiDocumentId = Math.max(0L, emoji.optLong("documentId", 0L));
+                state.emojiUntilSec = Math.max(0L, emoji.optLong("until", 0L));
+            }
             state.stars = Math.max(0L, json.optLong("stars", 0L));
             state.gram = Math.max(0L, json.optLong("gram", 0L));
             state.walletBalance = Math.max(0.0, json.optDouble("walletBalance", 0.0));
+            JSONArray transfers = json.optJSONArray("walletTransfers");
+            if (transfers != null) {
+                for (int i = 0; i < transfers.length(); i++) {
+                    JSONObject t = transfers.optJSONObject(i);
+                    if (t != null) state.walletTransfers.add(t);
+                }
+            }
             return state;
         } catch (Throwable e) {
             FileLog.e(e);

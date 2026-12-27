@@ -156,6 +156,11 @@ public class UserObject {
         if (user == null) {
             return null;
         }
+        long published = tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper
+                .emojiStatusDocumentId(user.id);
+        if (published > 0) {
+            return published;
+        }
         Long server = getEmojiStatusDocumentId(user.emoji_status);
         if (server != null && server != 0) {
             return server;

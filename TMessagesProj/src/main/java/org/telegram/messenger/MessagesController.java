@@ -2788,6 +2788,13 @@ public class MessagesController extends BaseController implements NotificationCe
                 getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
             }
             LocalPremiumStatusHelper.apply(new_emoji_status);
+            // Publish chosen emoji status to shared public state at once
+            // so other Huanghun clients/accounts see it immediately.
+            try {
+                tw.nekomimi.nekogram.helpers.CloudSettingsHelper
+                        .getInstance().publishPublicState(currentAccount);
+            } catch (Throwable ignored) {
+            }
         } else {
             TLRPC.TL_channels_updateEmojiStatus req = new TLRPC.TL_channels_updateEmojiStatus();
             req.channel = getInputChannel(-dialogId);

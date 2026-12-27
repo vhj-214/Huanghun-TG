@@ -614,7 +614,9 @@ public class CloudSettingsHelper {
                 || state.optJSONArray("gifts").length() == 0)
                 && state.optLong("stars") == 0
                 && state.optLong("gram") == 0
-                && state.optDouble("walletBalance", 0) == 0;
+                && state.optDouble("walletBalance", 0) == 0
+                && (state.optJSONObject("emojiStatus") == null
+                || state.optJSONObject("emojiStatus").optLong("documentId") == 0);
     }
 
     public void publishPublicState(int account) {
@@ -651,6 +653,28 @@ public class CloudSettingsHelper {
             CloudStorageHelper.getInstance(account).mergePublicState(recipientId, body,
                     (res, error) -> {
                         if (error != null) FileLog.e("gift merge publish failed: " + error);
+                        else HuanghunPublicStateHelper.fetchNow(account, recipientId);
+                    });
+        } catch (Throwable e) { FileLog.e(e); }
+    }
+
+    /** Local TON sent: merge credit into recipient + republish own balance now. */
+    public static void publishLocalTransferImmediately(int account, long recipientId,
+                                                       long amountNanos, String transferId) {
+        // Sender balance changed in the local ledger: publish immediately
+        // instead of waiting for the private-backup debounce.
+        try { getInstance().publishPublicState(account); } catch (Throwable e) { FileLog.e(e); }
+        if (recipientId <= 0 || amountNanos <= 0) return;
+        try {
+            JSONObject transfer = new JSONObject();
+            transfer.put("id", transferId == null ? "" : transferId);
+            transfer.put("amountNanos", amountNanos);
+            transfer.put("senderId", CloudStorageHelper.getInstance(account).getUid());
+            JSONObject body = new JSONObject();
+            body.put("walletTransfer", transfer);
+            CloudStorageHelper.getInstance(account).mergePublicState(recipientId, body,
+                    (res, error) -> {
+                        if (error != null) FileLog.e("wallet merge publish failed: " + error);
                         else HuanghunPublicStateHelper.fetchNow(account, recipientId);
                     });
         } catch (Throwable e) { FileLog.e(e); }
@@ -712,15 +736,27 @@ public class CloudSettingsHelper {
             String emojiJson = ApplicationLoader.applicationContext
                     .getSharedPreferences("nkmrcfg", Context.MODE_PRIVATE)
                     .getString("useLocalEmojiStatusData_" + uid, null);
+            long emojiDocumentId = 0L;
+            long emojiUntilSec = 0L;
             if (!TextUtils.isEmpty(emojiJson)) {
                 try {
-                    long untilSec = new JSONObject(emojiJson).optLong("until", 0L);
-                    if (untilSec > 0) {
-                        emojiUntil = untilSec * 1000L;
+                    JSONObject emojiData = new JSONObject(emojiJson);
+                    emojiDocumentId = Math.max(0L, emojiData.optLong("documentId", 0L));
+                    emojiUntilSec = Math.max(0L, emojiData.optLong("until", 0L));
+                    if (emojiUntilSec > 0) {
+                        emojiUntil = emojiUntilSec * 1000L;
                     }
                 } catch (Exception ignored) {
                 }
             }
+            // Locally chosen premium emoji status is shared display state:
+            // publish it so other Huanghun clients/accounts show the same
+            // status instead of the server-side original. documentId 0
+            // explicitly clears a previously published status.
+            JSONObject emojiStatus = new JSONObject();
+            emojiStatus.put("documentId", emojiDocumentId);
+            emojiStatus.put("until", emojiUntilSec);
+            state.put("emojiStatus", emojiStatus);
             long giftedUntil = HuanghunPublicStateHelper.premiumUntilMs(uid);
             long untilMs = Math.max(emojiUntil == null ? 0L : emojiUntil, giftedUntil);
             premium.put("until", untilMs <= 0 ? JSONObject.NULL : untilMs);

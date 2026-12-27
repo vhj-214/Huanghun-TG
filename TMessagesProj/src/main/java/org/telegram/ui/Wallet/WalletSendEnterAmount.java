@@ -2162,6 +2162,11 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
                 return;
             }
             queuedTransaction = WalletLocalLedger.toTransaction(entry);
+            // Sync shared state right away: sender balance republished and
+            // recipient credited via merge, so their profile/wallet update
+            // on open/poll instead of waiting for a private backup.
+            tw.nekomimi.nekogram.helpers.CloudSettingsHelper.publishLocalTransferImmediately(
+                    currentAccount, recipientUser != null ? recipientUser.id : 0, amount, entry.id);
             // Official-shape transfer message in the recipient chat (local only),
             // then land in that chat like an official send; address-only sends
             // return to the wallet history where the record sits.

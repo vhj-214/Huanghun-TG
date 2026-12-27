@@ -2894,9 +2894,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (id == gift_premium) {
                     onGiftPermiumClicked();
                 } else if (id == send_money) {
-                    if (getMessagesController().config.walletAvailable.get()) {
-                        presentFragment(new WalletSendEnterAmount(getMessagesController().getUser(userId)).setAllowOpenChat());
-                    }
+                    // Ask first: official on-chain send vs Huanghun local
+                    // ledger send. Jumping straight into the official page
+                    // left local-balance users at "insufficient funds".
+                    AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+                    builder.setTitle(LocaleController.getString(R.string.WalletSendMoney));
+                    builder.setItems(new CharSequence[]{
+                            LocaleController.getString(R.string.WalletOfficialSend),
+                            LocaleController.getString(R.string.WalletLocalSend)
+                    }, (dialog, which) -> {
+                        if (which == 0) {
+                            if (getMessagesController().config.walletAvailable.get()) {
+                                presentFragment(new WalletSendEnterAmount(getMessagesController().getUser(userId)).setAllowOpenChat());
+                            }
+                        } else {
+                            presentFragment(new WalletSendEnterAmount(getMessagesController().getUser(userId)).setLocalMode(true).setAllowOpenChat());
+                        }
+                    });
+                    showDialog(builder.create());
                 } else if (id == local_buy_gift) {
                     // Open the official gift picker with balance, gift tabs and purchase flow.
                     new GiftSheet(getContext(), currentAccount, getUserConfig().getClientUserId(), null, null).show();
