@@ -5159,9 +5159,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         if (captureGlass && iBlur3FactoryLiquidGlass != null && !dialogCell.hasHuanghunLiquidGlassDrawable()) {
                             BlurredBackgroundDrawable glassDrawable = iBlur3FactoryLiquidGlass.create(
                                     dialogCell, BlurredBackgroundProviderImpl.mainChatRowGlass(resourceProvider));
-                            glassDrawable.setRadius(dp(18));
+                            // Full-bleed row glass: no rounded card frame.
+                            glassDrawable.setRadius(0);
                             glassDrawable.setIntensity(0.9f);
-                            glassDrawable.setThickness(dp(9));
+                            glassDrawable.setThickness(0);
                             dialogCell.setHuanghunLiquidGlassDrawable(glassDrawable);
                         }
                         if (captureGlass) {
@@ -5705,13 +5706,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             filterTabsGlassBackground = null;
             filterTabsView.getListView().setBackground(null);
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
-            // Folder strip glass is part of the main interface, not the global
-            // liquid-glass opt-in; always attach the transparent material.
-            filterTabsGlassBackground = iBlur3FactoryLiquidGlass.create(
-                    filterTabsView, BlurredBackgroundProviderImpl.mainFoldersTransparent(resourceProvider));
-            filterTabsGlassBackground.setRadius(dp(18));
-            filterTabsGlassBackground.setPadding(dp(5));
-            filterTabsView.setBackground(filterTabsGlassBackground);
+            // Folder strip stays fully transparent over the wallpaper:
+            // no rounded glass box around the categories.
+            filterTabsView.setBackground(null);
             contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 7 + 7, Gravity.TOP, 4, 0, 4, 0));
         }
 

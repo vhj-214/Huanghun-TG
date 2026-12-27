@@ -68,15 +68,17 @@ import java.util.concurrent.Executors;
  * the server, so one account can never read or restore another
  * account's private backup.
  *
- * <p>The server address is configurable (cloud dialog); the default is
- * the user's Solare Singapore04 server from the server README.
+ * <p>The server address is built in and never shown in the UI. New
+ * devices join by approval from an already-registered device of the
+ * same account; there are no enrollment codes.
  */
 public class CloudStorageHelper extends AccountInstance {
 
     private static final CloudStorageHelper[] Instance = new CloudStorageHelper[UserConfig.MAX_ACCOUNT_COUNT];
 
     /** Default backup server (Solare Singapore04, see huanghun-backup-server README). */
-    public static final String DEFAULT_SERVER_URL = "http://147.185.221.211:2044";
+    public static final String DEFAULT_SERVER_URL = "http://sin04.solare.cc:26138";
+    private static final String LEGACY_DEFAULT_SERVER_URL = "http://147.185.221.211:2044";
 
     private static final String PREFS = "nekocloud";
     private static final String KEY_SERVER_URL = "server_url";
@@ -119,7 +121,23 @@ public class CloudStorageHelper extends AccountInstance {
 
     public static String getServerUrl() {
         String url = prefs().getString(KEY_SERVER_URL, DEFAULT_SERVER_URL);
-        return normalizeServerUrl(url);
+        if (LEGACY_DEFAULT_SERVER_URL.equals(url)) {
+            // v15 shipped a stale default that never answered, so auto
+            // sync silently failed forever. Migrate it to the real
+            // server; registrations against the dead address are void.
+            SharedPreferences.Editor editor = prefs().edit()
+                    .putString(KEY_SERVER_URL, DEFAULT_SERVER_URL)
+                    .remove(KEY_ENROLLMENT_CODE);
+            for (String key : prefs().getAll().keySet()) {
+                if (key.startsWith(KEY_REGISTERED_PREFIX)) {
+                    editor.remove(key);
+                }
+            }
+            editor.apply();
+            return DEFAULT_SERVER_URL;
+        }
+        String normalized = normalizeServerUrl(url);
+        return normalized == null ? DEFAULT_SERVER_URL : normalized;
     }
 
     /** Returns the normalized URL actually stored, or null when invalid. */
@@ -160,19 +178,6 @@ public class CloudStorageHelper extends AccountInstance {
             return null;
         }
         return trimmed;
-    }
-
-    /** One-time code for adding this device when the account already has one. */
-    public static void setEnrollmentCode(String code) {
-        if (TextUtils.isEmpty(code)) {
-            prefs().edit().remove(KEY_ENROLLMENT_CODE).apply();
-        } else {
-            prefs().edit().putString(KEY_ENROLLMENT_CODE, code.trim()).apply();
-        }
-    }
-
-    public static boolean hasEnrollmentCode() {
-        return !TextUtils.isEmpty(prefs().getString(KEY_ENROLLMENT_CODE, ""));
     }
 
     public long getUid() {
@@ -342,6 +347,31 @@ public class CloudStorageHelper extends AccountInstance {
         });
     }
 
+    /** Join requests from new devices of this account awaiting approval. */
+    public void getPendingDevices(Utilities.Callback2<JSONArray, String> callback) {
+        requestJson("GET", "/v1/devices/pending", null, (res, error) -> {
+            if (error != null) {
+                deliver(callback, null, error);
+                return;
+            }
+            try {
+                JSONObject object = new JSONObject(res == null ? "{}" : res);
+                JSONArray pending = object.optJSONArray("pending");
+                deliver(callback, pending == null ? new JSONArray() : pending, null);
+            } catch (Exception e) {
+                deliver(callback, null, e.toString());
+            }
+        });
+    }
+
+    /** Approves or rejects a new device's join request (this device signs). */
+    public void decidePendingDevice(String deviceId, boolean approve,
+                                    Utilities.Callback2<String, String> callback) {
+        requestJson("POST", "/v1/devices/pending/" + deviceId + (approve ? "/approve" : "/reject"),
+                new JSONObject(), (res, error) ->
+                        deliver(callback, error == null ? res : null, error));
+    }
+
     // ------------------------------------------------------------------
     // Signed request plumbing
     // ------------------------------------------------------------------
@@ -425,36 +455,38 @@ public class CloudStorageHelper extends AccountInstance {
     }
 
     private void registerDevice(long uid) throws Exception {
-        String enrollmentCode = prefs().getString(KEY_ENROLLMENT_CODE, "");
         try {
-            registerDeviceOnce(uid, enrollmentCode, true);
+            registerDeviceOnce(uid, true);
         } catch (CloudException e) {
             if ("device_revoked".equals(e.code)) {
                 // The old key can never register again; rotate to a fresh
                 // Keystore key and register that instead.
                 rotateDeviceKey(uid);
-                registerDeviceOnce(uid, enrollmentCode, true);
-            } else if ("already_registered".equals(e.code) && TextUtils.isEmpty(enrollmentCode)) {
-                throw new CloudException(e.httpStatus, e.code,
-                        "该账号已在其他设备注册黄昏云备份，请在云设置里填写注册码后重试");
+                registerDeviceOnce(uid, true);
+            } else if ("device_approval_pending".equals(e.code)
+                    || "already_registered".equals(e.code)) {
+                // No enrollment codes: the server recorded a join request
+                // signed by this device key. An already-registered device
+                // of the same account approves it in-app; auto sync keeps
+                // retrying and completes once approved. Knowing the uid
+                // alone can never register or read anything.
+                throw new CloudException(e.httpStatus, "device_approval_pending",
+                        "新设备加入申请已发送，请在已登录的设备上批准，批准后自动同步");
             } else {
                 throw e;
             }
         }
-        prefs().edit()
-                .putBoolean(KEY_REGISTERED_PREFIX + uid, true)
-                .remove(KEY_ENROLLMENT_CODE)
-                .apply();
+        prefs().edit().putBoolean(KEY_REGISTERED_PREFIX + uid, true).apply();
     }
 
-    private void registerDeviceOnce(long uid, String enrollmentCode, boolean allowTimeRetry) throws Exception {
+    private void registerDeviceOnce(long uid, boolean allowTimeRetry) throws Exception {
         ensureDeviceKey(uid);
         byte[] spki = publicKeySpki(uid);
         long timestamp = System.currentTimeMillis() / 1000L + prefs().getLong(KEY_SERVER_TIME_OFFSET, 0L);
         String nonce = randomHex(16);
         String canonical = "HH-BACKUP-REGISTER-v1\n" + uid + "\n" + timestamp + "\n" + nonce + "\n"
                 + sha256Hex(spki) + "\n"
-                + sha256Hex((enrollmentCode == null ? "" : enrollmentCode).getBytes(StandardCharsets.UTF_8));
+                + sha256Hex(new byte[0]);
         JSONObject body = new JSONObject();
         body.put("uid", Long.toString(uid));
         body.put("public_key_spki_b64", Base64.encodeToString(spki, Base64.NO_WRAP));
@@ -463,16 +495,13 @@ public class CloudStorageHelper extends AccountInstance {
         body.put("timestamp", timestamp);
         body.put("nonce", nonce);
         body.put("signature_b64", sign(uid, canonical));
-        if (!TextUtils.isEmpty(enrollmentCode)) {
-            body.put("enrollment_code", enrollmentCode);
-        }
         byte[] bodyBytes = body.toString().getBytes(StandardCharsets.UTF_8);
         HttpURLConnection connection = open("POST", "/v1/register", true);
         try {
             execute(connection, bodyBytes);
         } catch (CloudException e) {
             if (allowTimeRetry && "timestamp_out_of_range".equals(e.code)) {
-                registerDeviceOnce(uid, enrollmentCode, false);
+                registerDeviceOnce(uid, false);
                 return;
             }
             throw e;

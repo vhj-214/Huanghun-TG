@@ -9138,7 +9138,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean shouldUseHuanghunBuiltinVideoRecording() {
         return parentFragment != null && NekoConfig.huanghunBuiltinCameraEnabled.Bool()
-            && (NekoConfig.huanghunBuiltinRoundVideo.Bool() || NekoConfig.huanghunBuiltinSquareVideo.Bool())
+            && (NekoConfig.huanghunBuiltinRoundVideo.Bool() || NekoConfig.huanghunBuiltinSquareVideo.Bool() || NekoConfig.huanghunBuiltinRectangleVideo.Bool())
             && HuanghunVideoLibraryHelper.getVideoCount(ApplicationLoader.applicationContext, currentAccount) > 0;
     }
 

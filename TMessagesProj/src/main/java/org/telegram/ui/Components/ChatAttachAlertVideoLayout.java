@@ -15,7 +15,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.ArrayList;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -37,10 +36,9 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
     private final Switch enabledSwitch;
     private final Switch roundSwitch;
     private final Switch squareSwitch;
+    private final Switch rectangleSwitch;
     private final Switch soundSwitch;
     private final TextView startButton;
-    private final ArrayList<Switch> rowSwitches = new ArrayList<>();
-    private final ArrayList<TextView> rowStates = new ArrayList<>();
     private boolean refreshing;
 
     public ChatAttachAlertVideoLayout(ChatAttachAlert alert, Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
@@ -58,7 +56,7 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
 
         TextView title = text("内置视频", 22, true);
         root.addView(title);
-        TextView subtitle = text("黄昏插件独有功能 · 用导入的视频录制圆形 / 方形视频消息", 14, false);
+        TextView subtitle = text("黄昏插件独有功能 · 用导入的视频录制圆形 / 方形 / 长方形视频消息", 14, false);
         subtitle.setPadding(0, dp(4), 0, dp(14));
         root.addView(subtitle);
 
@@ -70,7 +68,8 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
 
         enabledSwitch = addSwitchRow(root, "开启内置视频", "关闭时恢复官方真实相机录制");
         roundSwitch = addSwitchRow(root, "圆形视频", "按官方圆形视频消息发送");
-        squareSwitch = addSwitchRow(root, "方形视频", "按方形视频发送，与圆形二选一");
+        squareSwitch = addSwitchRow(root, "方形视频", "按方形视频发送，与圆形、长方形三选一");
+        rectangleSwitch = addSwitchRow(root, "长方形视频", "按官方普通视频消息发送（3:4 竖版），三选一");
         soundSwitch = addSwitchRow(root, "视频声音", "保留导入视频的原声");
 
         enabledSwitch.setOnCheckedChangeListener((v, checked) -> {
@@ -81,13 +80,19 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
         roundSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (refreshing) return;
             NekoConfig.huanghunBuiltinRoundVideo.setConfigBool(checked);
-            if (checked) NekoConfig.huanghunBuiltinSquareVideo.setConfigBool(false);
+            if (checked) { NekoConfig.huanghunBuiltinSquareVideo.setConfigBool(false); NekoConfig.huanghunBuiltinRectangleVideo.setConfigBool(false); }
             refresh();
         });
         squareSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (refreshing) return;
             NekoConfig.huanghunBuiltinSquareVideo.setConfigBool(checked);
-            if (checked) NekoConfig.huanghunBuiltinRoundVideo.setConfigBool(false);
+            if (checked) { NekoConfig.huanghunBuiltinRoundVideo.setConfigBool(false); NekoConfig.huanghunBuiltinRectangleVideo.setConfigBool(false); }
+            refresh();
+        });
+        rectangleSwitch.setOnCheckedChangeListener((v, checked) -> {
+            if (refreshing) return;
+            NekoConfig.huanghunBuiltinRectangleVideo.setConfigBool(checked);
+            if (checked) { NekoConfig.huanghunBuiltinRoundVideo.setConfigBool(false); NekoConfig.huanghunBuiltinSquareVideo.setConfigBool(false); }
             refresh();
         });
         soundSwitch.setOnCheckedChangeListener((v, checked) -> {
@@ -113,7 +118,7 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
         });
         root.addView(settingsButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 64, 0, 0, 0, 18));
 
-        TextView help = text("操作步骤：\n1. 开启内置视频，选圆形或方形；\n2. 导入至少一个视频；\n3. 点「开始录制并发送」，在预览里调整取景后点确认开始；\n4. 录制中点发送键即发出，点取消不发送。\n也可以直接长按聊天底部录制键，效果一致。", 14, false);
+        TextView help = text("操作步骤：\n1. 开启内置视频，选圆形、方形或长方形；\n2. 导入至少一个视频；\n3. 点「开始录制并发送」，在预览里调整取景后点确认开始；\n4. 录制中点发送键即发出，点取消不发送。\n也可以直接长按聊天底部录制键，效果一致。", 14, false);
         help.setLineSpacing(dp(3), 1f);
         root.addView(help);
 
@@ -141,20 +146,6 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
         return new RippleDrawable(ColorStateList.valueOf(Theme.multAlpha(accent, 0.22f)), cardBackground(), cardBackground());
     }
 
-    private void updateSwitchState(TextView state, boolean checked) {
-        state.setText(checked ? "开启" : "关闭");
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setCornerRadius(dp(24));
-        if (checked) {
-            drawable.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
-            state.setTextColor(Color.WHITE);
-        } else {
-            drawable.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider), 0.22f));
-            state.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
-        }
-        state.setBackground(drawable);
-    }
-
     private Switch addSwitchRow(LinearLayout root, String title, String subtitle) {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -175,21 +166,6 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
         texts.addView(sub);
         row.addView(texts, new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1f));
 
-        // 大字状态牌：一眼看清开/关，不用盯着开关滑块猜。
-        TextView state = new TextView(getContext());
-        state.setGravity(Gravity.CENTER);
-        state.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
-        state.setTypeface(Typeface.DEFAULT_BOLD);
-        state.setMinimumWidth(dp(72));
-        state.setPadding(dp(14), dp(9), dp(14), dp(9));
-        state.setClickable(false);
-        state.setFocusable(false);
-        updateSwitchState(state, false);
-        LinearLayout.LayoutParams stateParams = new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
-        stateParams.gravity = Gravity.CENTER_VERTICAL;
-        stateParams.setMargins(dp(10), 0, dp(4), 0);
-        row.addView(state, stateParams);
-
         // 用 Telegram 自带开关（主题色、开启为亮色）并放大 1.65 倍；
         // 原先的系统 Switch 在附件面板里又小又灰，不仔细看不到。
         // 布局预留 64x52dp，放大后的滑块/轨道不被裁切。
@@ -203,11 +179,9 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
         switchParams.gravity = Gravity.CENTER_VERTICAL;
         row.addView(sw, switchParams);
 
-        // 整行都是点击区：点标题、状态牌、开关任意位置都切换。
+        // 整行都是点击区：点标题或开关任意位置都切换。
         row.setOnClickListener(v -> sw.setChecked(!sw.isChecked(), true));
         root.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
-        rowSwitches.add(sw);
-        rowStates.add(state);
         return sw;
     }
 
@@ -246,22 +220,21 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
         boolean enabled = NekoConfig.huanghunBuiltinCameraEnabled.Bool();
         boolean round = NekoConfig.huanghunBuiltinRoundVideo.Bool();
         boolean square = NekoConfig.huanghunBuiltinSquareVideo.Bool();
+        boolean rectangle = NekoConfig.huanghunBuiltinRectangleVideo.Bool();
         enabledSwitch.setChecked(enabled, true);
         roundSwitch.setChecked(round, true);
         squareSwitch.setChecked(square, true);
+        rectangleSwitch.setChecked(rectangle, true);
         soundSwitch.setChecked(NekoConfig.huanghunBuiltinVideoSound.Bool(), true);
-        for (int i = 0; i < rowSwitches.size() && i < rowStates.size(); i++) {
-            updateSwitchState(rowStates.get(i), rowSwitches.get(i).isChecked());
-        }
         refreshing = false;
 
         int count = videoCount();
-        String mode = round ? "圆形" : square ? "方形" : "未选模式";
+        String mode = round ? "圆形" : square ? "方形" : rectangle ? "长方形" : "未选模式";
         if (!enabled) {
             statusView.setText("当前未开启。打开下方开关后即可录制；已导入 " + count + " 个视频。");
             startButton.setText("开启并开始录制");
-        } else if (!round && !square) {
-            statusView.setText("已开启，但圆形和方形都没选。先选一种模式。已导入 " + count + " 个视频。");
+        } else if (!round && !square && !rectangle) {
+            statusView.setText("已开启，但圆形、方形和长方形都没选。先选一种模式。已导入 " + count + " 个视频。");
             startButton.setText("选择模式后录制");
         } else if (count == 0) {
             statusView.setText("已开启（" + mode + "），但还没有导入视频。先点「导入视频」。");
@@ -283,8 +256,8 @@ public class ChatAttachAlertVideoLayout extends ChatAttachAlert.AttachAlertLayou
             NekoConfig.huanghunBuiltinCameraEnabled.setConfigBool(true);
             refresh();
         }
-        if (!NekoConfig.huanghunBuiltinRoundVideo.Bool() && !NekoConfig.huanghunBuiltinSquareVideo.Bool()) {
-            Toast.makeText(getContext(), "先选择圆形或方形模式", Toast.LENGTH_SHORT).show();
+        if (!NekoConfig.huanghunBuiltinRoundVideo.Bool() && !NekoConfig.huanghunBuiltinSquareVideo.Bool() && !NekoConfig.huanghunBuiltinRectangleVideo.Bool()) {
+            Toast.makeText(getContext(), "先选择圆形、方形或长方形模式", Toast.LENGTH_SHORT).show();
             return;
         }
         if (videoCount() == 0) {

@@ -8,13 +8,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputType;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -99,7 +97,7 @@ public class CloudSettingsHelper {
     private static final String SETTINGS_ENCODING_GZIP_BASE64_V1 = "gzip_base64_v1";
     private static final int MAX_CHUNK_CHARS = 3000;
     private static final int RESTORE_BATCH_SIZE = 50;
-    private static final long AUTO_SYNC_DEBOUNCE_MS = 2500L;
+    private static final long AUTO_SYNC_DEBOUNCE_MS = 10 * 60_000L;
     private static final long PULL_THROTTLE_MS = 30_000L;
 
     // Every preference file whose contents feed the backup. A change in
@@ -122,22 +120,58 @@ public class CloudSettingsHelper {
     private boolean autoSync = preferences.getBoolean("auto_sync", true);
     private boolean syncInProgress;
     private boolean syncQueued;
+    private final ArrayList<Utilities.Callback2<Boolean, String>> queuedSyncCallbacks = new ArrayList<>();
     private int suppressAutoSyncCount;
     private long lastLocalChangeAt;
     private long lastPullCheckAt;
     private long cloudUpdatedAt;
+    private int autoSyncFailures;
+    private long lastFailureNoticeAt;
+    private long lastPendingCheckAt;
+    private long syncStartedChangeAt;
 
     private final Runnable cloudSyncRunnable = () -> {
         syncQueued = false;
         syncToCloud(UserConfig.selectedAccount, (success, error) -> {
-            if (!success) {
-                // Auto sync failures stay silent (server offline, new
-                // device awaiting a registration code, ...); the next
-                // change or app open retries. Manual sync still reports.
-                FileLog.e("Huanghun cloud auto sync failed: " + error);
+            if (success) {
+                autoSyncFailures = 0;
+                if (preferences.getLong("pending_auto_sync_at", 0L) <= syncStartedChangeAt) {
+                    preferences.edit().remove("pending_auto_sync_at").apply();
+                }
+                return;
+            }
+            // Never fail silently forever (v15 did, against a stale
+            // server address): retry with backoff and tell the user.
+            FileLog.e("Huanghun cloud auto sync failed: " + error);
+            autoSyncFailures++;
+            long delay = Math.min(300_000L, 30_000L << Math.min(autoSyncFailures - 1, 3));
+            if (autoSync) {
+                handler.removeCallbacks(cloudSyncRunnable);
+                handler.postDelayed(cloudSyncRunnable, delay);
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastFailureNoticeAt > 10 * 60_000L) {
+                lastFailureNoticeAt = now;
+                showAutoSyncFailureNotice(error);
             }
         });
     };
+
+    private void showAutoSyncFailureNotice(String error) {
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                LaunchActivity activity = LaunchActivity.instance;
+                if (activity != null && !activity.isFinishing()) {
+                    BulletinFactory.of(Bulletin.BulletinWindow.make(activity), activity.getResourceProvider())
+                            .createSimpleBulletin(R.raw.error, "黄昏云自动同步失败，将自动重试",
+                                    error == null ? "" : error)
+                            .show();
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
+    }
 
     public static CloudSettingsHelper getInstance() {
         return InstanceHolder.instance;
@@ -193,17 +227,36 @@ public class CloudSettingsHelper {
             return;
         }
         lastLocalChangeAt = System.currentTimeMillis();
+        preferences.edit().putLong("pending_auto_sync_at", lastLocalChangeAt).apply();
         doAutoSync();
     }
 
     public void doAutoSync() {
+        scheduleAutoSync(AUTO_SYNC_DEBOUNCE_MS);
+    }
+
+    private void scheduleAutoSync(long delayMs) {
         if (!autoSync) {
             return;
         }
-        // Debounce: every new change pushes the upload back, so a burst
-        // of setting changes merges into a single backup.
+        // Ten quiet minutes: every new change resets the timer, so a
+        // complete round of edits merges into a single backup.
         handler.removeCallbacks(cloudSyncRunnable);
-        handler.postDelayed(cloudSyncRunnable, AUTO_SYNC_DEBOUNCE_MS);
+        handler.postDelayed(cloudSyncRunnable, Math.max(0L, delayMs));
+    }
+
+    /** Re-arm a pending backup after restart / foreground. */
+    private void resumePendingAutoSync() {
+        if (!autoSync) {
+            return;
+        }
+        long pendingAt = preferences.getLong("pending_auto_sync_at", 0L);
+        if (pendingAt <= 0L) {
+            return;
+        }
+        lastLocalChangeAt = Math.max(lastLocalChangeAt, pendingAt);
+        long remaining = pendingAt + AUTO_SYNC_DEBOUNCE_MS - System.currentTimeMillis();
+        scheduleAutoSync(remaining);
     }
 
     /** Runs {@code action} without its preference writes re-triggering auto sync. */
@@ -224,13 +277,63 @@ public class CloudSettingsHelper {
 
     public void onAppForeground() {
         registerAutoSyncListeners();
+        resumePendingAutoSync();
         pullLatestIfNewer(UserConfig.selectedAccount);
+        checkPendingDeviceApprovals(UserConfig.selectedAccount);
     }
 
     public void onAccountSwitched(int account) {
         registerAutoSyncListeners();
         lastPullCheckAt = 0L;
         pullLatestIfNewer(account);
+        checkPendingDeviceApprovals(account);
+    }
+
+    /**
+     * New-device join requests for this account: an already-registered
+     * device approves in-app (no enrollment codes anywhere).
+     */
+    private void checkPendingDeviceApprovals(int account) {
+        long now = System.currentTimeMillis();
+        if (now - lastPendingCheckAt < PULL_THROTTLE_MS) {
+            return;
+        }
+        lastPendingCheckAt = now;
+        CloudStorageHelper storage = CloudStorageHelper.getInstance(account);
+        if (storage.getUid() <= 0) {
+            return;
+        }
+        storage.getPendingDevices((pending, error) -> {
+            if (error != null || pending == null || pending.length() == 0) {
+                return;
+            }
+            JSONObject first = pending.optJSONObject(0);
+            if (first == null) {
+                return;
+            }
+            String deviceId = first.optString("device_id");
+            String label = first.optString("label", "新设备");
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    LaunchActivity activity = LaunchActivity.instance;
+                    if (activity == null || activity.isFinishing()) {
+                        return;
+                    }
+                    new AlertDialog.Builder(activity, activity.getResourceProvider())
+                            .setTitle("新设备加入黄昏云备份")
+                            .setMessage("设备「" + label + "」请求加入本账号的云备份。批准后它可以同步和恢复本账号备份。不是你的设备请拒绝。")
+                            .setPositiveButton("批准", (dialog, which) ->
+                                    storage.decidePendingDevice(deviceId, true, (res, e) -> {
+                                    }))
+                            .setNegativeButton("拒绝", (dialog, which) ->
+                                    storage.decidePendingDevice(deviceId, false, (res, e) -> {
+                                    }))
+                            .show();
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            });
+        });
     }
 
     /**
@@ -255,8 +358,10 @@ public class CloudSettingsHelper {
                 // the public state at least, and seed a first backup
                 // when auto sync is on.
                 publishPublicState(account);
-                if (error == null && autoSync) {
-                    doAutoSync();
+                if (autoSync) {
+                    // No backup yet, or the server was unreachable: seed
+                    // the first backup now instead of waiting ten minutes.
+                    scheduleAutoSync(0L);
                 }
                 return;
             }
@@ -281,8 +386,12 @@ public class CloudSettingsHelper {
                     }
                 });
             } else {
-                if (localDirty && autoSync) {
-                    doAutoSync();
+                if (autoSync && uploadedAt <= 0) {
+                    scheduleAutoSync(0L);
+                } else if (autoSync && localDirty) {
+                    long remaining = lastLocalChangeAt + AUTO_SYNC_DEBOUNCE_MS
+                            - System.currentTimeMillis();
+                    scheduleAutoSync(remaining);
                 }
                 publishPublicState(account);
             }
@@ -295,13 +404,16 @@ public class CloudSettingsHelper {
 
     private void syncToCloud(int account, Utilities.Callback2<Boolean, String> callback) {
         if (syncInProgress) {
+            // Queue behind the running upload and report the real
+            // result; a manual tap must never claim success early.
             syncQueued = true;
             if (callback != null) {
-                callback.run(true, null);
+                queuedSyncCallbacks.add(callback);
             }
             return;
         }
         syncInProgress = true;
+        syncStartedChangeAt = lastLocalChangeAt;
         try {
             String settingsJson = SettingsBackupHelper.backupSettingsJson(true, 0);
             String payload = gzipBase64Encode(settingsJson);
@@ -309,6 +421,10 @@ public class CloudSettingsHelper {
             syncChunk(account, payload, 0, numChunks, (success, error) -> {
                 syncInProgress = false;
                 if (success) {
+                    if (preferences.getLong("pending_auto_sync_at", 0L) <= syncStartedChangeAt) {
+                        preferences.edit().remove("pending_auto_sync_at").apply();
+                        handler.removeCallbacks(cloudSyncRunnable);
+                    }
                     publishPublicState(account);
                 }
                 if (callback != null) {
@@ -316,7 +432,16 @@ public class CloudSettingsHelper {
                 }
                 if (syncQueued) {
                     syncQueued = false;
-                    doAutoSync();
+                    ArrayList<Utilities.Callback2<Boolean, String>> queued =
+                            new ArrayList<>(queuedSyncCallbacks);
+                    queuedSyncCallbacks.clear();
+                    // Manual taps queued behind an auto upload run now,
+                    // immediately, not after another ten quiet minutes.
+                    syncToCloud(account, (queuedSuccess, queuedError) -> {
+                        for (Utilities.Callback2<Boolean, String> queuedCallback : queued) {
+                            queuedCallback.run(queuedSuccess, queuedError);
+                        }
+                    });
                 }
             });
         } catch (Exception error) {
@@ -702,10 +827,18 @@ public class CloudSettingsHelper {
         buttonTextView.setText(getString(R.string.CloudConfigSync), false);
         linearLayout.addView(buttonTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 0));
         buttonTextView.setOnClickListener(view -> {
+            // Manual sync is immediate: it never waits for the ten
+            // quiet minutes that govern auto sync.
+            buttonTextView.setEnabled(false);
+            buttonTextView.setClickable(false);
             syncedDate.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.CloudConfigSyncing)));
             syncToCloud(selectedAccount, (success, error) -> {
+                buttonTextView.setEnabled(true);
+                buttonTextView.setClickable(true);
                 syncedDate.setText(formatSyncedDate(selectedAccount));
-                if (!success) {
+                if (success) {
+                    BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.done, "已同步到云端").show();
+                } else {
                     if (error == null) {
                         BulletinFactory.of(Bulletin.BulletinWindow.make(context), resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.CloudConfigSyncFailed)).show();
                     } else {
@@ -758,32 +891,11 @@ public class CloudSettingsHelper {
         });
         linearLayout.addView(autoSyncCheck, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 8, 8, 8, 0));
 
-        TextView serverRow = makeInfoRow(context, resourcesProvider,
-                "服务器地址：" + CloudStorageHelper.getServerUrl() + "（点按修改）");
-        serverRow.setOnClickListener(view -> showServerUrlDialog(parentFragment, serverRow));
-        linearLayout.addView(serverRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 8, 16, 0));
-
-        TextView enrollmentRow = makeInfoRow(context, resourcesProvider,
-                CloudStorageHelper.hasEnrollmentCode()
-                        ? "注册码：已填写，注册成功后自动清除（点按修改）"
-                        : "注册码：新设备添加本账号时填写（点按填写）");
-        enrollmentRow.setOnClickListener(view -> showEnrollmentCodeDialog(parentFragment, enrollmentRow));
-        linearLayout.addView(enrollmentRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 4, 16, 0));
 
         linearLayout.addView(syncedDate, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 8, 16, 0));
 
         builder.setView(linearLayout);
         parentFragment.showDialog(builder.create());
-    }
-
-    private TextView makeInfoRow(Context context, Theme.ResourcesProvider resourcesProvider, String text) {
-        TextView row = new TextView(context);
-        row.setTypeface(AndroidUtilities.regular());
-        row.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        row.setTextColor(Theme.getColor(Theme.key_dialogTextGray3, resourcesProvider));
-        row.setText(text);
-        row.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4));
-        return row;
     }
 
     /** Latest vs previous generation, each labelled with its backup time. */
@@ -856,54 +968,6 @@ public class CloudSettingsHelper {
                 }
             });
         }
-    }
-
-    private void showServerUrlDialog(BaseFragment parentFragment, TextView serverRow) {
-        Context context = parentFragment.getParentActivity();
-        EditText editText = new EditText(context);
-        editText.setSingleLine(true);
-        editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        editText.setText(CloudStorageHelper.getServerUrl());
-        editText.setSelection(editText.getText().length());
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, parentFragment.getResourceProvider());
-        builder.setTitle("黄昏云备份服务器地址");
-        builder.setMessage("默认是你的 Solare Singapore04 服务器。改地址后本设备会在新服务器上重新注册。");
-        builder.setView(editText);
-        builder.setPositiveButton(getString(R.string.OK), (dialog, which) -> {
-            String normalized = CloudStorageHelper.setServerUrl(editText.getText().toString());
-            if (normalized == null) {
-                BulletinFactory.of(Bulletin.BulletinWindow.make(context), parentFragment.getResourceProvider())
-                        .createSimpleBulletin(R.raw.error, "服务器地址无效，需以 http:// 或 https:// 开头").show();
-            } else {
-                serverRow.setText("服务器地址：" + normalized + "（点按修改）");
-                lastPullCheckAt = 0L;
-                pullLatestIfNewer(UserConfig.selectedAccount);
-            }
-        });
-        builder.setNegativeButton(getString(R.string.Cancel), null);
-        parentFragment.showDialog(builder.create());
-    }
-
-    private void showEnrollmentCodeDialog(BaseFragment parentFragment, TextView enrollmentRow) {
-        Context context = parentFragment.getParentActivity();
-        EditText editText = new EditText(context);
-        editText.setSingleLine(true);
-        editText.setHint("一次性注册码");
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, parentFragment.getResourceProvider());
-        builder.setTitle("设备注册码");
-        builder.setMessage("账号已在其他设备注册时，新设备需要一次性注册码才能加入同一账号的云备份。填写后点同步或等自动同步即可，注册成功后自动清除。");
-        builder.setView(editText);
-        builder.setPositiveButton(getString(R.string.OK), (dialog, which) -> {
-            CloudStorageHelper.setEnrollmentCode(editText.getText().toString());
-            enrollmentRow.setText(CloudStorageHelper.hasEnrollmentCode()
-                    ? "注册码：已填写，注册成功后自动清除（点按修改）"
-                    : "注册码：新设备添加本账号时填写（点按填写）");
-            if (CloudStorageHelper.hasEnrollmentCode()) {
-                doAutoSync();
-            }
-        });
-        builder.setNegativeButton(getString(R.string.Cancel), null);
-        parentFragment.showDialog(builder.create());
     }
 
     private String formatSyncedDate(int account) {

@@ -30,7 +30,8 @@ import java.nio.FloatBuffer;
  */
 final class HuanghunRealtimeRoundVideoRecorder {
 
-    private static final int OUTPUT_SIZE = 360;
+    private final int outputWidth;
+    private final int outputHeight;
     private static final int BITRATE = 850_000;
     private static final int FRAME_RATE = 20;
     private static final long FRAME_INTERVAL_MS = 1000L / FRAME_RATE;
@@ -55,13 +56,13 @@ final class HuanghunRealtimeRoundVideoRecorder {
     // 复用固定大小的帧缓冲，避免 TextureView 每帧新建位图触发 GC 卡顿。
     private Bitmap captureBitmap;
 
-    static HuanghunRealtimeRoundVideoRecorder create() {
+    static HuanghunRealtimeRoundVideoRecorder create(int outputWidth, int outputHeight) {
         File output = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "huanghun_round_realtime_" + System.currentTimeMillis() + ".mp4");
         if (output.exists() && !output.delete()) {
             return null;
         }
         try {
-            return new HuanghunRealtimeRoundVideoRecorder(output);
+            return new HuanghunRealtimeRoundVideoRecorder(output, outputWidth, outputHeight);
         } catch (Throwable error) {
             FileLog.e(error);
             //noinspection ResultOfMethodCallIgnored
@@ -70,11 +71,13 @@ final class HuanghunRealtimeRoundVideoRecorder {
         }
     }
 
-    private HuanghunRealtimeRoundVideoRecorder(File outputFile) throws IOException {
+    private HuanghunRealtimeRoundVideoRecorder(File outputFile, int outputWidth, int outputHeight) throws IOException {
         this.outputFile = outputFile;
+        this.outputWidth = outputWidth;
+        this.outputHeight = outputHeight;
         this.startedAtMs = SystemClock.elapsedRealtime();
         encoder = MediaCodec.createEncoderByType(MediaController.VIDEO_MIME_TYPE);
-        MediaFormat format = MediaFormat.createVideoFormat(MediaController.VIDEO_MIME_TYPE, OUTPUT_SIZE, OUTPUT_SIZE);
+        MediaFormat format = MediaFormat.createVideoFormat(MediaController.VIDEO_MIME_TYPE, outputWidth, outputHeight);
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         format.setInteger(MediaFormat.KEY_BIT_RATE, BITRATE);
         format.setInteger(MediaFormat.KEY_FRAME_RATE, FRAME_RATE);
@@ -102,7 +105,7 @@ final class HuanghunRealtimeRoundVideoRecorder {
         }
         try {
             if (captureBitmap == null || captureBitmap.isRecycled()) {
-                captureBitmap = Bitmap.createBitmap(OUTPUT_SIZE, OUTPUT_SIZE, Bitmap.Config.ARGB_8888);
+                captureBitmap = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888);
             }
             Bitmap bitmap = previewView.getBitmap(captureBitmap);
             if (bitmap == null) {

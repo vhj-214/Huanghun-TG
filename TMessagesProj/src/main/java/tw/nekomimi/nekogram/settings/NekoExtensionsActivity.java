@@ -129,6 +129,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
     private int builtinVideoSoundRow = -1;
     private int builtinRoundVideoRow = -1;
     private int builtinSquareVideoRow = -1;
+    private int builtinRectangleVideoRow = -1;
     private int viewBuiltinVideosRow = -1;
     private int deleteBuiltinVideosRow = -1;
     private int videoToGifRow = -1;
@@ -240,6 +241,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         builtinVideoSoundRow = addExtensionRow(Section.VIDEO, 34);
         builtinRoundVideoRow = addExtensionRow(Section.VIDEO, 35);
         builtinSquareVideoRow = addExtensionRow(Section.VIDEO, 36);
+        builtinRectangleVideoRow = addExtensionRow(Section.VIDEO, 83);
         viewBuiltinVideosRow = addExtensionRow(Section.VIDEO, 37);
         deleteBuiltinVideosRow = addExtensionRow(Section.VIDEO, 38);
         videoToGifRow = addExtensionRow(Section.VIDEO, 39);
@@ -361,6 +363,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         if (position == builtinVideoSoundRow) return Boolean.toString(NekoConfig.huanghunBuiltinVideoSound.Bool());
         if (position == builtinRoundVideoRow) return Boolean.toString(NekoConfig.huanghunBuiltinRoundVideo.Bool());
         if (position == builtinSquareVideoRow) return Boolean.toString(NekoConfig.huanghunBuiltinSquareVideo.Bool());
+        if (position == builtinRectangleVideoRow) return Boolean.toString(NekoConfig.huanghunBuiltinRectangleVideo.Bool());
         if (position == videoToGifRow) return Boolean.toString(NekoConfig.huanghunVideoToGif.Bool());
         if (position == blockMasterRow) return Boolean.toString(HuanghunBlockHelper.isMasterEnabled(currentAccount));
         if (position == blockNonContactsRow) return Boolean.toString(NekoConfig.huanghunBlockNonContacts.Bool());
@@ -382,6 +385,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             else if (position == builtinVideoSoundRow) NekoConfig.huanghunBuiltinVideoSound.setConfigBool(enabled);
             else if (position == builtinRoundVideoRow) NekoConfig.huanghunBuiltinRoundVideo.setConfigBool(enabled);
             else if (position == builtinSquareVideoRow) NekoConfig.huanghunBuiltinSquareVideo.setConfigBool(enabled);
+            else if (position == builtinRectangleVideoRow) NekoConfig.huanghunBuiltinRectangleVideo.setConfigBool(enabled);
             else if (position == videoToGifRow) NekoConfig.huanghunVideoToGif.setConfigBool(enabled);
             else if (position == blockMasterRow) HuanghunBlockHelper.setMasterEnabled(currentAccount, enabled);
             else if (position == blockNonContactsRow) NekoConfig.huanghunBlockNonContacts.setConfigBool(enabled);
@@ -504,6 +508,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             // 圆形与方形模式可以同时关闭，但一旦开启其中一个必须关闭另一个。
             if (enabled) {
                 NekoConfig.huanghunBuiltinSquareVideo.setConfigBool(false);
+                NekoConfig.huanghunBuiltinRectangleVideo.setConfigBool(false);
             }
             notifyVideoRows();
             return;
@@ -514,6 +519,17 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             // 方形模式开启时自动关闭圆形模式；关闭方形时不强制开启圆形。
             if (enabled) {
                 NekoConfig.huanghunBuiltinRoundVideo.setConfigBool(false);
+                NekoConfig.huanghunBuiltinRectangleVideo.setConfigBool(false);
+            }
+            notifyVideoRows();
+            return;
+        }
+        if (position == builtinRectangleVideoRow) {
+            boolean enabled = !NekoConfig.huanghunBuiltinRectangleVideo.Bool();
+            NekoConfig.huanghunBuiltinRectangleVideo.setConfigBool(enabled);
+            if (enabled) {
+                NekoConfig.huanghunBuiltinRoundVideo.setConfigBool(false);
+                NekoConfig.huanghunBuiltinSquareVideo.setConfigBool(false);
             }
             notifyVideoRows();
             return;
@@ -760,6 +776,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         notifyExistingRow(builtinVideoSoundRow);
         notifyExistingRow(builtinRoundVideoRow);
         notifyExistingRow(builtinSquareVideoRow);
+        notifyExistingRow(builtinRectangleVideoRow);
         notifyExistingRow(viewBuiltinVideosRow);
         notifyExistingRow(deleteBuiltinVideosRow);
     }
@@ -2184,6 +2201,8 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                     cell.setTextAndCheck("圆形视频", NekoConfig.huanghunBuiltinRoundVideo.Bool(), true);
                 } else if (position == builtinSquareVideoRow) {
                     cell.setTextAndCheck("方形视频", NekoConfig.huanghunBuiltinSquareVideo.Bool(), true);
+                } else if (position == builtinRectangleVideoRow) {
+                    cell.setTextAndCheck("长方形视频", NekoConfig.huanghunBuiltinRectangleVideo.Bool(), true);
                 } else if (position == videoToGifRow) {
                     cell.setTextAndCheck("视频转 GIF（无声）", NekoConfig.huanghunVideoToGif.Bool(), true);
                 } else if (position == blockMasterRow) {
@@ -2217,7 +2236,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             if (position == comebackHeaderRow || position == specialAttentionHeaderRow || position == signInHeaderRow || position == activeHeaderRow || position == localHeaderRow || position == videoHeaderRow || position == cleanupHeaderRow || position == privacyHeaderRow || position == blockHeaderRow || position == blockBasicHeaderRow || position == blockKeywordHeaderRow || position == blockListHeaderRow || position == blockCategoryHeaderRow || position == blockDataHeaderRow) {
                 return TYPE_HEADER;
             }
-            if (position == specialAttentionEnabledRow || position == signInEnabledRow || position == activeEnabledRow || position == localEditMessageRow || position == localEditTimeRow || position == localEditAvatarRow || position == localEditBioRow || position == builtinCameraRow || position == builtinVideoSoundRow || position == builtinRoundVideoRow || position == builtinSquareVideoRow || position == videoToGifRow || position == blockMasterRow || position == blockNonContactsRow || position == blockMutualGroupMessagesRow || position == blockWhitelistContactsRow) {
+            if (position == specialAttentionEnabledRow || position == signInEnabledRow || position == activeEnabledRow || position == localEditMessageRow || position == localEditTimeRow || position == localEditAvatarRow || position == localEditBioRow || position == builtinCameraRow || position == builtinVideoSoundRow || position == builtinRoundVideoRow || position == builtinSquareVideoRow || position == builtinRectangleVideoRow || position == videoToGifRow || position == blockMasterRow || position == blockNonContactsRow || position == blockMutualGroupMessagesRow || position == blockWhitelistContactsRow) {
                 return TYPE_CHECK;
             }
             if (position == comebackNoticeRow || position == specialAttentionNoticeRow || position == signInNoticeRow || position == activeNoticeRow || position == localNoticeRow || position == videoNoticeRow || position == cleanupNoticeRow || position == privacyNoticeRow || position == blockNoticeRow) {

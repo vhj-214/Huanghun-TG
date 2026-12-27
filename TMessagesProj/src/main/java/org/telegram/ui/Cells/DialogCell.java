@@ -4166,8 +4166,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (huanghunLiquidGlass) {
             final boolean capturingGlassSource = parentFragment instanceof org.telegram.ui.DialogsActivity
                     && ((org.telegram.ui.DialogsActivity) parentFragment).isCapturingGlassSource();
-            final float horizontalInset = dp(2);
-            final float verticalInset = dp(2);
+            final float horizontalInset = 0;
+            final float verticalInset = 0;
             final int glassWidth = getMeasuredWidth();
             final int glassHeight = getMeasuredHeight();
             if (!capturingGlassSource && glassWidth > horizontalInset * 2 && glassHeight > verticalInset * 2) {
@@ -4179,48 +4179,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     huanghunLiquidGlassDrawable.setBounds((int) horizontalInset, (int) verticalInset,
                             glassWidth - (int) horizontalInset, glassHeight - (int) verticalInset);
                     huanghunLiquidGlassDrawable.draw(canvas);
-                } else {
-                    // Safe, translucent fallback for devices where the shared
-                    // RenderNode source is unavailable or still being measured.
-                    final int theme = Theme.isCurrentThemeDark() ? 1 : 0;
-                    if (glassWidth != huanghunLiquidGlassShaderWidth
-                            || glassHeight != huanghunLiquidGlassShaderHeight
-                            || theme != huanghunLiquidGlassShaderTheme) {
-                        huanghunLiquidGlassShaderWidth = glassWidth;
-                        huanghunLiquidGlassShaderHeight = glassHeight;
-                        huanghunLiquidGlassShaderTheme = theme;
-                        try {
-                            final int[] colors = theme == 1
-                                    ? new int[] { 0x3CFFFFFF, 0x140B1521, 0x28121E2A }
-                                    : new int[] { 0x48FFFFFF, 0x18FFFFFF, 0x30FFFFFF };
-                            huanghunLiquidGlassShader = new LinearGradient(
-                                    horizontalInset, verticalInset,
-                                    glassWidth - horizontalInset, glassHeight - verticalInset,
-                                    colors, new float[] { 0f, 0.48f, 1f }, Shader.TileMode.CLAMP);
-                        } catch (RuntimeException ignored) {
-                            huanghunLiquidGlassShader = null;
-                        }
-                    }
-
-                    rect.set(horizontalInset, verticalInset,
-                            glassWidth - horizontalInset, glassHeight - verticalInset);
-                    huanghunLiquidGlassFillPaint.setStyle(Paint.Style.FILL);
-                    huanghunLiquidGlassFillPaint.setShader(huanghunLiquidGlassShader);
-                    huanghunLiquidGlassFillPaint.setColor(huanghunLiquidGlassShader != null ? 0xFFFFFFFF : 0x30FFFFFF);
-                    huanghunLiquidGlassFillPaint.setShadowLayer(dp(3), 0, dp(1), theme == 1 ? 0x44000000 : 0x30000000);
-                    canvas.drawRoundRect(rect, dp(18), dp(18), huanghunLiquidGlassFillPaint);
-                    huanghunLiquidGlassFillPaint.clearShadowLayer();
-                    huanghunLiquidGlassFillPaint.setShader(null);
-                    huanghunLiquidGlassFillPaint.setColor(0xFFFFFFFF);
-                    huanghunLiquidGlassStrokePaint.setStyle(Paint.Style.STROKE);
-                    huanghunLiquidGlassStrokePaint.setStrokeWidth(Math.max(1f, dp(0.8f)));
-                    huanghunLiquidGlassStrokePaint.setColor(theme == 1 ? 0x68FFFFFF : 0x86FFFFFF);
-                    canvas.drawRoundRect(rect, dp(18), dp(18), huanghunLiquidGlassStrokePaint);
-                    rect.inset(dp(1), dp(1));
-                    huanghunLiquidGlassStrokePaint.setStrokeWidth(Math.max(1f, dp(0.5f)));
-                    huanghunLiquidGlassStrokePaint.setColor(theme == 1 ? 0x2AFFFFFF : 0x3CFFFFFF);
-                    canvas.drawRoundRect(rect, dp(17), dp(17), huanghunLiquidGlassStrokePaint);
                 }
+                // Software fallback draws nothing: rows stay fully transparent
+                // over the wallpaper with no card fill, border or shadow box.
                 canvas.restore();
             }
         }

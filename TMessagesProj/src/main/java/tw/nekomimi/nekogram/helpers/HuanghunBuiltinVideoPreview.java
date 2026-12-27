@@ -40,6 +40,10 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
     private final LinearLayout framingControls;
     private final TextView confirmRecordingButton;
     private final OnRecordingConfirmedListener recordingConfirmedListener;
+    public static final int MODE_ROUND = 0;
+    public static final int MODE_SQUARE = 1;
+    public static final int MODE_RECTANGLE = 2;
+    private final int mode;
     private final boolean squareMode;
 
     private MediaPlayer mediaPlayer;
@@ -82,9 +86,10 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         void onRecordingConfirmed();
     }
 
-    public HuanghunBuiltinVideoPreview(Context context, List<String> paths, boolean squareMode, OnRecordingConfirmedListener recordingConfirmedListener) {
+    public HuanghunBuiltinVideoPreview(Context context, List<String> paths, int mode, OnRecordingConfirmedListener recordingConfirmedListener) {
         super(context);
-        this.squareMode = squareMode;
+        this.mode = mode;
+        this.squareMode = mode != MODE_ROUND;
         this.recordingConfirmedListener = recordingConfirmedListener;
         if (paths != null) {
             for (String path : paths) {
@@ -154,7 +159,7 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
 
         hintView = new TextView(context);
         hintView.setTypeface(AndroidUtilities.regular());
-        hintView.setText(squareMode ? "调整方形取景后，点击确认开始" : "调整圆形取景后，点击确认开始");
+        hintView.setText(mode == MODE_RECTANGLE ? "调整长方形取景后，点击确认开始" : squareMode ? "调整方形取景后，点击确认开始" : "调整圆形取景后，点击确认开始");
         hintView.setTextColor(0xE6FFFFFF);
         hintView.setTextSize(12);
         hintView.setGravity(Gravity.CENTER);
@@ -263,14 +268,14 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         recordingRequested = true;
         completedRecordingSegments.clear();
         captureRecordingStartIfReady();
-        realtimeRoundVideoRecorder = HuanghunRealtimeRoundVideoRecorder.create();
+        realtimeRoundVideoRecorder = HuanghunRealtimeRoundVideoRecorder.create(mode == MODE_RECTANGLE ? 360 : 360, mode == MODE_RECTANGLE ? 480 : 360);
         if (realtimeRoundVideoRecorder != null) {
             // 立即收录当前已显示画面；之后的每一帧都由 onSurfaceTextureUpdated 写入同一文件。
             realtimeRoundVideoRecorder.captureFrame(textureView);
         }
         framingControls.setVisibility(GONE);
         confirmRecordingButton.setVisibility(GONE);
-        hintView.setText(squareMode ? "正在录制方形视频，点击发送完成" : "正在录制圆形视频，点击发送完成");
+        hintView.setText(mode == MODE_RECTANGLE ? "正在录制长方形视频，点击发送完成" : squareMode ? "正在录制方形视频，点击发送完成" : "正在录制圆形视频，点击发送完成");
         return recordingPath != null;
     }
 
@@ -447,7 +452,7 @@ public final class HuanghunBuiltinVideoPreview extends FrameLayout implements Te
         circleSize = targetSize;
         ViewGroup.LayoutParams params = circle.getLayoutParams();
         params.width = targetSize;
-        params.height = targetSize;
+        params.height = mode == MODE_RECTANGLE ? Math.min(availableHeight, targetSize * 4 / 3) : targetSize;
         circle.setLayoutParams(params);
     }
 

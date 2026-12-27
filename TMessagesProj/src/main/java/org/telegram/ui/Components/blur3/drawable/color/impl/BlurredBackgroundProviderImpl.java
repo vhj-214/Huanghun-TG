@@ -71,13 +71,12 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> 0x00000000)
             .setLiquidGlassTintColor((r, isDark) -> HuanghunLiquidGlass.tintColor(0xFFFFFFFF, isDark))
-            .setStrokeColorTop(0x62FFFFFF, 0x3CFFFFFF)
-            .setStrokeColorBottom(0x26000000, 0x24000000)
-            // These transparent overlays should not cast a panel-like shadow
-            // over the wallpaper; the edge strokes still separate the surfaces.
+            // No border/shadow box on main-interface transparent surfaces.
+            .setStrokeColorTop(0, 0)
+            .setStrokeColorBottom(0, 0)
             .setShadowColor(0, 0)
             .setShadowLayer(0, 0, 0)
-            .setStrokeWidth(dpf2(0.7f), dpf2(0.7f))
+            .setStrokeWidth(0, 0)
             .build();
     }
 
@@ -89,11 +88,12 @@ public class BlurredBackgroundProviderImpl {
                 // visibility jump at every row edge; use the same transparent base/tint.
                 .setBackgroundColor((r, isDark) -> 0x00000000)
                 .setLiquidGlassTintColor((r, isDark) -> HuanghunLiquidGlass.tintColor(0xFFFFFFFF, isDark))
-                .setStrokeColorTop(0x78FFFFFF, 0x58FFFFFF)
-                .setStrokeColorBottom(0x35000000, 0x26FFFFFF)
-                .setShadowColor(0x35000000, 0x46000000)
-                .setShadowLayer(dpf2(3.2f), 0, dpf2(1f))
-                .setStrokeWidth(dpf2(0.75f), dpf2(0.6f))
+                // Dialog rows have no card border or shadow box.
+                .setStrokeColorTop(0, 0)
+                .setStrokeColorBottom(0, 0)
+                .setShadowColor(0, 0)
+                .setShadowLayer(0, 0, 0)
+                .setStrokeWidth(0, 0)
                 .build();
     }
 
@@ -248,13 +248,21 @@ public class BlurredBackgroundProviderImpl {
      */
     public static BlurredBackgroundProvider appleGlass(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                // True transparent glass: no milky fill, wallpaper shows through;
-                // only a faint tint plus edge stroke/shadow define the capsule.
+                // High-transparency glass: no fill and only a whisper of tint.
+                // The blurred backdrop snapshot must also be faded hard —
+                // without an explicit backdrop alpha it defaults to 1f when
+                // the global liquid-glass flag is off, so the capsule was
+                // painted with the full-strength blurred photo/video behind
+                // it (the brown opaque top/bottom bars). At 0.20 the sharp
+                // wallpaper dominates and only a frosted hint remains; the
+                // light rim stroke and soft shadow keep the capsule edge
+                // and the text on it readable in both themes.
                 .setBackgroundColor((r, isDark) -> 0x00000000)
-                .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(0xFFFFFFFF, isDark ? 0.06f : 0.08f))
-                .setStrokeColorTop(0x99FFFFFF, 0x59FFFFFF)
-                .setStrokeColorBottom(0x1F000000, 0x1A000000)
-                .setShadowColor(0x26000000, 0x4D000000)
+                .setLiquidGlassTintColor((r, isDark) -> Theme.multAlpha(0xFFFFFFFF, isDark ? 0.03f : 0.04f))
+                .setBackdropAlpha(0.20f)
+                .setStrokeColorTop(0x66FFFFFF, 0x40FFFFFF)
+                .setStrokeColorBottom(0x14000000, 0x12000000)
+                .setShadowColor(0x1A000000, 0x33000000)
                 .setShadowLayer(dpf2(6f), 0, dpf2(2f))
                 .setStrokeWidth(dpf2(0.7f), dpf2(0.7f))
                 .build();

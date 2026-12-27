@@ -2783,6 +2783,7 @@ public class ChatActivity extends BaseFragment implements
                     stopHuanghunBuiltinVideoPreview();
                     boolean roundMode = NekoConfig.huanghunBuiltinRoundVideo.Bool();
                     boolean squareMode = NekoConfig.huanghunBuiltinSquareVideo.Bool();
+                    boolean rectangleMode = NekoConfig.huanghunBuiltinRectangleVideo.Bool();
                     if (hasRealtimeRoundVideo && hasRecording) {
                         try {
                             if (roundMode) {
@@ -2791,10 +2792,13 @@ public class ChatActivity extends BaseFragment implements
                             } else if (squareMode) {
                                 sendHuanghunRealtimeSquareVideo(realtimeRoundVideo, recordings, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
                                 Toast.makeText(getContext(), "方形视频已进入发送队列", Toast.LENGTH_SHORT).show();
+                            } else if (rectangleMode) {
+                                sendHuanghunRealtimeRectangleVideo(realtimeRoundVideo, recordings, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
+                                Toast.makeText(getContext(), "长方形视频已进入发送队列", Toast.LENGTH_SHORT).show();
                             } else {
                                 // 设置页允许两种模式同时关闭；此时不应把内置内容误发成任意一种模式。
                                 realtimeRoundVideo.delete();
-                                Toast.makeText(getContext(), "未开启圆形视频或方形视频，已恢复官方相机录制", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(getContext(), "未开启圆形、方形或长方形视频，已恢复官方相机录制", Toast.LENGTH_SHORT).show();
                             }
                         } catch (Throwable error) {
                             FileLog.e(error);
@@ -2802,14 +2806,14 @@ public class ChatActivity extends BaseFragment implements
                             realtimeRoundVideo.delete();
                             if (hasRecording && roundMode) {
                                 sendHuanghunBuiltinRoundVideos(recordings, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
-                            } else if (squareMode) {
-                                Toast.makeText(getContext(), "方形视频生成失败，请重新录制", Toast.LENGTH_SHORT).show();
+                            } else if (squareMode || rectangleMode) {
+                                Toast.makeText(getContext(), (rectangleMode ? "长方形" : "方形") + "视频生成失败，请重新录制", Toast.LENGTH_SHORT).show();
                             }
                         }
                     } else if (hasRecording && roundMode) {
                         sendHuanghunBuiltinRoundVideos(recordings, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
-                    } else if (hasRecording && squareMode) {
-                        Toast.makeText(getContext(), "方形视频生成失败，请重新录制", Toast.LENGTH_SHORT).show();
+                    } else if (hasRecording && (squareMode || rectangleMode)) {
+                        Toast.makeText(getContext(), (rectangleMode ? "长方形" : "方形") + "视频生成失败，请重新录制", Toast.LENGTH_SHORT).show();
                     }
                 } else if (state == 2 || state == 5) {
                     stopHuanghunBuiltinVideoPreview();
@@ -11963,8 +11967,9 @@ public class ChatActivity extends BaseFragment implements
     private boolean startHuanghunBuiltinVideoPreview() {
         boolean roundMode = NekoConfig.huanghunBuiltinRoundVideo.Bool();
         boolean squareModeEnabled = NekoConfig.huanghunBuiltinSquareVideo.Bool();
-        // 两种黄昏模式都关闭时完全交还官方相机录制链，不显示内置视频库预览。
-        if (!NekoConfig.huanghunBuiltinCameraEnabled.Bool() || (!roundMode && !squareModeEnabled)
+        boolean rectangleModeEnabled = NekoConfig.huanghunBuiltinRectangleVideo.Bool();
+        // 三种黄昏模式都关闭时完全交还官方相机录制链，不显示内置视频库预览。
+        if (!NekoConfig.huanghunBuiltinCameraEnabled.Bool() || (!roundMode && !squareModeEnabled && !rectangleModeEnabled)
                 || huanghunBuiltinVideoPreview != null || contentView == null || getContext() == null) {
             return huanghunBuiltinVideoPreview != null;
         }
@@ -11973,9 +11978,10 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         try {
-            final boolean squareMode = NekoConfig.huanghunBuiltinSquareVideo.Bool()
-                    && !NekoConfig.huanghunBuiltinRoundVideo.Bool();
-            HuanghunBuiltinVideoPreview preview = new HuanghunBuiltinVideoPreview(getContext(), paths, squareMode, () -> {
+            final int previewMode = rectangleModeEnabled ? HuanghunBuiltinVideoPreview.MODE_RECTANGLE
+                    : squareModeEnabled && !roundMode ? HuanghunBuiltinVideoPreview.MODE_SQUARE
+                    : HuanghunBuiltinVideoPreview.MODE_ROUND;
+            HuanghunBuiltinVideoPreview preview = new HuanghunBuiltinVideoPreview(getContext(), paths, previewMode, () -> {
                 // 确认按钮由预览层调用；此时才开启官方录制界面中的计时与发送控制。
                 if (huanghunBuiltinVideoPreview != null && huanghunBuiltinVideoPreview.isRecordingConfirmed() && chatActivityEnterView != null) {
                     chatActivityEnterView.startHuanghunBuiltinVideoRecording();
@@ -12053,14 +12059,19 @@ public class ChatActivity extends BaseFragment implements
      * 包含 AAC 音轨；随后明确禁止普通视频转换，以免上传队列把 roundVideo 降级为方形视频。
      */
     private void sendHuanghunRealtimeRoundVideo(File realtimeVideo, ArrayList<HuanghunBuiltinVideoPreview.RecordingSnapshot> recordings, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int ttl, long effectId, long stars) {
-        sendHuanghunFinalizedRealtimeVideo(realtimeVideo, recordings, true, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
+        sendHuanghunFinalizedRealtimeVideo(realtimeVideo, recordings, true, 360, 360, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
     }
 
     private void sendHuanghunRealtimeSquareVideo(File realtimeVideo, ArrayList<HuanghunBuiltinVideoPreview.RecordingSnapshot> recordings, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int ttl, long effectId, long stars) {
-        sendHuanghunFinalizedRealtimeVideo(realtimeVideo, recordings, false, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
+        sendHuanghunFinalizedRealtimeVideo(realtimeVideo, recordings, false, 360, 360, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
     }
 
-    private void sendHuanghunFinalizedRealtimeVideo(File realtimeVideo, ArrayList<HuanghunBuiltinVideoPreview.RecordingSnapshot> recordings, boolean roundVideo, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int ttl, long effectId, long stars) {
+    // 长方形走官方普通视频消息逻辑：roundVideo=false，文档宽高 360x480（3:4 竖版）。
+    private void sendHuanghunRealtimeRectangleVideo(File realtimeVideo, ArrayList<HuanghunBuiltinVideoPreview.RecordingSnapshot> recordings, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int ttl, long effectId, long stars) {
+        sendHuanghunFinalizedRealtimeVideo(realtimeVideo, recordings, false, 360, 480, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
+    }
+
+    private void sendHuanghunFinalizedRealtimeVideo(File realtimeVideo, ArrayList<HuanghunBuiltinVideoPreview.RecordingSnapshot> recordings, boolean roundVideo, int resultWidth, int resultHeight, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int ttl, long effectId, long stars) {
         if (realtimeVideo == null || !realtimeVideo.isFile() || realtimeVideo.length() <= 0) {
             return;
         }
@@ -12099,10 +12110,10 @@ public class ChatActivity extends BaseFragment implements
                     return;
                 }
                 long estimatedSize = Math.max(1L, videoToSend.length());
-                MediaController.PhotoEntry entry = new MediaController.PhotoEntry(0, 0, System.currentTimeMillis(), videoToSend.getAbsolutePath(), Math.max(1, (int) Math.ceil(duration / 1000.0d)), true, 360, 360, estimatedSize);
+                MediaController.PhotoEntry entry = new MediaController.PhotoEntry(0, 0, System.currentTimeMillis(), videoToSend.getAbsolutePath(), Math.max(1, (int) Math.ceil(duration / 1000.0d)), true, resultWidth, resultHeight, estimatedSize);
                 entry.isVideo = true;
-                entry.width = 360;
-                entry.height = 360;
+                entry.width = resultWidth;
+                entry.height = resultHeight;
                 entry.duration = Math.max(1, (int) Math.ceil(duration / 1000.0d));
                 entry.ttl = ttl;
                 entry.effectId = effectId;
@@ -12119,8 +12130,8 @@ public class ChatActivity extends BaseFragment implements
                 info.estimatedSize = estimatedSize;
                 info.originalDuration = duration * 1000L;
                 info.estimatedDuration = duration;
-                info.originalWidth = info.resultWidth = 360;
-                info.originalHeight = info.resultHeight = 360;
+                info.originalWidth = info.resultWidth = resultWidth;
+                info.originalHeight = info.resultHeight = resultHeight;
                 info.originalBitrate = sourceBitrate;
                 // 最终文件已完成视频与原声封装。-2 会让 needConvert() 返回 false，确保圆形文档属性原样上传。
                 // 正码率 + 静音会触发官方 SendMessagesHelper 的动画文档属性。
