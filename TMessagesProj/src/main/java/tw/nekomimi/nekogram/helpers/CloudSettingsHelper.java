@@ -610,7 +610,9 @@ public class CloudSettingsHelper {
         if (premium != null && premium.optBoolean("active", false)) {
             return false;
         }
-        return (state.optJSONArray("gifts") == null
+        return (state.optJSONArray("mountedGiftIds") == null
+                || state.optJSONArray("mountedGiftIds").length() == 0)
+                && (state.optJSONArray("gifts") == null
                 || state.optJSONArray("gifts").length() == 0)
                 && state.optLong("stars") == 0
                 && state.optLong("gram") == 0
@@ -738,14 +740,29 @@ public class CloudSettingsHelper {
 
                 ArrayList<LocalProfileGiftData> gifts =
                         LocalProfileGiftHelper.getMountedGiftData(self);
+                // Worn-around-avatar set is local truth. The union above
+                // can carry a stale cached copy of a just-unworn gift;
+                // publishing its old flag kept it on other clients'
+                // avatars, so override every flag from the local set
+                // and publish the set itself for viewers to filter by.
+                ArrayList<Long> mountedIds = LocalProfileGiftHelper.getMountedIds(uid);
                 JSONArray giftArray = new JSONArray();
                 for (LocalProfileGiftData gift : gifts) {
                     if (giftArray.length() >= 100) {
                         break;
                     }
-                    giftArray.put(publicGiftJson(gift));
+                    JSONObject item = publicGiftJson(gift);
+                    item.put("localStyle", mountedIds.contains(gift.getCollectibleId()));
+                    giftArray.put(item);
                 }
                 state.put("gifts", giftArray);
+                JSONArray mountedArray = new JSONArray();
+                for (Long id : mountedIds) {
+                    mountedArray.put(id.longValue());
+                }
+                state.put("mountedGiftIds", mountedArray);
+                state.put("mountedUpdatedAt",
+                        LocalProfileGiftHelper.getMountedChangedAt(uid));
             }
             // Emoji-status expiry doubles as the displayed Premium expiry
             // when the user set one; otherwise Premium has no end date.

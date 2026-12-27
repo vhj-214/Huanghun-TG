@@ -99,6 +99,13 @@ public final class HuanghunPublicStateHelper {
         public org.telegram.tgnet.TLRPC.TL_businessLocation businessLocation;
         public long emojiDocumentId;
         public long emojiUntilSec;
+        // Gifts worn around the avatar (挂件), as an explicit id set.
+        // The gifts list alone cannot express unwearing: a sender-merged
+        // card is preserved by the server after the owner unwears it,
+        // so viewers must filter by this set, not the card's flag.
+        public final ArrayList<Long> mountedGiftIds = new ArrayList<>();
+        public boolean hasMountedGiftIds;
+        public long mountedUpdatedAt;
         public long fetchedAtMs;
         public final ArrayList<JSONObject> walletTransfers = new ArrayList<>();
         public final ArrayList<JSONObject> giftRecords = new ArrayList<>();
@@ -178,6 +185,16 @@ public final class HuanghunPublicStateHelper {
     public static ArrayList<Gift> getCachedGifts(long uid) {
         State state = getCached(uid);
         return state == null ? new ArrayList<>() : new ArrayList<>(state.gifts);
+    }
+
+    /**
+     * Published worn-gift ids, or null when the publisher predates the
+     * explicit set (viewers then fall back to each gift's localStyle).
+     */
+    public static ArrayList<Long> mountedGiftIds(long uid) {
+        State state = getCached(uid);
+        if (state == null || !state.hasMountedGiftIds) return null;
+        return new ArrayList<>(state.mountedGiftIds);
     }
 
     public static boolean hasCachedGifts(long uid) {
@@ -270,6 +287,13 @@ public final class HuanghunPublicStateHelper {
             applyGiftRecords(currentAccount, targetUid, state);
             synchronized (HuanghunPublicStateHelper.class) {
                 CACHE.put(targetUid, state);
+            }
+            // Same account, another device: adopt its worn-gift set so
+            // this device's own avatar gifts match (no-op for others).
+            try {
+                xyz.nextalone.nagram.helper.LocalProfileGiftHelper
+                        .applyRemoteMountedState(targetUid, state);
+            } catch (Throwable ignored) {
             }
             try {
                 prefs().edit().putString(Long.toString(targetUid), stateJson.toString()).apply();
@@ -580,7 +604,15 @@ public final class HuanghunPublicStateHelper {
                 java.util.HashSet<Long> ids = new java.util.HashSet<>();
                 for (Gift g : state.gifts) ids.add(g.collectibleId);
                 for (Gift g : cached.gifts) {
-                    if (!ids.contains(g.collectibleId)) state.gifts.add(g);
+                    if (!ids.contains(g.collectibleId)) {
+                        // Cached card kept for the gift wall only; the
+                        // local mounted set decides avatar display, so
+                        // an unworn gift is not resurrected around it.
+                        if (state.hasMountedGiftIds) {
+                            g.localStyle = state.mountedGiftIds.contains(g.collectibleId);
+                        }
+                        state.gifts.add(g);
+                    }
                 }
                 if (state.businessHours == null) state.businessHours = cached.businessHours;
                 if (state.businessLocation == null) state.businessLocation = cached.businessLocation;
@@ -670,6 +702,17 @@ public final class HuanghunPublicStateHelper {
                     }
                 }
             }
+            JSONArray mounted = json.optJSONArray("mountedGiftIds");
+            if (mounted != null) {
+                state.hasMountedGiftIds = true;
+                for (int i = 0; i < mounted.length(); i++) {
+                    long id = mounted.optLong(i, 0L);
+                    if (id != 0L && !state.mountedGiftIds.contains(id)) {
+                        state.mountedGiftIds.add(id);
+                    }
+                }
+            }
+            state.mountedUpdatedAt = Math.max(0L, json.optLong("mountedUpdatedAt", 0L));
             JSONObject emoji = json.optJSONObject("emojiStatus");
             if (emoji != null) {
                 state.emojiDocumentId = Math.max(0L, emoji.optLong("documentId", 0L));

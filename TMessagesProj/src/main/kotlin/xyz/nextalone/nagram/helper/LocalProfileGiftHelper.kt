@@ -60,6 +60,7 @@ data class LocalProfileGiftData(
  */
 object LocalProfileGiftHelper {
     const val KEY_PREFIX = "localProfileGift_"
+    private const val MOUNTED_AT_PREFIX = "localProfileGiftMountedAt_"
 
     private val gson = Gson()
     private val listType = object : TypeToken<ArrayList<LocalProfileGiftData>>() {}.type
@@ -82,47 +83,59 @@ object LocalProfileGiftHelper {
     fun getMountedGifts(user: TLRPC.User?): ArrayList<TLRPC.TL_emojiStatusCollectible> {
         if (user == null) return arrayListOf()
         if (!isLocalUser(user.id)) {
-            // Another Huanghun user: show the collectibles they published
-            // in their public state. Read-only display; nothing is
-            // written locally and no real gift ownership changes.
-            return ArrayList(remoteGiftData(user.id).filter { it.localStyle }.map(::toStatus))
+            // Another Huanghun user: show the collectibles they wear
+            // (挂在头像旁) in their published public state. The explicit
+            // mounted-id set is authoritative: a gift card that remains
+            // on the wall after unwearing (sender-merged copy preserved
+            // by the server) must not keep showing around the avatar
+            // just because its stale localStyle flag survived.
+            val mountedIds = HuanghunPublicStateHelper.mountedGiftIds(user.id)
+            val remote = remoteGiftData(user.id)
+            val mounted = if (mountedIds != null) {
+                remote.filter { it.collectibleId in mountedIds }
+            } else {
+                remote.filter { it.localStyle }
+            }
+            return ArrayList(mounted.map(::toStatus))
         }
         return ArrayList(getDataForUser(user.id).filter { it.localStyle }.map(::toStatus))
     }
 
     /** Published gifts of another Huanghun user, as local gift data. */
     private fun remoteGiftData(userId: Long): ArrayList<LocalProfileGiftData> {
-        return ArrayList(HuanghunPublicStateHelper.getCachedGifts(userId).map { gift ->
-            LocalProfileGiftData(
-                gift.collectibleId,
-                gift.documentId,
-                gift.title,
-                gift.slug,
-                gift.patternDocumentId,
-                gift.centerColor,
-                gift.edgeColor,
-                gift.patternColor,
-                gift.textColor,
-                gift.localStyle,
-                gift.senderName,
-                gift.catalogGiftId,
-                gift.giftNum,
-                gift.modelName,
-                gift.patternName,
-                gift.backdropName,
-                gift.valueAmount,
-                gift.valueCurrency,
-                gift.valueUsdAmount,
-                gift.availabilityIssued,
-                gift.availabilityTotal,
-                gift.originalSenderId,
-                gift.originalRecipientId,
-                gift.originalDate,
-                gift.originalMessage,
-                gift.patternDocumentData,
-                gift.giftData
-            )
-        })
+        return ArrayList(HuanghunPublicStateHelper.getCachedGifts(userId).map(::giftToData))
+    }
+
+    private fun giftToData(gift: HuanghunPublicStateHelper.Gift): LocalProfileGiftData {
+        return LocalProfileGiftData(
+            gift.collectibleId,
+            gift.documentId,
+            gift.title,
+            gift.slug,
+            gift.patternDocumentId,
+            gift.centerColor,
+            gift.edgeColor,
+            gift.patternColor,
+            gift.textColor,
+            gift.localStyle,
+            gift.senderName,
+            gift.catalogGiftId,
+            gift.giftNum,
+            gift.modelName,
+            gift.patternName,
+            gift.backdropName,
+            gift.valueAmount,
+            gift.valueCurrency,
+            gift.valueUsdAmount,
+            gift.availabilityIssued,
+            gift.availabilityTotal,
+            gift.originalSenderId,
+            gift.originalRecipientId,
+            gift.originalDate,
+            gift.originalMessage,
+            gift.patternDocumentData,
+            gift.giftData
+        )
     }
 
     /** Drops the cached copy after a cloud restore rewrote the prefs. */
@@ -151,8 +164,15 @@ object LocalProfileGiftHelper {
             val index = merged.indexOfFirst { it.collectibleId == remote.collectibleId }
             when {
                 index < 0 -> merged.add(remote)
-                remote.giftData.isNotEmpty() && merged[index].giftData.isEmpty() ->
+                remote.giftData.isNotEmpty() && merged[index].giftData.isEmpty() -> {
+                    // Fuller remote copy wins for appearance, but the
+                    // local worn flag is authoritative for this account:
+                    // replacing it wholesale lost a just-worn gift (or
+                    // resurrected a just-unworn one) on publish.
+                    val worn = merged[index].localStyle
                     merged[index] = remote
+                    merged[index].localStyle = worn
+                }
             }
         }
         return merged
@@ -402,6 +422,100 @@ object LocalProfileGiftHelper {
         return getDataForUser(userId).any { it.localStyle && it.collectibleId == collectibleId }
     }
 
+    /** Ids this account currently wears around the avatar (local truth). */
+    @JvmStatic
+    fun getMountedIds(userId: Long): ArrayList<Long> {
+        if (!isLocalUser(userId)) return arrayListOf()
+        return ArrayList(getDataForUser(userId).filter { it.localStyle }.map { it.collectibleId })
+    }
+
+    @JvmStatic
+    fun getMountedChangedAt(userId: Long): Long {
+        if (userId == 0L) return 0L
+        return NaConfig.getPreferences().getLong(MOUNTED_AT_PREFIX + userId, 0L)
+    }
+
+    /**
+     * Wearing/unwearing is shared display state, like the emoji status:
+     * publish immediately instead of waiting for the 10-minute private
+     * backup debounce, which left other Huanghun clients showing the
+     * old avatar gifts (or none) long after the owner changed them.
+     */
+    private fun onMountedChanged(userId: Long) {
+        if (userId == 0L || !isLocalUser(userId)) return
+        NaConfig.getPreferences().edit {
+            putLong(MOUNTED_AT_PREFIX + userId, System.currentTimeMillis())
+        }
+        try {
+            var account = UserConfig.selectedAccount
+            for (candidate in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
+                val config = UserConfig.getInstance(candidate)
+                if (config.isClientActivated && config.clientUserId == userId) {
+                    account = candidate
+                    break
+                }
+            }
+            CloudSettingsHelper.getInstance().publishPublicState(account)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Same account on another device wore/unwore a gift: adopt the
+     * published mounted set locally so this device's own profile (and
+     * its next publish) matches, instead of republishing the stale set.
+     * A fetch that started before a newer local change never undoes it.
+     */
+    @JvmStatic
+    fun applyRemoteMountedState(userId: Long, state: HuanghunPublicStateHelper.State) {
+        if (userId == 0L || !isLocalUser(userId)) return
+        val localChangedAt = getMountedChangedAt(userId)
+        if (state.mountedUpdatedAt > 0L && state.mountedUpdatedAt <= localChangedAt) return
+        if (state.mountedUpdatedAt == 0L && localChangedAt > 0L) return
+        val remote = ArrayList(state.gifts.map(::giftToData))
+        val mountedIds: Set<Long> = if (state.hasMountedGiftIds) {
+            state.mountedGiftIds.toSet()
+        } else {
+            remote.filter { it.localStyle }.mapTo(hashSetOf()) { it.collectibleId }
+        }
+        // Only a strictly newer published set may unwear/delete local
+        // gifts. Both timestamps zero means pre-fix data: union the
+        // mounted sets instead, or a stale/empty published state would
+        // delete gifts worn before this sync existed.
+        val authoritative = state.mountedUpdatedAt > localChangedAt
+        val current = ArrayList(getDataForUser(userId))
+        val remoteIds = remote.mapTo(hashSetOf()) { it.collectibleId }
+        for (gift in remote) {
+            val index = current.indexOfFirst { it.collectibleId == gift.collectibleId }
+            if (index < 0) {
+                gift.localStyle = gift.collectibleId in mountedIds
+                current.add(gift)
+            } else {
+                val wasMounted = current[index].localStyle
+                if (gift.giftData.isNotEmpty() && current[index].giftData.isEmpty()) {
+                    current[index] = gift
+                }
+                current[index].localStyle = if (authoritative) {
+                    gift.collectibleId in mountedIds
+                } else {
+                    wasMounted || gift.collectibleId in mountedIds
+                }
+            }
+        }
+        if (authoritative) {
+            // Mounted-only cards unworn on the other device disappear
+            // from the published gifts entirely; mirror that instead of
+            // keeping them around this device's avatar.
+            current.removeAll { it.localStyle && it.collectibleId !in remoteIds && it.collectibleId !in mountedIds }
+        }
+        saveData(userId, current)
+        if (state.mountedUpdatedAt > localChangedAt) {
+            NaConfig.getPreferences().edit {
+                putLong(MOUNTED_AT_PREFIX + userId, state.mountedUpdatedAt)
+            }
+        }
+    }
+
     /**
      * Adds one collectible to the locally mounted set without replacing other gifts.
      * A repeated collectible replaces its old metadata instead of creating a duplicate.
@@ -425,6 +539,7 @@ object LocalProfileGiftHelper {
         current.removeAll { it.collectibleId == newData.collectibleId }
         current.add(newData)
         saveData(userId, current)
+        onMountedChanged(userId)
     }
 
     /**
@@ -447,6 +562,7 @@ object LocalProfileGiftHelper {
             val current = ArrayList(getDataForUser(userId).filter { it.collectibleId !in mountedIds })
             current.addAll(mounted)
             saveData(userId, current)
+            onMountedChanged(userId)
         }
     }
 
@@ -456,6 +572,7 @@ object LocalProfileGiftHelper {
         val current = ArrayList(getDataForUser(userId))
         if (current.removeAll { it.localStyle && it.collectibleId == collectibleId }) {
             saveData(userId, current)
+            onMountedChanged(userId)
         }
     }
 
@@ -466,6 +583,7 @@ object LocalProfileGiftHelper {
         val current = ArrayList(getDataForUser(userId))
         if (current.removeAll { it.collectibleId == cardId }) {
             saveData(userId, current)
+            onMountedChanged(userId)
         }
     }
 
@@ -488,6 +606,7 @@ object LocalProfileGiftHelper {
         dataMap[userId] = arrayListOf()
         loadedUsers.add(userId)
         NaConfig.getPreferences().edit { remove(KEY_PREFIX + userId) }
+        onMountedChanged(userId)
     }
 
     private fun nextLocalGiftId(current: List<LocalProfileGiftData>): Long {
