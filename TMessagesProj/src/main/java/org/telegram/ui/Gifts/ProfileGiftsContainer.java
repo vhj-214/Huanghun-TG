@@ -717,7 +717,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 final TL_stars.StarGift catalogGift = data.getCatalogGiftId() != 0L
                         ? StarsController.getInstance(currentAccount).getStarGift(data.getCatalogGiftId()) : null;
                 if (catalogGift != null) {
-                    if (uniqueGift.sticker == null) uniqueGift.sticker = catalogGift.getDocument();
+                    if (uniqueGift.getDocument() == null) uniqueGift.sticker = catalogGift.getDocument();
                     if (uniqueGift.stars == 0L) uniqueGift.stars = catalogGift.stars;
                     if (uniqueGift.availability_total == 0) uniqueGift.availability_total = catalogGift.availability_total;
                     if (uniqueGift.availability_issued == 0) uniqueGift.availability_issued = catalogGift.availability_issued;

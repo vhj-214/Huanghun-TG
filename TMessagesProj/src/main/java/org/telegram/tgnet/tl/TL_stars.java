@@ -150,6 +150,24 @@ public class TL_stars {
     public static class TL_starGiftUnique extends StarGift {
         public static final int constructor = 0x87214192;
 
+        @Nullable
+        @Override
+        public TLRPC.Document getDocument() {
+            // The chosen model is the collectible's appearance. The base
+            // catalog sticker (often filled in as a fallback) must not
+            // cover it, or the profile wall shows the original gift
+            // instead of the variant that was actually sent.
+            if (attributes != null) {
+                for (TL_stars.StarGiftAttribute attr : attributes) {
+                    if (attr instanceof TL_stars.starGiftAttributeModel
+                            && ((starGiftAttributeModel) attr).document != null) {
+                        return ((starGiftAttributeModel) attr).document;
+                    }
+                }
+            }
+            return sticker;
+        }
+
         @Override
         public void readParams(InputSerializedData stream, boolean exception) {
             flags = stream.readInt32(exception);

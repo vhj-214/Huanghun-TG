@@ -143,9 +143,18 @@ object LocalProfileGiftHelper {
         if (!isLocalUser(user.id)) return remoteGiftData(user.id)
         // Union local + sender-merged published gifts so a received gift
         // shows on own profile immediately after fetch, before any backup.
+        // A published copy carrying the exact gift object replaces a
+        // stale local compact copy of the same gift, otherwise the old
+        // ordinary-looking card hid the chosen model/pattern forever.
         val merged = ArrayList(getDataForUser(user.id))
-        val ids = merged.mapTo(hashSetOf()) { it.collectibleId }
-        remoteGiftData(user.id).forEach { if (ids.add(it.collectibleId)) merged.add(it) }
+        remoteGiftData(user.id).forEach { remote ->
+            val index = merged.indexOfFirst { it.collectibleId == remote.collectibleId }
+            when {
+                index < 0 -> merged.add(remote)
+                remote.giftData.isNotEmpty() && merged[index].giftData.isEmpty() ->
+                    merged[index] = remote
+            }
+        }
         return merged
     }
 
@@ -265,7 +274,12 @@ object LocalProfileGiftHelper {
     @JvmStatic
     fun addLocalGift(userId: Long, gift: TL_stars.StarGift?, senderName: String = "") {
         if (userId == 0L || gift == null) return
-        val documentId = gift.getDocument()?.id ?: 0L
+        // Unique gift: compact document id must be the chosen model,
+        // not the base catalog sticker, or compact rebuilds show the
+        // original gift instead of the sent variant.
+        val documentId = gift.attributes
+            .filterIsInstance<TL_stars.starGiftAttributeModel>()
+            .firstOrNull()?.document?.id ?: gift.getDocument()?.id ?: 0L
         val current = ArrayList(getDataForUser(userId))
         val isCollectible = gift is TL_stars.TL_starGiftUnique
         val cardId = if (isCollectible && gift.id != 0L) {

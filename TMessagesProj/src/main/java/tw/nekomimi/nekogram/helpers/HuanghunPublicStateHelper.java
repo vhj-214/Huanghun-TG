@@ -38,8 +38,8 @@ import java.util.Locale;
 public final class HuanghunPublicStateHelper {
 
     private static final String PREFS = "huanghun_public_state_cache";
-    private static final long FETCH_THROTTLE_MS = 5_000L;
-    private static final long POLL_MS = 15_000L;
+    private static final long FETCH_THROTTLE_MS = 1_000L;
+    private static final long POLL_MS = 3_000L;
     private static final Handler POLL_HANDLER = new Handler(Looper.getMainLooper());
     private static int watchedAccount = -1;
     private static long watchedUid;
