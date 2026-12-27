@@ -47,6 +47,12 @@ public final class HuanghunPublicStateHelper {
         @Override public void run() {
             if (watchedUid > 0 && watchedAccount >= 0) {
                 fetchIfStale(watchedAccount, watchedUid);
+                // Own state carries gift records merged in by senders;
+                // polling only the peer hid incoming records in chat.
+                long ownUid = UserConfig.getInstance(watchedAccount).getClientUserId();
+                if (ownUid > 0 && ownUid != watchedUid) {
+                    fetchIfStale(watchedAccount, ownUid);
+                }
                 POLL_HANDLER.postDelayed(this, POLL_MS);
             }
         }
@@ -92,6 +98,7 @@ public final class HuanghunPublicStateHelper {
         public long emojiUntilSec;
         public long fetchedAtMs;
         public final ArrayList<JSONObject> walletTransfers = new ArrayList<>();
+        public final ArrayList<JSONObject> giftRecords = new ArrayList<>();
     }
 
     private static final HashMap<Long, State> CACHE = new HashMap<>();
@@ -257,6 +264,7 @@ public final class HuanghunPublicStateHelper {
             }
             state.fetchedAtMs = System.currentTimeMillis();
             applyWalletTransfers(currentAccount, targetUid, state);
+            applyGiftRecords(currentAccount, targetUid, state);
             synchronized (HuanghunPublicStateHelper.class) {
                 CACHE.put(targetUid, state);
             }
@@ -336,6 +344,157 @@ public final class HuanghunPublicStateHelper {
                     state.walletBalance = Math.max(state.walletBalance, refreshed.walletBalance);
                 }
                 CloudSettingsHelper.getInstance().publishPublicState(ownAccount);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /**
+     * Inserts incoming chat records for TON/gift/Premium merged into
+     * this account's shared state by the sender, exactly once per
+     * record id, so the recipient chat shows the same card the
+     * sender sees instead of nothing.
+     */
+    private static void applyGiftRecords(int currentAccount, long targetUid, State state) {
+        if (state.giftRecords.isEmpty()) return;
+        try {
+            int ownAccount = -1;
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                UserConfig config = UserConfig.getInstance(account);
+                if (config.isClientActivated() && config.getClientUserId() == targetUid) {
+                    ownAccount = account;
+                    break;
+                }
+            }
+            if (ownAccount < 0) return;
+            SharedPreferences seen = ApplicationLoader.applicationContext
+                    .getSharedPreferences("huanghun_gift_records_seen", Context.MODE_PRIVATE);
+            for (JSONObject r : state.giftRecords) {
+                String id = r.optString("id", "");
+                long senderId = r.optLong("senderId", 0L);
+                if (id.isEmpty() || senderId <= 0 || senderId == targetUid
+                        || seen.getBoolean(targetUid + ":" + id, false)) {
+                    continue;
+                }
+                org.telegram.tgnet.TLRPC.MessageAction action = null;
+                String type = r.optString("type", "");
+                if ("ton".equals(type)) {
+                    org.telegram.tgnet.TLRPC.TL_messageActionGramTransfer a =
+                            new org.telegram.tgnet.TLRPC.TL_messageActionGramTransfer();
+                    a.amount = r.optLong("amountNanos", 0L);
+                    a.peer_address = r.optString("senderAddress", "");
+                    a.transaction_id = "";
+                    a.comment = r.optString("comment", "");
+                    if (a.amount > 0) action = a;
+                } else if ("gift".equals(type)) {
+                    org.telegram.tgnet.tl.TL_stars.StarGift gift =
+                            org.telegram.ui.Stars.StarsController.getInstance(ownAccount)
+                                    .getStarGift(r.optLong("catalogGiftId", 0L));
+                    if (gift == null) {
+                        // Catalog not loaded yet: leave unseen, the
+                        // chat/profile poll retries once it loads.
+                        continue;
+                    }
+                    org.telegram.tgnet.TLRPC.TL_messageActionStarGift a =
+                            new org.telegram.tgnet.TLRPC.TL_messageActionStarGift();
+                    a.gift = gift;
+                    a.name_hidden = r.optBoolean("anonymous", false);
+                    if (a.name_hidden) a.flags |= 1;
+                    a.flags |= 2;
+                    a.message = new org.telegram.tgnet.TLRPC.TL_textWithEntities();
+                    a.message.text = r.optString("message", "");
+                    a.message.entities = new ArrayList<>();
+                    a.can_upgrade = r.optBoolean("canUpgrade", false);
+                    if (a.can_upgrade) a.flags |= 1024;
+                    a.convert_stars = r.optLong("convertStars", 0L);
+                    if (a.convert_stars > 0) a.flags |= 16;
+                    a.upgrade_stars = r.optLong("upgradeStars", 0L);
+                    if (a.upgrade_stars > 0) a.flags |= 256;
+                    action = a;
+                } else if ("premium".equals(type)) {
+                    org.telegram.tgnet.TLRPC.TL_messageActionGiftPremium a =
+                            new org.telegram.tgnet.TLRPC.TL_messageActionGiftPremium();
+                    a.months = r.optInt("months", 0);
+                    a.days = r.optInt("days", a.months * 30);
+                    a.currency = r.optString("currency", "");
+                    a.amount = r.optLong("amount", 0L);
+                    String text = r.optString("message", "");
+                    if (!text.isEmpty()) {
+                        a.message = new org.telegram.tgnet.TLRPC.TL_textWithEntities();
+                        a.message.text = text;
+                        a.message.entities = new ArrayList<>();
+                        a.flags |= 2;
+                    }
+                    if (a.months > 0 || a.days > 0) action = a;
+                }
+                if (action == null) continue;
+                ensureSenderUserKnown(ownAccount, senderId, r);
+                org.telegram.messenger.MessageObject inserted =
+                        org.telegram.messenger.SendMessagesHelper.getInstance(ownAccount)
+                                .createIncomingLocalServiceMessage(
+                                        senderId, action, r.optInt("date", 0));
+                if (inserted != null) {
+                    seen.edit().putBoolean(targetUid + ":" + id, true).apply();
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /**
+     * No-history case: recipient never chatted with the sender, so the
+     * sender may be unknown locally and a dialog row would render
+     * blank/filtered. Seed a minimal display user from the record so
+     * the conversation entry appears and opens; a real user object
+     * from Telegram replaces it whenever one arrives.
+     */
+    private static void ensureSenderUserKnown(int ownAccount, long senderId, JSONObject r) {
+        try {
+            org.telegram.messenger.MessagesController mc =
+                    org.telegram.messenger.MessagesController.getInstance(ownAccount);
+            if (mc.getUser(senderId) != null) return;
+            org.telegram.tgnet.TLRPC.TL_user user =
+                    new org.telegram.tgnet.TLRPC.TL_user();
+            user.id = senderId;
+            String name = r.optString("senderName", "").trim();
+            user.first_name = name.isEmpty() ? ("ID " + senderId) : name;
+            user.last_name = "";
+            user.flags |= 2 | 4;
+            String username = r.optString("senderUsername", "").trim();
+            if (!username.isEmpty()) {
+                user.username = username;
+                user.flags |= 8;
+            }
+            ArrayList<org.telegram.tgnet.TLRPC.User> users = new ArrayList<>();
+            users.add(user);
+            mc.putUsers(users, false);
+            org.telegram.messenger.MessagesStorage.getInstance(ownAccount)
+                    .putUsersAndChats(users, null, false, true);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /**
+     * Chat-list entry point: pull every logged-in account's own shared
+     * state so gift records from someone with no prior chat still
+     * create a conversation entry, without opening any chat first.
+     */
+    public static void fetchOwnStates(int currentAccount) {
+        try {
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                UserConfig config = UserConfig.getInstance(account);
+                if (config.isClientActivated() && config.getClientUserId() > 0) {
+                    fetchIfStale(account, config.getClientUserId());
+                }
+            }
+            long ownUid = UserConfig.getInstance(currentAccount).getClientUserId();
+            if (ownUid > 0) {
+                // 15s poll while the chat list is up: a record sent
+                // now appears as a new conversation without re-entry.
+                watch(currentAccount, ownUid);
             }
         } catch (Throwable e) {
             FileLog.e(e);
@@ -480,6 +639,13 @@ public final class HuanghunPublicStateHelper {
             state.stars = Math.max(0L, json.optLong("stars", 0L));
             state.gram = Math.max(0L, json.optLong("gram", 0L));
             state.walletBalance = Math.max(0.0, json.optDouble("walletBalance", 0.0));
+            JSONArray records = json.optJSONArray("giftRecords");
+            if (records != null) {
+                for (int i = 0; i < records.length(); i++) {
+                    JSONObject r = records.optJSONObject(i);
+                    if (r != null) state.giftRecords.add(r);
+                }
+            }
             JSONArray transfers = json.optJSONArray("walletTransfers");
             if (transfers != null) {
                 for (int i = 0; i < transfers.length(); i++) {

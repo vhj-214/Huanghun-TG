@@ -1947,6 +1947,110 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         objects.add(object);
         getMessagesController().updateInterfaceWithMessages(dialogId, objects, 0);
         getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+        publishGiftRecord(dialogId, action, message);
+        return object;
+    }
+
+    /**
+     * Mirrors an outgoing local TON/gift/Premium chat card into the
+     * recipient's shared state, so the recipient's Huanghun client can
+     * insert the matching incoming record in the same chat. Without
+     * this only the sender ever saw the record.
+     */
+    private void publishGiftRecord(long dialogId, TLRPC.MessageAction action,
+                                   TLRPC.TL_messageService message) {
+        try {
+            long selfId = getUserConfig().getClientUserId();
+            if (dialogId <= 0 || dialogId == selfId || selfId <= 0) return;
+            JSONObject record = new JSONObject();
+            record.put("id", selfId + ":" + message.random_id);
+            record.put("senderId", selfId);
+            record.put("date", message.date);
+            // Recipient may never have chatted with the sender, so their
+            // client may not know this user at all; carry display
+            // identity so it can create the conversation entry.
+            TLRPC.User self = getMessagesController().getUser(selfId);
+            record.put("senderName", self == null ? "" : UserObject.getUserName(self));
+            record.put("senderUsername",
+                    self == null || self.username == null ? "" : self.username);
+            if (action instanceof TLRPC.TL_messageActionGramTransfer) {
+                TLRPC.TL_messageActionGramTransfer a =
+                        (TLRPC.TL_messageActionGramTransfer) action;
+                record.put("type", "ton");
+                record.put("amountNanos", a.amount);
+                record.put("comment", a.comment == null ? "" : a.comment);
+                record.put("senderAddress",
+                        org.telegram.ui.Wallet.WalletLocalLedger
+                                .localAddressForUser(currentAccount, selfId));
+            } else if (action instanceof TLRPC.TL_messageActionStarGift) {
+                TLRPC.TL_messageActionStarGift a =
+                        (TLRPC.TL_messageActionStarGift) action;
+                if (a.gift == null) return;
+                record.put("type", "gift");
+                record.put("catalogGiftId",
+                        a.gift.gift_id != 0 ? a.gift.gift_id : a.gift.id);
+                record.put("giftTitle", a.gift.title == null ? "" : a.gift.title);
+                record.put("anonymous", a.name_hidden);
+                record.put("canUpgrade", a.can_upgrade);
+                record.put("convertStars", a.convert_stars);
+                record.put("upgradeStars", a.upgrade_stars);
+                record.put("message", a.message == null || a.message.text == null
+                        ? "" : a.message.text);
+            } else if (action instanceof TLRPC.TL_messageActionGiftPremium
+                    || action instanceof TLRPC.TL_messageActionGiftCode) {
+                record.put("type", "premium");
+                record.put("months", action.months);
+                record.put("days", action.days);
+                record.put("currency", action.currency == null ? "" : action.currency);
+                record.put("amount", action.amount);
+                TLRPC.TL_textWithEntities text = action instanceof TLRPC.TL_messageActionGiftPremium
+                        ? ((TLRPC.TL_messageActionGiftPremium) action).message
+                        : ((TLRPC.TL_messageActionGiftCode) action).message;
+                record.put("message", text == null || text.text == null ? "" : text.text);
+            } else {
+                return;
+            }
+            tw.nekomimi.nekogram.helpers.CloudSettingsHelper
+                    .publishGiftRecordImmediately(currentAccount, dialogId, record);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Incoming counterpart of a sender's local gift record, inserted
+     * from shared state: same official service-message shape, stored
+     * locally only, dated at the original send time.
+     */
+    public MessageObject createIncomingLocalServiceMessage(long senderId,
+            TLRPC.MessageAction action, int date) {
+        if (senderId <= 0 || action == null) return null;
+        if ((action instanceof TLRPC.TL_messageActionGiftPremium
+                || action instanceof TLRPC.TL_messageActionGiftCode)
+                && action.months > 0 && action.days <= 0) {
+            action.days = action.months * 30;
+        }
+        TLRPC.TL_messageService message = new TLRPC.TL_messageService();
+        message.local_id = message.id = getUserConfig().getNewMessageId();
+        message.random_id = Utilities.random.nextLong();
+        message.dialog_id = senderId;
+        message.out = false;
+        message.unread = true;
+        message.from_id = MessagesController.getInstance(currentAccount).getPeer(senderId);
+        message.flags |= 256;
+        message.peer_id = MessagesController.getInstance(currentAccount)
+                .getPeer(getUserConfig().getClientUserId());
+        message.date = date > 0 ? date : getConnectionsManager().getCurrentTime();
+        message.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
+        message.action = action;
+        getUserConfig().saveConfig(false);
+        MessageObject object = new MessageObject(currentAccount, message, false, true);
+        ArrayList<TLRPC.Message> messages = new ArrayList<>();
+        messages.add(message);
+        getMessagesStorage().putMessages(messages, false, true, false, 0, 0, 0);
+        ArrayList<MessageObject> objects = new ArrayList<>();
+        objects.add(object);
+        getMessagesController().updateInterfaceWithMessages(senderId, objects, 0);
+        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
         return object;
     }
 

@@ -32389,6 +32389,12 @@ public class ChatActivity extends BaseFragment implements
         if (dialog_id > 0) {
             tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.fetchNow(currentAccount, dialog_id);
             tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.watch(currentAccount, dialog_id);
+            // Own shared state holds incoming gift records merged by
+            // senders; pull it so their cards appear in this chat.
+            long ownUid = getUserConfig().getClientUserId();
+            if (ownUid > 0 && ownUid != dialog_id) {
+                tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper.fetchNow(currentAccount, ownUid);
+            }
         }
         cachedIsGestureNavigation = AndroidUtil.isGestureNavigation(getContext());
         checkShowBlur(false);

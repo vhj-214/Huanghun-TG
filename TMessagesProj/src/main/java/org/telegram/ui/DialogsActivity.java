@@ -7723,6 +7723,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (!onlySelect) {
+            // Incoming Huanghun gift records live in own shared state;
+            // pull on the chat list so a sender with no prior chat
+            // still gets a conversation entry here.
+            tw.nekomimi.nekogram.helpers.HuanghunPublicStateHelper
+                    .fetchOwnStates(currentAccount);
+        }
         dialogsDynamicVideoWallpaperPaused = false;
         if (dialogsDynamicVideoWallpaperPlayer != null && !dialogsDynamicVideoWallpaperPlayer.isReleased()) {
             dialogsDynamicVideoWallpaperPlayer.resume();

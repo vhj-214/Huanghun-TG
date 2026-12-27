@@ -681,6 +681,21 @@ public class CloudSettingsHelper {
         } catch (Throwable e) { FileLog.e(e); }
     }
 
+    /** Gift record (TON/gift/premium chat card): merge into recipient
+     *  state right away so their chat shows the same record. */
+    public static void publishGiftRecordImmediately(int account, long recipientId,
+                                                    JSONObject record) {
+        if (recipientId <= 0 || record == null) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("giftRecord", record);
+            CloudStorageHelper.getInstance(account).mergePublicState(recipientId, body,
+                    (res, error) -> {
+                        if (error != null) FileLog.e("gift record merge failed: " + error);
+                    });
+        } catch (Throwable e) { FileLog.e(e); }
+    }
+
     /** Premium gifted: publish into recipient state right away. */
     public static void publishPremiumGiftImmediately(int account, long recipientId,
                                                      long untilMs) {
