@@ -173,6 +173,10 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
     private int blockBlacklistRow = -1;
     private int blockBoxRow = -1;
     private int blockCategoryRow = -1;
+    private int blockCategoryPresetRow = -1;
+    private final int[] blockCategoryRows = new int[HuanghunBlockHelper.CATEGORIES.size()];
+    // Display order by harm: fraud/gambling/porn first, then monetised spam.
+    private static final int[] BLOCK_CATEGORY_ORDER = {2, 0, 1, 3, 5, 4, 6};
     private int blockHiddenDialogsRow = -1;
     private int blockImportExportRow = -1;
     private int blockNoticeRow = -1;
@@ -279,6 +283,10 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         blockWhitelistContactsRow = addExtensionRow(Section.BLOCK, 65);
         blockMutualGroupMessagesRow = addExtensionRow(Section.BLOCK, 64);
         blockCategoryHeaderRow = addExtensionRow(Section.BLOCK, 75);
+        blockCategoryPresetRow = addExtensionRow(Section.BLOCK, 85);
+        for (int i = 0; i < BLOCK_CATEGORY_ORDER.length; i++) {
+            blockCategoryRows[BLOCK_CATEGORY_ORDER[i]] = addExtensionRow(Section.BLOCK, 86 + i);
+        }
         blockCategoryRow = addExtensionRow(Section.BLOCK, 76);
         blockKeywordHeaderRow = addExtensionRow(Section.BLOCK, 66);
         blockDispositionRow = addExtensionRow(Section.BLOCK, 70);
@@ -608,6 +616,22 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         }
         if (position == blockBoxRow) {
             showBlockBoxDialog();
+            return;
+        }
+        if (position == blockCategoryPresetRow) {
+            showBlockCategoryPresetDialog();
+            return;
+        }
+        int categoryIndex = blockCategoryIndexForRow(position);
+        if (categoryIndex >= 0) {
+            HuanghunBlockHelper.Category category = HuanghunBlockHelper.CATEGORIES.get(categoryIndex);
+            boolean enabled = !HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id);
+            HuanghunBlockHelper.setCategoryEnabled(currentAccount, category.id, enabled);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(enabled);
+            notifyExistingRow(blockCategoryPresetRow);
+            notifyExistingRow(blockCategoryRow);
+        notifyExistingRow(blockCategoryPresetRow);
+        for (int row : blockCategoryRows) notifyExistingRow(row);
             return;
         }
         if (position == blockCategoryRow) {
@@ -1424,19 +1448,51 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         });
     }
 
+    private int blockCategoryIndexForRow(int position) {
+        if (position < 0) return -1;
+        for (int i = 0; i < blockCategoryRows.length; i++) {
+            if (blockCategoryRows[i] == position) return i;
+        }
+        return -1;
+    }
+
+    private String blockCategoryPresetSummary() {
+        int enabled = 0;
+        for (HuanghunBlockHelper.Category category : HuanghunBlockHelper.CATEGORIES) {
+            if (HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id)) enabled++;
+        }
+        if (enabled == 0) return "全部关闭";
+        if (enabled == HuanghunBlockHelper.CATEGORIES.size()) return "严格 · 全部开启";
+        boolean recommended = enabled == 2
+                && HuanghunBlockHelper.isCategoryEnabled(currentAccount, "gambling")
+                && HuanghunBlockHelper.isCategoryEnabled(currentAccount, "fraud");
+        return recommended ? "推荐 · 赌博+诈骗" : "自定义 · 已开 " + enabled + "/" + HuanghunBlockHelper.CATEGORIES.size();
+    }
+
+    private void showBlockCategoryPresetDialog() {
+        showBlockItems("分类预设（当前：" + blockCategoryPresetSummary() + "）", new String[]{
+                "推荐：只开赌博、诈骗（误伤最少）",
+                "严格：全部 7 类开启",
+                "全部关闭（只保留黑名单）"
+        }, which -> {
+            HuanghunBlockHelper.applyCategoryPreset(currentAccount, which);
+            notifyBlockRows();
+        });
+    }
+
     private void showBlockCategoryDialog() {
         String[] items = new String[HuanghunBlockHelper.CATEGORIES.size()];
         for (int i = 0; i < items.length; i++) {
-            HuanghunBlockHelper.Category category = HuanghunBlockHelper.CATEGORIES.get(i);
+            HuanghunBlockHelper.Category category = HuanghunBlockHelper.CATEGORIES.get(BLOCK_CATEGORY_ORDER[i]);
             int words = HuanghunBlockHelper.parseWordLines(
                     HuanghunBlockHelper.getCategoryWords(currentAccount, category.id)).size();
             int disposition = HuanghunBlockHelper.getCategoryDisposition(currentAccount, category.id);
-            items[i] = category.name + "：" + (HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id) ? "开" : "关")
+            items[i] = (HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id) ? "● " : "○ ") + category.name
                     + " · " + words + " 词 · 处置 " + (disposition < 0 ? "跟随全局"
                     : HuanghunBlockHelper.dispositionName(disposition));
         }
-        showBlockItems("分类规则（默认只开赌博、诈骗；群本身命中才整群隐藏，单个引流者只屏蔽人）", items, which -> {
-            HuanghunBlockHelper.Category category = HuanghunBlockHelper.CATEGORIES.get(which);
+        showBlockItems("词表与单类处置（开关在上一页直接点）", items, which -> {
+            HuanghunBlockHelper.Category category = HuanghunBlockHelper.CATEGORIES.get(BLOCK_CATEGORY_ORDER[which]);
             boolean enabled = HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id);
             showBlockItems(category.name + "分类", new String[]{
                     enabled ? "关闭该分类" : "开启该分类",
@@ -1987,7 +2043,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                         : (position == blockListHeaderRow
                         ? "④ 名单（白名单优先）"
                         : (position == blockCategoryHeaderRow
-                        ? "② 分类规则（专门词库）"
+                        ? "② 分类规则（点开关即生效）"
                         : (position == blockDataHeaderRow
                         ? "⑥ 数据导入导出"
                         : (position == comebackHeaderRow
@@ -2078,13 +2134,10 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                     cell.setTextAndValue("本地黑名单", HuanghunBlockHelper.getBlacklist(currentAccount).size() + " 人（按账号隔离）", true);
                 } else if (position == blockBoxRow) {
                     cell.setTextAndValue("屏蔽箱", HuanghunBlockHelper.getRecords(currentAccount).size() + " 条命中记录", true);
+                } else if (position == blockCategoryPresetRow) {
+                    cell.setTextAndValue("分类预设", blockCategoryPresetSummary(), true);
                 } else if (position == blockCategoryRow) {
-                    int enabled = 0;
-                    for (HuanghunBlockHelper.Category category : HuanghunBlockHelper.CATEGORIES) {
-                        if (HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id)) enabled++;
-                    }
-                    java.util.List<String> enabledNames = HuanghunBlockHelper.enabledCategoryNames(currentAccount);
-                    cell.setTextAndValue("分类规则", enabled == 0 ? "全部关闭" : "已开启 " + enabled + "/" + HuanghunBlockHelper.CATEGORIES.size() + " 类：" + String.join("、", enabledNames), true);
+                    cell.setTextAndValue("词表与单类处置", "编辑词、单独设处置", true);
                 } else if (position == blockHiddenDialogsRow) {
                     cell.setTextAndValue("已隐藏群/频道", HuanghunBlockHelper.getHiddenDialogs(currentAccount).size() + " 个，可恢复/加白", true);
                 } else if (position == blockImportExportRow) {
@@ -2118,6 +2171,14 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                     cell.setTextAndCheck("长方形视频", NekoConfig.huanghunBuiltinRectangleVideo.Bool(), true);
                 } else if (position == videoToGifRow) {
                     cell.setTextAndCheck("视频转 GIF（无声）", NekoConfig.huanghunVideoToGif.Bool(), true);
+                } else if (blockCategoryIndexForRow(position) >= 0) {
+                    HuanghunBlockHelper.Category category = HuanghunBlockHelper.CATEGORIES.get(blockCategoryIndexForRow(position));
+                    int words = HuanghunBlockHelper.parseWordLines(
+                            HuanghunBlockHelper.getCategoryWords(currentAccount, category.id)).size();
+                    int disposition = HuanghunBlockHelper.getCategoryDisposition(currentAccount, category.id);
+                    cell.setTextAndCheck(category.name + "（" + words + " 词"
+                            + (disposition < 0 ? "" : " · " + HuanghunBlockHelper.dispositionName(disposition)) + "）",
+                            HuanghunBlockHelper.isCategoryEnabled(currentAccount, category.id), true);
                 } else if (position == blockMasterRow) {
                     cell.setTextAndCheck("消息屏蔽（总开关）", HuanghunBlockHelper.isMasterEnabled(currentAccount), true);
                 } else if (position == blockWhitelistContactsRow) {
@@ -2147,7 +2208,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             if (position == comebackHeaderRow || position == specialAttentionHeaderRow || position == signInHeaderRow || position == activeHeaderRow || position == localHeaderRow || position == videoHeaderRow || position == cleanupHeaderRow || position == privacyHeaderRow || position == blockHeaderRow || position == blockBasicHeaderRow || position == blockKeywordHeaderRow || position == blockListHeaderRow || position == blockCategoryHeaderRow || position == blockDataHeaderRow || position == blockBoxHeaderRow) {
                 return TYPE_HEADER;
             }
-            if (position == specialAttentionEnabledRow || position == signInEnabledRow || position == activeEnabledRow || position == localEditMessageRow || position == localEditTimeRow || position == localEditAvatarRow || position == localEditBioRow || position == builtinCameraRow || position == builtinVideoSoundRow || position == builtinRoundVideoRow || position == builtinSquareVideoRow || position == builtinRectangleVideoRow || position == videoToGifRow || position == blockMasterRow || position == blockMutualGroupMessagesRow || position == blockWhitelistContactsRow) {
+            if (position == specialAttentionEnabledRow || position == signInEnabledRow || position == activeEnabledRow || position == localEditMessageRow || position == localEditTimeRow || position == localEditAvatarRow || position == localEditBioRow || position == builtinCameraRow || position == builtinVideoSoundRow || position == builtinRoundVideoRow || position == builtinSquareVideoRow || position == builtinRectangleVideoRow || position == videoToGifRow || position == blockMasterRow || position == blockMutualGroupMessagesRow || position == blockWhitelistContactsRow || blockCategoryIndexForRow(position) >= 0) {
                 return TYPE_CHECK;
             }
             if (position == comebackNoticeRow || position == specialAttentionNoticeRow || position == signInNoticeRow || position == activeNoticeRow || position == localNoticeRow || position == videoNoticeRow || position == cleanupNoticeRow || position == privacyNoticeRow || position == blockNoticeRow) {

@@ -611,6 +611,19 @@ public final class HuanghunBlockHelper {
     }
 
     /** -1 means follow the global disposition. */
+    /** 0=recommended (gambling+fraud), 1=strict (all), 2=off. One save. */
+    public static void applyCategoryPreset(int account, int preset) {
+        State state = state(account);
+        synchronized (state) {
+            for (Category category : CATEGORIES) {
+                categoryState(state, category.id).enabled = preset == 1
+                        || (preset == 0 && ("gambling".equals(category.id) || "fraud".equals(category.id)));
+            }
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
     public static int getCategoryDisposition(int account, String categoryId) {
         State state = state(account);
         synchronized (state) {
@@ -1020,9 +1033,14 @@ public final class HuanghunBlockHelper {
             return false;
         }
         String lowerText = text.toLowerCase(Locale.ROOT);
-        for (String lowerWord : excludeWords.lower) {
-            if (!lowerWord.isEmpty() && lowerText.contains(lowerWord)) {
+        String normalizedText = null;
+        for (int i = 0; i < excludeWords.lower.length; i++) {
+            if (!excludeWords.lower[i].isEmpty() && lowerText.contains(excludeWords.lower[i])) {
                 return true;
+            }
+            if (!excludeWords.normalized[i].isEmpty()) {
+                if (normalizedText == null) normalizedText = normalizeForMatch(text);
+                if (normalizedText.contains(excludeWords.normalized[i])) return true;
             }
         }
         return false;
@@ -1095,23 +1113,26 @@ public final class HuanghunBlockHelper {
         if (isExcluded(snapshot.excludeWords, text)) {
             return null;
         }
-        // Category rules are the only word rules (custom keyword
-        // management was removed). First enabled category that hits wins.
+        // Category rules are the only word rules. When several categories
+        // hit, the strongest disposition wins (a fraud hit must not be
+        // downgraded by an earlier ads hit); ties go to the longest,
+        // most specific keyword.
+        Hit best = null;
         for (int i = 0; i < snapshot.categoryIndexes.length; i++) {
-            Category category = CATEGORIES.get(snapshot.categoryIndexes[i]);
-            // Category words always use contains matching; the global mode
-            // (exact/regex) applies to the custom keyword list.
             String keyword = matchCompiled(text, snapshot.categoryWords[i]);
-            if (keyword != null) {
-                Hit hit = new Hit();
-                hit.categoryId = category.id;
-                hit.categoryName = category.name;
-                hit.keyword = keyword;
-                hit.disposition = snapshot.categoryDispositions[i];
-                return hit;
+            if (keyword == null) continue;
+            int disposition = snapshot.categoryDispositions[i];
+            if (best == null || disposition > best.disposition
+                    || (disposition == best.disposition && keyword.length() > best.keyword.length())) {
+                Category category = CATEGORIES.get(snapshot.categoryIndexes[i]);
+                best = new Hit();
+                best.categoryId = category.id;
+                best.categoryName = category.name;
+                best.keyword = keyword;
+                best.disposition = disposition;
             }
         }
-        return null;
+        return best;
     }
 
     // ------------------------------------------------------------ verdicts

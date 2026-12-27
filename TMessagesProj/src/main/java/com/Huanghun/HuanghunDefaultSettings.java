@@ -19,13 +19,15 @@ import xyz.nextalone.nagram.NaConfig;
 /**
  * Huanghun plugin preset defaults, written directly in code.
  * No bundled/cloud backup data is read: every plugin feature that should be
- * on is switched on here, once per preset version and on explicit reset.
- * Later user edits are preserved until the next preset version / reset.
+ * on is switched on here. The preset is also the code-level default of
+ * every ConfigItem (see fixedDefaultValue), so a fresh install, an app
+ * clone (separate data dir) and a settings reset all start from exactly
+ * the same values with no marker or backup data involved.
  */
 public final class HuanghunDefaultSettings {
     private static final String PREFS_NAME = "huanghun_bootstrap";
     private static final String KEY_APPLIED = "builtin_default_settings_v1_applied";
-    private static final String KEY_PRESET_V2_APPLIED = "huanghun_plugin_preset_v2_applied";
+    private static final String KEY_PRESET_V2_APPLIED = "huanghun_plugin_preset_v3_applied";
     private static final String KEY_PRESET_PENDING = "huanghun_plugin_preset_pending";
     private static final String KEY_DEFAULT_LANGUAGE_APPLIED = "official_zh_hans_language_applied";
     private static final String KEY_CHINESE_PREFERENCE_SEEDED = "official_zh_hans_preference_seeded_v2";
@@ -46,7 +48,9 @@ public final class HuanghunDefaultSettings {
         boolean pending = readBooleanPreference(bootstrap, KEY_PRESET_PENDING, false);
         boolean presetApplied = readBooleanPreference(bootstrap, KEY_PRESET_V2_APPLIED, false);
         // Fresh install, explicit reset, or the one-time v2 restore for
-        // installs whose preset was lost (reset used to clear the plugin
+        // installs whose preset diverged (app clones start from a separate
+        // data dir and an old cloud backup could overwrite the preset;
+        // reset used to clear the plugin
         // prefs but never re-applied the preset, and upgrades were skipped
         // by the old fresh-install-only gate).
         if (!pending && presetApplied) {
@@ -98,6 +102,7 @@ public final class HuanghunDefaultSettings {
         }
         // Explicit Huanghun defaults, fully user-editable afterwards.
         NekoConfig.customSavePath.setConfigString(CUSTOM_SAVE_PATH);
+        NaConfig.INSTANCE.getCustomTitle().setConfigString("黄昏");
         NekoConfig.translationProvider.setConfigInt(Translator.providerGoogle);
         NaConfig.INSTANCE.getOutgoingAutoTranslateProvider().setConfigInt(Translator.providerYandex);
         NaConfig.INSTANCE.getSaveToChatSubfolder().setConfigBool(true);
@@ -111,6 +116,45 @@ public final class HuanghunDefaultSettings {
                     .putLong("pending_auto_sync_at", System.currentTimeMillis())
                     .apply();
         }
+    }
+
+    /**
+     * Code-level default for a plugin config item: the preset value.
+     * ConfigItem's constructor routes every declared default through
+     * here, so the preset is fixed in code and identical on every
+     * install / app clone / reset, before any preference is written.
+     * Explicit user edits are stored in preferences and still win.
+     */
+    public static Object fixedDefaultValue(String key, int type, Object declaredDefault) {
+        if (key == null) {
+            return declaredDefault;
+        }
+        switch (key) {
+            case "CustomTitle":
+                return "黄昏";
+            case "customSavePath":
+                return CUSTOM_SAVE_PATH;
+            case "translationProvider":
+                return Translator.providerGoogle;
+            case "OutgoingAutoTranslateProvider":
+                return Translator.providerYandex;
+            default:
+                break;
+        }
+        if (type == ConfigItem.configTypeBool) {
+            Boolean override = presetBoolOverrides().get(key);
+            return override != null ? override : presetBoolForKey(key);
+        }
+        return declaredDefault;
+    }
+
+    /** True for nkmrcfg keys whose value the preset fixes as default. */
+    public static boolean isPresetManagedKey(String key) {
+        return key != null && (presetBoolOverrides().containsKey(key)
+                || "CustomTitle".equals(key) || "customSavePath".equals(key)
+                || "translationProvider".equals(key)
+                || "OutgoingAutoTranslateProvider".equals(key)
+                || "SaveToChatSubfolder".equals(key));
     }
 
     private static void applyPresetItem(ConfigItem item, Map<String, Boolean> overrides) {
@@ -132,7 +176,13 @@ public final class HuanghunDefaultSettings {
         return true;
     }
 
+    private static volatile Map<String, Boolean> presetOverridesCache;
+
     private static Map<String, Boolean> presetBoolOverrides() {
+        Map<String, Boolean> cached = presetOverridesCache;
+        if (cached != null) {
+            return cached;
+        }
         Map<String, Boolean> m = new HashMap<>();
         // Core Huanghun features on.
         m.put("localPremium", true);
@@ -223,6 +273,7 @@ public final class HuanghunDefaultSettings {
         m.put("UsePersianCalendar", false);
         m.put("DisplayPersianCalendarByLatin", false);
         m.put("EmojiUseDefault", false);
+        presetOverridesCache = m;
         return m;
     }
 
@@ -244,6 +295,7 @@ public final class HuanghunDefaultSettings {
             String current = NekoConfig.customSavePath.String();
             if ("Nagram".equals(current) || "黄昏".equals(current)) {
                 NekoConfig.customSavePath.setConfigString(CUSTOM_SAVE_PATH);
+        NaConfig.INSTANCE.getCustomTitle().setConfigString("黄昏");
             }
             if (!bootstrap.edit().putBoolean(KEY_CUSTOM_SAVE_PATH_MIGRATED, true).commit()) {
                 throw new IllegalStateException("Unable to save custom-save-path migration marker");

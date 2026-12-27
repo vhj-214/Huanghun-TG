@@ -457,7 +457,33 @@ public final class SettingsBackupHelper {
                 "localProfileBio_"
         };
 
+        // The Huanghun preset is fixed as the code default. A cloud/file
+        // backup must not overwrite it on a fresh install or app clone
+        // (that is how clones diverged: an old backup restored e.g.
+        // CustomTitle=Nagram X over the preset). Remember which plugin
+        // keys were explicitly set locally before the import; afterwards
+        // drop preset-managed keys the backup introduced, so they fall
+        // back to the fixed code defaults. Local explicit edits stay.
+        java.util.Set<String> explicitPluginKeys = new HashSet<>(
+                ApplicationLoader.applicationContext
+                        .getSharedPreferences("nkmrcfg", Activity.MODE_PRIVATE)
+                        .getAll().keySet());
         importGlobalPreferences(backup.getAsJsonObject("globalPreferences"), configTypes, preservePrefixes);
+        SharedPreferences pluginPrefs = ApplicationLoader.applicationContext
+                .getSharedPreferences("nkmrcfg", Activity.MODE_PRIVATE);
+        SharedPreferences.Editor presetEditor = pluginPrefs.edit();
+        boolean presetTrimmed = false;
+        for (String key : pluginPrefs.getAll().keySet()) {
+            if (explicitPluginKeys.contains(key)) continue;
+            Integer type = configTypes.get(key);
+            boolean presetManaged = com.Huanghun.HuanghunDefaultSettings.isPresetManagedKey(key)
+                    || (type != null && type == ConfigItem.configTypeBool);
+            if (presetManaged) {
+                presetEditor.remove(key);
+                presetTrimmed = true;
+            }
+        }
+        if (presetTrimmed) presetEditor.commit();
         String report = importAccountPreferences(backup.getAsJsonObject("accountsByTelegramId"));
         PushListenerController.reconcilePushRegistration();
         HuanghunSignInScheduler.scheduleAll();

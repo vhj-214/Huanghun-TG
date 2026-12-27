@@ -12,6 +12,8 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import com.Huanghun.HuanghunDefaultSettings;
+
 import tw.nekomimi.nekogram.NekoConfig;
 
 @SuppressWarnings({"unchecked", "unused"})
@@ -34,8 +36,10 @@ public class ConfigItem {
     public ConfigItem(String key, int type, Object defaultValue) {
         this.key = key;
         this.type = type;
-        this.defaultValue = defaultValue;
-        this.value = defaultValue;
+        // Huanghun preset is fixed as the code default: every install,
+        // app clone and reset starts from the same preset values.
+        this.defaultValue = HuanghunDefaultSettings.fixedDefaultValue(key, type, defaultValue);
+        this.value = this.defaultValue;
     }
 
     public String getKey() {
