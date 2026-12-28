@@ -63,6 +63,7 @@ import java.math.BigDecimal;
 public class ProfileWalletCardDialog extends Dialog {
     private final BaseFragment fragment;
     private final ProfileBalanceView anchor;
+    private final TLRPC.User user;
     private final TL_wallet.card profileCard;
     private final boolean showSendMoney;
     private final boolean showHowItWorks;
@@ -97,6 +98,7 @@ public class ProfileWalletCardDialog extends Dialog {
         super(fragment.getParentActivity(), R.style.TransparentDialog);
         this.fragment = fragment;
         this.anchor = anchor;
+        this.user = user;
         this.profileCard = profileCard;
         isSelf = user != null && user.id == UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId();
         showSendMoney = user != null && !isSelf && MessagesController.getInstance(fragment.getCurrentAccount()).config.walletAvailable.get();
@@ -218,7 +220,7 @@ public class ProfileWalletCardDialog extends Dialog {
                 WalletActivity.openWalletQRAlert(getContext(), fragment.getCurrentAccount(), fragment.getResourceProvider());
             } else if (!TextUtils.isEmpty(profileCard.address)) {
                 WalletActivity.openWalletQRAlert(getContext(), fragment.getCurrentAccount(), profileCard.address, false, !showSendMoney ? null : () -> {
-                    afterDismiss = () -> fragment.presentFragment(new WalletSendEnterAmount(fragment.getCurrentAccount(), profileCard.address));
+                    afterDismiss = this::showSendChoice;
                     dismiss();
                 }, fragment.getResourceProvider());
             }
@@ -264,7 +266,7 @@ public class ProfileWalletCardDialog extends Dialog {
                 afterDismiss = () -> WalletActivity.openWalletHowItWorksAlert(fragment.getContext(), fragment.getResourceProvider());
             } else {
                 if (!showSendMoney || TextUtils.isEmpty(profileCard.address)) return;
-                afterDismiss = () -> fragment.presentFragment(new WalletSendEnterAmount(fragment.getCurrentAccount(), profileCard.address));
+                afterDismiss = this::showSendChoice;
             }
             dismiss();
         });
@@ -292,6 +294,25 @@ public class ProfileWalletCardDialog extends Dialog {
         }
         publicNote.setVisibility(user != null ? View.VISIBLE : View.GONE);
         root.addView(publicNote, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+    }
+
+    /**
+     * Ask official vs local before entering the send screen, like the
+     * profile menu's send-money entry. Jumping straight into the official
+     * page left purely local balances at "insufficient funds" (official
+     * balance 0); the local page reads the merged chain + local-ledger
+     * balance and credits the recipient through shared state.
+     */
+    private void showSendChoice() {
+        if (fragment.getParentActivity() == null) return;
+        WalletActivity.showSendChoiceSheet(fragment.getContext(), fragment.getResourceProvider(),
+                () -> fragment.presentFragment(
+                        new WalletSendEnterAmount(fragment.getCurrentAccount(), profileCard.address)),
+                () -> fragment.presentFragment(user != null
+                        ? new WalletSendEnterAmount(fragment.getCurrentAccount(), user)
+                                .setLocalMode(true).setAllowOpenChat()
+                        : new WalletSendEnterAmount(fragment.getCurrentAccount(), profileCard.address)
+                                .setLocalMode(true).setAllowOpenChat()));
     }
 
     /** Picks black or white note text by the brightness of the blur under it. */

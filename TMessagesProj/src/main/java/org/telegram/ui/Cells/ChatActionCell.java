@@ -1920,6 +1920,14 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             }
         }
         int width = Math.max(dp(30), MeasureSpec.getSize(widthMeasureSpec));
+        if (isButtonLayout(messageObject) && giftRectSize > width - dp(16)) {
+            // Card size derives from the display, not this cell: in a
+            // narrower host (floating window / split) the background was
+            // centered on the cell while the content centered on the
+            // display-derived card, shifting it off the card.
+            giftRectSize = Math.max(dp(120), width - dp(16));
+            stickerSize = Math.max(0, giftRectSize - dp(106));
+        }
         if (previousWidth != width) {
             wasLayout = true;
             previousWidth = width;
@@ -2222,9 +2230,15 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                     }
                 } else {
                     text = AnimatedEmojiSpan.cloneSpans(messageObject.messageText);
+                    if (text == null) {
+                        // An action type with no service text (e.g. a TON
+                        // transfer before its text branch existed) must not
+                        // crash the whole chat on open.
+                        text = "";
+                    }
                     if (currentMessageObject.messageOwner != null) {
                         if (currentMessageObject.currentEvent != null || currentMessageObject.messageOwner.action != null) {
-                            boolean d = text.charAt(text.length() - 1) == ':';
+                            boolean d = text.length() > 0 && text.charAt(text.length() - 1) == ':';
                             long date = currentMessageObject.messageOwner.date;
                             SpannableStringBuilder ssb = new SpannableStringBuilder(text);
                             if (d) ssb.delete(text.length() - 1, text.length());
@@ -2911,6 +2925,15 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (getWidth() > 0 && previousWidth != getWidth()) {
+            // Content centers on previousWidth, the card background on
+            // getWidth(): a cell drawn at a new width without a fresh
+            // measure (recycled / resized host) showed the gift content
+            // shifted off its card. Rebuild against the real width.
+            previousWidth = getWidth();
+            buildLayout();
+            invalidatePath = true;
+        }
         canvas.save();
         canvas.translate(sideMenuWidth / 2f, getPaddingTop());
 

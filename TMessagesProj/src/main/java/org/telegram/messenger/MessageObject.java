@@ -5331,6 +5331,29 @@ public class MessageObject {
                         messageText = sb.replace(i, i + 3, price);
                     }
                     messageText = StarsIntroActivity.replaceStars(messageText);
+                } else if (messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer) {
+                    // Missing here, messageText stayed null: ChatActionCell
+                    // dereferenced it while building the layout, crashing on
+                    // opening any chat containing a TON transfer card (and
+                    // the card itself could vanish on bind).
+                    final TLRPC.TL_messageActionGramTransfer action = (TLRPC.TL_messageActionGramTransfer) messageOwner.action;
+                    final TLRPC.User user = messageOwner.peer_id == null ? null
+                            : getUser(users, sUsers, DialogObject.getPeerDialogId(messageOwner.peer_id));
+                    final CharSequence amount = org.telegram.ui.Wallet.GramWallet.formatGramsWithUnit(action.amount);
+                    if (isOut()) {
+                        messageText = replaceWithLink(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.WalletActionSentGrams, amount)), "un1", user);
+                        messageTextShort = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.WalletActionSentGramsShort, amount));
+                    } else if (UserObject.isService(DialogObject.getPeerDialogId(messageOwner.peer_id)) && !TextUtils.isEmpty(action.onramp_provider_name)) {
+                        messageText = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.WalletActionReceivedGramsOnramp, amount,
+                                org.telegram.ui.Wallet.CurrenciesController.capitalizeFirstLetter(action.onramp_provider_name, java.util.Locale.getDefault())));
+                        messageTextShort = messageText;
+                    } else if (UserObject.isService(DialogObject.getPeerDialogId(messageOwner.peer_id))) {
+                        messageText = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.WalletActionReceivedGramsSomeone, amount));
+                        messageTextShort = messageText;
+                    } else {
+                        messageText = replaceWithLink(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.WalletActionReceivedGrams, amount)), "un1", fromObject);
+                        messageTextShort = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.WalletActionReceivedGrams, amount)).toString().replace("un1", "").trim();
+                    }
                 } else if (messageOwner.action instanceof TLRPC.TL_messageActionSuggestBirthday) {
                     if (isOutOwner()) {
                         messageText = getString(R.string.ActionYouSuggestBirthday);

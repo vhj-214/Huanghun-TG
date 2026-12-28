@@ -945,6 +945,14 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
     private boolean inputInCurrency;
 
     public WalletSendEnterAmount(TLRPC.User user) {
+        this(UserConfig.selectedAccount, user);
+    }
+
+    public WalletSendEnterAmount(int account, TLRPC.User user) {
+        // Bind the account before resolving / reading balances: the local
+        // ledger is per-account, so a profile opened under a non-selected
+        // account must not spend (or show) another account's local balance.
+        setCurrentAccount(account);
         this.recipientUser = user;
         this.recipientAddress = null;
 

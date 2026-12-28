@@ -466,7 +466,8 @@ public class WalletActionLayout {
         amountText = new Text(localizedAmount, 16, AndroidUtilities.bold());
 
         final String formattedAddress = WalletCardComponent.formatCardAddress(
-            WalletCardComponent.formatAddress(action.peer_address.toUpperCase(Locale.US))
+            WalletCardComponent.formatAddress(action.peer_address == null ? ""
+                : action.peer_address.toUpperCase(Locale.US))
         );
         addressText = new Text(
             "",

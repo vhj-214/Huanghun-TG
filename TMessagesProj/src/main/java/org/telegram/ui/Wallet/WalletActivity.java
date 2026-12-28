@@ -2385,6 +2385,20 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     /**
+     * Official-vs-local send choice for entries outside the wallet itself
+     * (e.g. the profile balance card): official spends the on-chain balance
+     * only, local spends the merged chain + local-ledger balance, so a user
+     * whose funds are purely local is not stuck at "insufficient funds" on
+     * a zero official balance.
+     */
+    public static void showSendChoiceSheet(Context context, Theme.ResourcesProvider resourcesProvider,
+                                           Runnable official, Runnable local) {
+        showChoiceSheet(context, resourcesProvider,
+                LocaleController.getString(R.string.WalletOfficialSend), official,
+                LocaleController.getString(R.string.WalletLocalSend), local);
+    }
+
+    /**
      * Local top-up: type a TON amount, confirm, and the on-device ledger is
      * credited. Also used from the send screen's insufficient-funds link.
      */
