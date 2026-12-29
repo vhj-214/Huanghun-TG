@@ -45,11 +45,14 @@ public final class WalletLocalLedger {
 
     // In-memory caches: entries()/mergedBalance() are called from wallet,
     // settings and gift surfaces on the main thread; re-parsing up to 200
-    // JSON entries and re-reading prefs per call is avoidable jank. The
-    // caches are keyed by uid and refreshed on every commit.
-    private static long cachedUid;
+    // JSON entries and re-reading prefs per call is avoidable jank. Balance
+    // and entries carry separate uid keys: sharing one key let entries()
+    // for account B re-key account A's cached balance as B's, so B then
+    // read A's balance. Each cache is refreshed on every commit.
+    private static long cachedBalanceUid;
     private static long cachedBalance;
     private static boolean balanceCached;
+    private static long cachedEntriesUid;
     private static ArrayList<Entry> cachedEntries;
 
     private WalletLocalLedger() {}
@@ -58,7 +61,8 @@ public final class WalletLocalLedger {
     public static synchronized void invalidateCache() {
         balanceCached = false;
         cachedEntries = null;
-        cachedUid = 0;
+        cachedBalanceUid = 0;
+        cachedEntriesUid = 0;
         cachedBalance = 0;
     }
 
@@ -108,13 +112,12 @@ public final class WalletLocalLedger {
     public static synchronized long getSignedBalance(int account) {
         long uid = uid(account);
         if (uid == 0) return 0;
-        if (balanceCached && cachedUid == uid) return cachedBalance;
+        if (balanceCached && cachedBalanceUid == uid) return cachedBalance;
         SharedPreferences prefs = prefs();
         if (prefs == null) return 0;
-        cachedUid = uid;
+        cachedBalanceUid = uid;
         cachedBalance = prefs.getLong(uid + "_balance", 0);
         balanceCached = true;
-        cachedEntries = null;
         return cachedBalance;
     }
 
@@ -159,7 +162,10 @@ public final class WalletLocalLedger {
     public static synchronized Entry topUp(int account, long amountNanos) {
         if (amountNanos <= 0) return null;
         long balance = getSignedBalance(account);
-        if (amountNanos > MAX_BALANCE_NANOS - balance) return null;
+        // Written as balance > cap - amount: amount > 0 keeps cap - amount
+        // in range, while cap - balance overflows for a very negative
+        // overlay balance.
+        if (balance > MAX_BALANCE_NANOS - amountNanos) return null;
         Entry entry = new Entry();
         entry.topUp = true;
         entry.kind = KIND_TOP_UP;
@@ -187,6 +193,13 @@ public final class WalletLocalLedger {
     /** Local receive (e.g. an offer accepted with local funds): credits the ledger, history row incoming. */
     public static synchronized Entry credit(int account, long amountNanos, long userId, String name, String comment) {
         if (amountNanos <= 0) return null;
+        long balance = getSignedBalance(account);
+        // Same balance cap as topUp: an unchecked credit (e.g. a merged
+        // transfer amount from shared state) could push the stored
+        // balance past the cap or overflow long into a negative number.
+        // balance > cap - amount cannot overflow for amount > 0, and a
+        // passing credit lands at or below the cap.
+        if (balance > MAX_BALANCE_NANOS - amountNanos) return null;
         Entry entry = new Entry();
         entry.topUp = true;
         entry.kind = KIND_RECEIVE;
@@ -196,8 +209,7 @@ public final class WalletLocalLedger {
         entry.name = name;
         entry.address = userId != 0 ? localAddressForUser(account, userId) : null;
         entry.comment = comment;
-        long balance = getSignedBalance(account) + amountNanos;
-        if (!commit(account, balance, entry)) return null;
+        if (!commit(account, balance + amountNanos, entry)) return null;
         return entry;
     }
 
@@ -251,9 +263,10 @@ public final class WalletLocalLedger {
                 .putString(uid + "_entries", array.toString())
                 .commit();
         if (ok) {
-            cachedUid = uid;
+            cachedBalanceUid = uid;
             cachedBalance = newBalance;
             balanceCached = true;
+            cachedEntriesUid = uid;
             cachedEntries = entries;
         }
         return ok;
@@ -262,13 +275,16 @@ public final class WalletLocalLedger {
     public static synchronized ArrayList<Entry> entries(int account) {
         long uid = uid(account);
         if (uid == 0) return new ArrayList<>();
-        if (cachedEntries != null && cachedUid == uid) {
+        if (cachedEntries != null && cachedEntriesUid == uid) {
             return new ArrayList<>(cachedEntries);
         }
         SharedPreferences prefs = prefs();
         if (prefs == null) return new ArrayList<>();
         ArrayList<Entry> entries = readEntries(prefs, uid);
-        cachedUid = uid;
+        // Only the entries key moves; the balance cache keeps its own
+        // uid, so reading another account's history can never re-key
+        // this account's cached balance onto that account.
+        cachedEntriesUid = uid;
         cachedEntries = entries;
         return new ArrayList<>(entries);
     }

@@ -1188,6 +1188,14 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
                 return;
             }
             queuedTransaction = WalletLocalLedger.toTransaction(entry);
+            // Same immediate publish as the wallet-page local send
+            // (WalletSendEnterAmount.sendLocally): sender balance
+            // republished and recipient credited via merge right away,
+            // keyed by the ledger entry id so the recipient credits it
+            // exactly once. Without this a chat send only dropped the
+            // chat card; the recipient balance never moved.
+            tw.nekomimi.nekogram.helpers.CloudSettingsHelper.publishLocalTransferImmediately(
+                    currentAccount, recipientUser != null ? recipientUser.id : 0, amount, entry.id);
             if (recipientUser != null) {
                 org.telegram.messenger.MessageObject localMessage = SendMessagesHelper.getInstance(currentAccount)
                         .createLocalGramTransfer(recipientUser, recipientAddress, amount, comment);

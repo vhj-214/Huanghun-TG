@@ -132,8 +132,9 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                             : RoundVideoSession.FrameRate.FPS_60)
             );
         } else if (position == ROW_BITRATE) {
-            CharSequence[] labels = new CharSequence[BITRATES.length];
-            for (int i = 0; i < (BITRATES.length - (BuildConfig.DEBUG_PRIVATE_VERSION ? 0 : 1)); i++) {
+            int labelCount = BITRATES.length - (BuildConfig.DEBUG_PRIVATE_VERSION ? 0 : 1);
+            CharSequence[] labels = new CharSequence[labelCount];
+            for (int i = 0; i < labelCount; i++) {
                 labels[i] = formatBitrate(BITRATES[i]);
             }
             showChoice(

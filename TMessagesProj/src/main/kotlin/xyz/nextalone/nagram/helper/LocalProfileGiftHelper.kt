@@ -624,14 +624,46 @@ object LocalProfileGiftHelper {
     }
 
     private fun saveData(userId: Long, data: ArrayList<LocalProfileGiftData>) {
-        dataMap[userId] = ArrayList(data)
+        // Normalize on the way in as well as on load, so a null entry or
+        // null string field can never be persisted again.
+        val normalized = normalizeGiftList(data)
+        dataMap[userId] = normalized
         loadedUsers.add(userId)
-        if (data.isEmpty()) {
+        if (normalized.isEmpty()) {
             NaConfig.getPreferences().edit { remove(KEY_PREFIX + userId) }
         } else {
-            NaConfig.getPreferences().edit { putString(KEY_PREFIX + userId, gson.toJson(data)) }
+            NaConfig.getPreferences().edit { putString(KEY_PREFIX + userId, gson.toJson(normalized)) }
         }
     }
+
+    /**
+     * Gson instantiates [LocalProfileGiftData] reflectively, bypassing the
+     * constructor and its defaults: fields missing from old JSON (or stored
+     * as explicit JSON null) arrive as null despite their non-null Kotlin
+     * types, and a stored array may contain null entries. Drop null
+     * entries and restore every string field to "" before any use.
+     */
+    private fun normalizeGiftList(data: List<LocalProfileGiftData?>?): ArrayList<LocalProfileGiftData> {
+        if (data.isNullOrEmpty()) return arrayListOf()
+        return ArrayList(data.mapNotNull(::normalizeGiftData))
+    }
+
+    private fun normalizeGiftData(data: LocalProfileGiftData?): LocalProfileGiftData? {
+        if (data == null) return null
+        data.title = normalizeGiftString(data.title)
+        data.slug = normalizeGiftString(data.slug)
+        data.senderName = normalizeGiftString(data.senderName)
+        data.modelName = normalizeGiftString(data.modelName)
+        data.patternName = normalizeGiftString(data.patternName)
+        data.backdropName = normalizeGiftString(data.backdropName)
+        data.valueCurrency = normalizeGiftString(data.valueCurrency)
+        data.originalMessage = normalizeGiftString(data.originalMessage)
+        data.patternDocumentData = normalizeGiftString(data.patternDocumentData)
+        data.giftData = normalizeGiftString(data.giftData)
+        return data
+    }
+
+    private fun normalizeGiftString(value: String?): String = value ?: ""
 
     private fun toData(status: TLRPC.TL_emojiStatusCollectible, gift: TL_stars.TL_starGiftUnique?): LocalProfileGiftData {
         return LocalProfileGiftData(
@@ -727,14 +759,14 @@ object LocalProfileGiftHelper {
             if (raw.isNullOrEmpty()) {
                 arrayListOf()
             } else {
-                gson.fromJson<ArrayList<LocalProfileGiftData>>(raw, listType)
-                    ?.let(::ArrayList)
-                    ?: arrayListOf()
+                normalizeGiftList(gson.fromJson<ArrayList<LocalProfileGiftData>>(raw, listType))
             }
         } catch (_: Exception) {
             // Migration from the prior single-object format.
             try {
-                gson.fromJson(raw, LocalProfileGiftData::class.java)?.let { arrayListOf(it) } ?: arrayListOf()
+                normalizeGiftList(
+                    gson.fromJson(raw, LocalProfileGiftData::class.java)?.let { arrayListOf(it) }
+                )
             } catch (_: Exception) {
                 arrayListOf()
             }

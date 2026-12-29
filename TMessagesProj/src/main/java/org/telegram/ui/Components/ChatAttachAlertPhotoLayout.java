@@ -4785,10 +4785,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 if (position <= photosStartRow) {
                     if (!cameraPhotos.isEmpty()) {
                         entry = (MediaController.PhotoEntry) cameraPhotos.get(0);
-                    } else if (selectedAlbumEntry != null && selectedAlbumEntry.photos != null) {
+                    } else if (selectedAlbumEntry != null && selectedAlbumEntry.photos != null && !selectedAlbumEntry.photos.isEmpty()) {
                         entry = selectedAlbumEntry.photos.get(0);
                     }
-                } else if (!selectedAlbumEntry.photos.isEmpty()){
+                } else if (selectedAlbumEntry != null && selectedAlbumEntry.photos != null && !selectedAlbumEntry.photos.isEmpty()) {
                     entry = selectedAlbumEntry.photos.get(selectedAlbumEntry.photos.size() - 1);
                 }
             }
@@ -4804,7 +4804,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
         @Override
         public boolean fastScrollIsVisible(RecyclerListView listView) {
-            return (!cameraPhotos.isEmpty() || selectedAlbumEntry != null && !selectedAlbumEntry.photos.isEmpty()) && parentAlert.pinnedToTop && getTotalItemsCount() > SHOW_FAST_SCROLL_MIN_COUNT;
+            return (!cameraPhotos.isEmpty() || selectedAlbumEntry != null && selectedAlbumEntry.photos != null && !selectedAlbumEntry.photos.isEmpty()) && parentAlert.pinnedToTop && getTotalItemsCount() > SHOW_FAST_SCROLL_MIN_COUNT;
         }
 
         @Override

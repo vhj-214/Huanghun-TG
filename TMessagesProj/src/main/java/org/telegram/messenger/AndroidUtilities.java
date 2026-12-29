@@ -2428,17 +2428,29 @@ public class AndroidUtilities {
     }
 
     public static Typeface getTypeface(String assetPath) {
-        return typefaceCache.computeIfAbsent(assetPath, path -> {
+        if (assetPath == null) {
+            return Typeface.DEFAULT;
+        }
+        synchronized (typefaceCache) {
+            Typeface cached = typefaceCache.get(assetPath);
+            if (cached != null) {
+                return cached;
+            }
             try {
-                if (NekoConfig.typeface.Bool() || NekoConfig.huanghunCustomTypeface.Int() != 0) {
-                    return TypefaceHelper.createTypeface(path);
+                Typeface typeface = NekoConfig.typeface.Bool() || NekoConfig.huanghunCustomTypeface.Int() != 0
+                        ? TypefaceHelper.createTypeface(assetPath)
+                        : TypefaceHelper.createTypefaceFromAsset(assetPath);
+                if (typeface == null) {
+                    // Do not cache the fallback, so a later call can retry loading.
+                    return Typeface.DEFAULT;
                 }
-                return TypefaceHelper.createTypefaceFromAsset(path);
+                typefaceCache.put(assetPath, typeface);
+                return typeface;
             } catch (Exception e) {
                 FileLog.e("Could not get typeface '" + assetPath + "' because " + e.getMessage());
-                return null;
+                return Typeface.DEFAULT;
             }
-        });
+        }
     }
 
     public static boolean isWaitingForSms() {

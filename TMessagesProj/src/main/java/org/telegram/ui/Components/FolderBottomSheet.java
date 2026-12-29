@@ -620,8 +620,11 @@ public class FolderBottomSheet extends BottomSheetWithRecyclerListView {
         recyclerListView.setPadding(dp(6), 0, dp(6), dp(button != null ? 68 : 0));
         recyclerListView.setOnItemClickListener((view, position) -> {
             if (view instanceof GroupCreateUserCell) {
-                int peersPosition = position - 1 - usersStartRow;
-                if (peersPosition < 0 || peersPosition >= peers.size()) {
+                // usersStartRow is the first peer row itself (same offset
+                // onBindViewHolder uses); subtracting one more toggled the
+                // previous peer and made the first/last rows unreachable.
+                int peersPosition = position - usersStartRow;
+                if (peers == null || peersPosition < 0 || peersPosition >= peers.size()) {
                     return;
                 }
                 long did = DialogObject.getPeerDialogId(peers.get(peersPosition));

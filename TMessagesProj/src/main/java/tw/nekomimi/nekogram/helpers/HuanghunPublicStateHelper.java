@@ -227,6 +227,22 @@ public final class HuanghunPublicStateHelper {
         return parts.isEmpty() ? null : String.join(" · ", parts);
     }
 
+    /** True when a state carries no display effect or merged record at all. */
+    private static boolean isEmptyState(State state) {
+        return state == null
+                || (!state.premiumActive
+                && state.gifts.isEmpty()
+                && state.mountedGiftIds.isEmpty()
+                && state.stars == 0
+                && state.gram == 0
+                && state.walletBalance == 0
+                && state.emojiDocumentId == 0
+                && state.businessHours == null
+                && state.businessLocation == null
+                && state.walletTransfers.isEmpty()
+                && state.giftRecords.isEmpty());
+    }
+
     /**
      * Refreshes another user's state when the cache is stale. Safe to
      * call on every profile open: throttled per uid, de-duplicated while
@@ -278,9 +294,32 @@ public final class HuanghunPublicStateHelper {
                 }
                 return;
             }
+            if (stateJson == null || stateJson.length() == 0) {
+                // Empty response (no "state" object server-side): it
+                // carries no information, so it must not overwrite the
+                // cached membership / gifts / balances in memory or on
+                // disk. Clear the throttle like an error so the next
+                // profile/chat open or poll retries.
+                synchronized (HuanghunPublicStateHelper.class) {
+                    LAST_FETCH_MS.remove(targetUid);
+                }
+                return;
+            }
             State state = parse(stateJson);
             if (state == null) {
                 return;
+            }
+            if (isEmptyState(state)) {
+                State cached = getCached(targetUid);
+                if (cached != null && !isEmptyState(cached)) {
+                    // Semantically empty state over a non-empty cache
+                    // is the same wipe in a fuller envelope; keep the
+                    // known effects and retry on the next fetch.
+                    synchronized (HuanghunPublicStateHelper.class) {
+                        LAST_FETCH_MS.remove(targetUid);
+                    }
+                    return;
+                }
             }
             state.fetchedAtMs = System.currentTimeMillis();
             applyWalletTransfers(currentAccount, targetUid, state);
@@ -360,7 +399,11 @@ public final class HuanghunPublicStateHelper {
                         org.telegram.ui.Wallet.WalletLocalLedger.credit(
                                 ownAccount, amount, t.optLong("senderId", 0L), null, null);
                 if (entry != null) {
-                    seen.edit().putBoolean(targetUid + ":" + id, true).apply();
+                    // commit, not apply: the credit is already durable
+                    // in the ledger, so the seen mark must be durable
+                    // too; an async apply lost to process death would
+                    // credit the same transfer again on the next fetch.
+                    seen.edit().putBoolean(targetUid + ":" + id, true).commit();
                     credited = true;
                 }
             }
@@ -498,7 +541,10 @@ public final class HuanghunPublicStateHelper {
                                 .createIncomingLocalServiceMessage(
                                         senderId, action, r.optInt("date", 0));
                 if (inserted != null) {
-                    seen.edit().putBoolean(targetUid + ":" + id, true).apply();
+                    // commit, not apply: the inserted chat record is
+                    // already stored, so its seen mark must survive
+                    // process death or the record is inserted twice.
+                    seen.edit().putBoolean(targetUid + ":" + id, true).commit();
                 }
             }
         } catch (Throwable e) {

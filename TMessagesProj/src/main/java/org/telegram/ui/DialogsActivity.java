@@ -4070,7 +4070,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
 
                     ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
-                    if (!tab.isDefault && (tab.id < 0 || tab.id >= dialogFilters.size())) {
+                    if (tab.id < 0 || tab.id >= dialogFilters.size()) {
+                        // Filters not loaded yet (or shrank): starting the page
+                        // swap here left viewPages/adapter/filter desynced and
+                        // crashed on bind. Stay on the current page instead.
                         return;
                     }
                     viewPages[1].selectedType = tab.id;
@@ -4475,7 +4478,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     HuanghunSpecialAttentionHelper.setMarked(new ArrayList<>(selectedDialogs), !allMarked, currentAccount);
                     hideActionMode(true);
                 } else if (id == remove_from_folder) {
-                    MessagesController.DialogFilter filter = getMessagesController().getDialogFilters().get(viewPages[0].selectedType);
+                    int selectedFilterIndex = viewPages[0].selectedType;
+                    if (selectedFilterIndex < 0 || selectedFilterIndex >= getMessagesController().getDialogFilters().size()) {
+                        return;
+                    }
+                    MessagesController.DialogFilter filter = getMessagesController().getDialogFilters().get(selectedFilterIndex);
                     ArrayList<Long> neverShow = FiltersListBottomSheet.getDialogsCount(DialogsActivity.this, filter, selectedDialogs, false, false);
 
                     int currentCount;
@@ -7463,14 +7470,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         int a = animated && viewPages.length > 1 ? 1 : 0;
         if (viewPages[a].selectedType < 0 || viewPages[a].selectedType >= getMessagesController().getDialogFilters().size()) {
-            return;
+            // Do not silently return: caller may already have made this page
+            // visible, and the swap would promote a stale page. Fall back to
+            // the default filter and resync type/adapter below.
+            viewPages[a].selectedType = 0;
+            if (getMessagesController().getDialogFilters().isEmpty()) {
+                viewPages[a].dialogsType = initialDialogsType;
+                viewPages[a].dialogsAdapter.setDialogsType(viewPages[a].dialogsType);
+                return;
+            }
         }
         MessagesController.DialogFilter filter = getMessagesController().getDialogFilters().get(viewPages[a].selectedType);
         if (filter.isDefault()) {
             viewPages[a].dialogsType = initialDialogsType;
             viewPages[a].listView.updatePullState();
         } else {
-            if (viewPages[a == 0 ? 1 : 0].dialogsType == 7) {
+            if (viewPages.length > 1 && viewPages[a == 0 ? 1 : 0].dialogsType == 7) {
                 viewPages[a].dialogsType = 8;
             } else {
                 viewPages[a].dialogsType = 7;
@@ -7563,10 +7578,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 if (NekoConfig.hideAllTab.Bool() && stableId <= 0) {
+                    // First tab may be the local privacy tab (negative id);
+                    // selectedType must stay a real filter index.
                     id = filterTabsView.getFirstTabId();
+                    if (id < 0 || id >= filters.size()) {
+                        id = 0;
+                        for (int i = 0; i < filters.size(); i++) {
+                            if (!filters.get(i).isDefault()) {
+                                id = i;
+                                break;
+                            }
+                        }
+                    }
                     updateCurrentTab = true;
                     viewPages[0].selectedType = id;
-                    filterTabsView.selectTabWithStableId(filterTabsView.getStableId(0));
+                    filterTabsView.selectTabWithStableId(filterTabsView.getStableId(id));
                 } else if (stableId >= 0) {
                     if (selectWithStableId) {
                         if (!filterTabsView.selectTabWithStableId(stableId)) {
@@ -7594,8 +7620,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 for (int a = 0; a < viewPages.length; a++) {
-                    if (viewPages[a].selectedType >= filters.size() || viewPages[a].selectedType == HUANGHUN_PRIVACY_TAB_ID) {
-                        viewPages[a].selectedType = Math.max(0, filters.size() - 1);
+                    if (viewPages[a].selectedType < 0 || viewPages[a].selectedType >= filters.size()) {
+                        viewPages[a].selectedType = 0;
                     }
                     viewPages[a].listView.setScrollingTouchSlop(RecyclerView.TOUCH_SLOP_PAGING);
                 }
@@ -8654,7 +8680,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     TLRPC.TL_dialogFolder dialogFolder = (TLRPC.TL_dialogFolder) dialog;
                     Bundle args = new Bundle();
-                    args.putInt("folderId", dialogFolder.folder.id);
+                    // folder can be null (archive row restored without it);
+                    // the dialog id still encodes the folder, and the
+                    // archive folder is 1 as a last resort.
+                    int archiveFolderId = dialogFolder.folder != null ? dialogFolder.folder.id : DialogObject.getFolderId(dialog.id);
+                    args.putInt("folderId", archiveFolderId > 0 ? archiveFolderId : 1);
                     if (onlySelect) {
                         args.putBoolean("onlySelect", true);
                         if (arguments != null) {
@@ -11758,7 +11788,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             getMessagesController().loadPinnedDialogs(folderId, 0, null);
         } else if (id == NotificationCenter.chatlistFolderUpdate) {
             int filterId = (int) args[0];
-            for (int i = 0; i < viewPages.length; ++i) {
+            // Observers are registered before createView builds viewPages.
+            for (int i = 0; viewPages != null && i < viewPages.length; ++i) {
                 ViewPage viewPage = viewPages[i];
                 if (viewPage != null && (viewPage.dialogsType == 7 || viewPage.dialogsType == 8)) {
                     MessagesController.DialogFilter filter = getMessagesController().selectedDialogFilter[viewPage.dialogsType - 7];
@@ -11770,9 +11801,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         } else if (id == NotificationCenter.dialogTranslate) {
             long dialogId = (long) args[0];
-            for (int i = 0; i < viewPages.length; ++i) {
+            for (int i = 0; viewPages != null && i < viewPages.length; ++i) {
                 ViewPage viewPage = viewPages[i];
-                if (viewPage.listView != null) {
+                if (viewPage != null && viewPage.listView != null) {
                     for (int j = 0; j < viewPage.listView.getChildCount(); ++j) {
                         View child = viewPage.listView.getChildAt(j);
                         if (child instanceof DialogCell) {

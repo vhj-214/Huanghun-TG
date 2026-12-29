@@ -416,6 +416,13 @@ public final class HuanghunBlockHelper {
             json.put("dialogWhitelist", writeLongSet(state.dialogWhitelist));
             JSONObject categories = new JSONObject();
             for (Map.Entry<String, CategoryState> entry : state.categories.entrySet()) {
+                // Never let a null/unknown category key poison the whole
+                // state save: JSONObject rejects a null name, which would
+                // make every later save fail. Unknown categories are not
+                // part of the persisted schema and are dropped here.
+                if (findCategory(entry.getKey()) == null || entry.getValue() == null) {
+                    continue;
+                }
                 JSONObject item = new JSONObject();
                 item.put("enabled", entry.getValue().enabled);
                 item.put("disposition", entry.getValue().disposition);
@@ -576,6 +583,12 @@ public final class HuanghunBlockHelper {
     }
 
     private static CategoryState categoryState(State state, String categoryId) {
+        if (findCategory(categoryId) == null) {
+            // Unknown/null ids get a transient default only. Inserting
+            // them into state.categories would persist a bogus entry,
+            // and a null key makes JSONObject.put throw on every save.
+            return new CategoryState();
+        }
         CategoryState categoryState = state.categories.get(categoryId);
         if (categoryState == null) {
             categoryState = new CategoryState();
@@ -602,6 +615,9 @@ public final class HuanghunBlockHelper {
     }
 
     public static void setCategoryEnabled(int account, String categoryId, boolean enabled) {
+        if (findCategory(categoryId) == null) {
+            return;
+        }
         State state = state(account);
         synchronized (state) {
             categoryState(state, categoryId).enabled = enabled;
@@ -632,6 +648,9 @@ public final class HuanghunBlockHelper {
     }
 
     public static void setCategoryDisposition(int account, String categoryId, int disposition) {
+        if (findCategory(categoryId) == null) {
+            return;
+        }
         State state = state(account);
         synchronized (state) {
             categoryState(state, categoryId).disposition =
@@ -654,6 +673,9 @@ public final class HuanghunBlockHelper {
     }
 
     public static void setCategoryWords(int account, String categoryId, String words) {
+        if (findCategory(categoryId) == null) {
+            return;
+        }
         State state = state(account);
         synchronized (state) {
             categoryState(state, categoryId).words = words == null ? "" : words.trim();
@@ -663,6 +685,9 @@ public final class HuanghunBlockHelper {
     }
 
     public static void resetCategoryWords(int account, String categoryId) {
+        if (findCategory(categoryId) == null) {
+            return;
+        }
         State state = state(account);
         synchronized (state) {
             categoryState(state, categoryId).words = null;
@@ -768,7 +793,11 @@ public final class HuanghunBlockHelper {
         notifyChanged(account);
     }
 
-    /** Restore a group/channel and whitelist it so auto category hiding never re-applies. */
+    /**
+     * Restore a group/channel and whitelist it: neither the whole dialog
+     * nor individual messages inside it are hidden by this helper again
+     * (keyword hits, local blacklist and official-block mirroring alike).
+     */
     public static void whitelistDialog(int account, long dialogId) {
         if (dialogId == 0) {
             return;
@@ -1098,8 +1127,14 @@ public final class HuanghunBlockHelper {
         if (TextUtils.isEmpty(text)) {
             return null;
         }
+        long dialogId = message.getDialogId();
         synchronized (state) {
             if (senderId > 0 && state.whitelist.contains(senderId)) {
+                return null;
+            }
+            // A whitelisted group/channel also shields its messages from
+            // keyword hits, so no record/disposition is created for them.
+            if (dialogId < 0 && state.dialogWhitelist.contains(dialogId)) {
                 return null;
             }
         }
@@ -1194,24 +1229,31 @@ public final class HuanghunBlockHelper {
             return cached;
         }
         boolean hidden;
+        boolean dialogWhitelisted;
         synchronized (state) {
             boolean whitelisted = senderId > 0 && state.whitelist.contains(senderId);
-            hidden = !whitelisted && (state.blacklist.contains(senderId)
-                    || (dialogId < 0 && state.hiddenDialogs.contains(dialogId)
-                            && !state.dialogWhitelist.contains(dialogId))
+            // Group whitelist wins over every message-level rule below
+            // (local blacklist, official-block mirroring, keyword hit),
+            // not just over whole-dialog hiding. Checked here, on a cache
+            // miss, so cache hits stay lock-free; whitelist changes bump
+            // listVersion in save(), which is part of the cache key.
+            dialogWhitelisted = dialogId < 0 && state.dialogWhitelist.contains(dialogId);
+            hidden = !dialogWhitelisted && !whitelisted && (state.blacklist.contains(senderId)
+                    || (dialogId < 0 && state.hiddenDialogs.contains(dialogId))
                     || (dialogId > 0 && state.blacklist.contains(dialogId)
                             && !state.whitelist.contains(dialogId)));
         }
-        if (!hidden && NekoConfig.huanghunBlockMutualGroupMessages.Bool()
+        if (!hidden && !dialogWhitelisted && NekoConfig.huanghunBlockMutualGroupMessages.Bool()
                 && isOfficiallyBlocked(account, senderId)) {
             synchronized (state) {
-                hidden = !(senderId > 0 && state.whitelist.contains(senderId));
+                hidden = !(senderId > 0 && state.whitelist.contains(senderId))
+                        && !(dialogId < 0 && state.dialogWhitelist.contains(dialogId));
             }
         }
-        if (!hidden && isHiddenDialog(account, dialogId)) {
+        if (!hidden && !dialogWhitelisted && isHiddenDialog(account, dialogId)) {
             hidden = true;
         }
-        if (!hidden) {
+        if (!hidden && !dialogWhitelisted) {
             hidden = evaluateHit(account, message) != null;
         }
         trimCache(VERDICT_CACHE, 16000);
@@ -1445,6 +1487,9 @@ public final class HuanghunBlockHelper {
         }
         State state = state(account);
         synchronized (state) {
+            if (dialog.id < 0 && state.dialogWhitelist.contains(dialog.id)) {
+                return unreadCount;
+            }
             long[] offset = state.unreadOffsets.get(dialog.id);
             if (offset == null) {
                 return unreadCount;

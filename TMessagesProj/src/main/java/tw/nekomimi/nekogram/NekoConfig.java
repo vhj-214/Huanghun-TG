@@ -334,8 +334,15 @@ public class NekoConfig {
                     if (o.type == configTypeSetInt) {
                         Set<String> ss = getPreferences().getStringSet(o.key, new HashSet<>());
                         HashSet<Integer> si = new HashSet<>();
-                        for (String s : ss) {
-                            si.add(Integer.parseInt(s));
+                        // A restored/corrupt preference can hand back a null
+                        // set (or null entries); treat both as empty instead
+                        // of crashing config load with an NPE.
+                        if (ss != null) {
+                            for (String s : ss) {
+                                if (s != null) {
+                                    si.add(Integer.parseInt(s));
+                                }
+                            }
                         }
                         o.value = si;
                     }

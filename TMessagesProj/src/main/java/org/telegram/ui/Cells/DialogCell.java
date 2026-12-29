@@ -752,7 +752,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     public void setDialog(TLRPC.Dialog dialog, int type, int folder) {
+        if (dialog == null) {
+            return;
+        }
+        customDialog = null;
+        useMeForMyMessages = false;
         if (currentDialogId != dialog.id) {
+            message = null;
+            groupMessages = null;
             if (statusDrawableAnimator != null) {
                 statusDrawableAnimator.removeAllListeners();
                 statusDrawableAnimator.cancel();
@@ -776,7 +783,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
         if (dialog instanceof TLRPC.TL_dialogFolder) {
             TLRPC.TL_dialogFolder dialogFolder = (TLRPC.TL_dialogFolder) dialog;
-            currentDialogFolderId = dialogFolder.folder.id;
+            currentDialogFolderId = dialogFolder.folder != null ? dialogFolder.folder.id : 0;
             if (archivedChatsDrawable != null) {
                 archivedChatsDrawable.setCell(this);
             }
@@ -1146,7 +1153,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             String title;
             if (currentChat != null) {
-                title = MessageHelper.zalgoFilter(currentChat.title.replace('\n', ' '));
+                title = MessageHelper.zalgoFilter(currentChat.title != null ? currentChat.title.replace('\n', ' ') : "");
             } else if (currentUser != null) {
                 if (UserObject.isDeleted(currentUser)) {
                     title = getString(R.string.HiddenName);
@@ -1206,7 +1213,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             String title;
             if (currentChat != null) {
-                title = currentChat.title.replace('\n', ' ');
+                title = currentChat.title != null ? currentChat.title.replace('\n', ' ') : "";
             } else if (currentUser != null) {
                 if (UserObject.isDeleted(currentUser)) {
                     title = getString(R.string.HiddenName);
@@ -3416,6 +3423,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         }
                     }
                 } else {
+                    // Dialog not loaded yet: drop recycled preview state so a
+                    // previous row's message cannot leak into this row.
+                    message = null;
+                    groupMessages = null;
                     unreadCount = 0;
                     mentionCount = 0;
                     reactionMentionCount = 0;
@@ -3663,7 +3674,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         }
                     }
                 }
-                if (useMeForMyMessages && user != null && message.isOutOwner()) {
+                if (useMeForMyMessages && user != null && message != null && message.isOutOwner()) {
                     user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).clientUserId);
                 }
             }
@@ -5944,13 +5955,16 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     private void setThumb(int index, TLRPC.MessageMedia media) {
+        if (index < 0 || index >= 3 || media == null) {
+            return;
+        }
         TLObject object = null;
         ArrayList<TLRPC.PhotoSize> photoThumbs = null;
         boolean isVideo = false;
-        if (media instanceof TLRPC.TL_messageMediaPhoto) {
+        if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo != null) {
             object = media.photo;
             photoThumbs = media.photo.sizes;
-        } else if (media instanceof TLRPC.TL_messageMediaDocument) {
+        } else if (media instanceof TLRPC.TL_messageMediaDocument && media.document != null) {
             isVideo = MessageObject.isVideoDocument(media.document);
             object = media.document;
             photoThumbs = media.document.thumbs;
@@ -6043,7 +6057,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (fromUser != null) {
                 return AndroidUtilities.escape(UserObject.getFirstName(fromUser).replace("\n", ""));
             } else if (fromChat != null) {
-                return AndroidUtilities.escape(fromChat.title.replace("\n", ""));
+                return AndroidUtilities.escape(fromChat.title != null ? fromChat.title.replace("\n", "") : "");
             }
             return null;
         } else if (currentDialogId == UserObject.VERIFY && message != null && message.messageOwner != null && message.messageOwner.fwd_from != null) {
@@ -6056,7 +6070,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     return UserObject.getUserName(fromUser);
                 } else {
                     fromChat = MessagesController.getInstance(currentAccount).getChat(-did);
-                    return fromChat == null ? "" : fromChat.title;
+                    return fromChat == null || fromChat.title == null ? "" : fromChat.title;
                 }
             }
         } else if (message.isOutOwner() && fromUser != null) {
@@ -6076,7 +6090,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 return AndroidUtilities.escape(UserObject.getFirstName(fromUser).replace("\n", ""));
             }
         } else if (fromChat != null && fromChat.title != null) {
-            return AndroidUtilities.escape(fromChat.title.replace("\n", ""));
+            return AndroidUtilities.escape(fromChat.title != null ? fromChat.title.replace("\n", "") : "");
         } else {
             return LocaleController.getString("HiddenName", R.string.HiddenName);
         }

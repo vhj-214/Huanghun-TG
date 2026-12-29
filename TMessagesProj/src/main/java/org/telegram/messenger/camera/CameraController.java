@@ -559,14 +559,19 @@ public class CameraController implements MediaRecorder.OnInfoListener {
                 if (rawFlashModes != null) {
                     for (int a = 0; a < rawFlashModes.size(); a++) {
                         String rawFlashMode = rawFlashModes.get(a);
-                        if (rawFlashMode.equals(Camera.Parameters.FLASH_MODE_OFF) || rawFlashMode.equals(Camera.Parameters.FLASH_MODE_ON) || rawFlashMode.equals(Camera.Parameters.FLASH_MODE_AUTO)) {
+                        if (Camera.Parameters.FLASH_MODE_OFF.equals(rawFlashMode) || Camera.Parameters.FLASH_MODE_ON.equals(rawFlashMode) || Camera.Parameters.FLASH_MODE_AUTO.equals(rawFlashMode)) {
                             session.availableFlashModes.add(rawFlashMode);
                         }
                     }
-                    if (!TextUtils.equals(session.getCurrentFlashMode(), params.getFlashMode()) || !session.availableFlashModes.contains(session.getCurrentFlashMode())) {
-                        session.checkFlashMode(session.availableFlashModes.get(0));
-                    } else {
-                        session.checkFlashMode(session.getCurrentFlashMode());
+                    // Devices may report only unsupported modes (e.g. torch/red-eye),
+                    // leaving availableFlashModes empty; keep the current mode then
+                    // instead of crashing on get(0) or forcing an unsupported mode.
+                    if (!session.availableFlashModes.isEmpty()) {
+                        if (!TextUtils.equals(session.getCurrentFlashMode(), params.getFlashMode()) || !session.availableFlashModes.contains(session.getCurrentFlashMode())) {
+                            session.checkFlashMode(session.availableFlashModes.get(0));
+                        } else {
+                            session.checkFlashMode(session.getCurrentFlashMode());
+                        }
                     }
                 }
 
@@ -610,14 +615,19 @@ public class CameraController implements MediaRecorder.OnInfoListener {
                 if (rawFlashModes != null) {
                     for (int a = 0; a < rawFlashModes.size(); a++) {
                         String rawFlashMode = rawFlashModes.get(a);
-                        if (rawFlashMode.equals(Camera.Parameters.FLASH_MODE_OFF) || rawFlashMode.equals(Camera.Parameters.FLASH_MODE_ON) || rawFlashMode.equals(Camera.Parameters.FLASH_MODE_AUTO)) {
+                        if (Camera.Parameters.FLASH_MODE_OFF.equals(rawFlashMode) || Camera.Parameters.FLASH_MODE_ON.equals(rawFlashMode) || Camera.Parameters.FLASH_MODE_AUTO.equals(rawFlashMode)) {
                             session.availableFlashModes.add(rawFlashMode);
                         }
                     }
-                    if (!TextUtils.equals(session.getCurrentFlashMode(), params.getFlashMode()) || !session.availableFlashModes.contains(session.getCurrentFlashMode())) {
-                        session.checkFlashMode(session.availableFlashModes.get(0));
-                    } else {
-                        session.checkFlashMode(session.getCurrentFlashMode());
+                    // Devices may report only unsupported modes (e.g. torch/red-eye),
+                    // leaving availableFlashModes empty; keep the current mode then
+                    // instead of crashing on get(0) or forcing an unsupported mode.
+                    if (!session.availableFlashModes.isEmpty()) {
+                        if (!TextUtils.equals(session.getCurrentFlashMode(), params.getFlashMode()) || !session.availableFlashModes.contains(session.getCurrentFlashMode())) {
+                            session.checkFlashMode(session.availableFlashModes.get(0));
+                        } else {
+                            session.checkFlashMode(session.getCurrentFlashMode());
+                        }
                     }
                 }
 

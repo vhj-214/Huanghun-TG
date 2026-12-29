@@ -226,6 +226,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     @Override
     public long getItemId(int position) {
+        if (position < 0 || position >= itemInternals.size()) {
+            return RecyclerView.NO_ID;
+        }
         return itemInternals.get(position).stableId;
     }
 
@@ -918,6 +921,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
             case VIEW_TYPE_DIALOG_COMMUNITY: {
                 Object item = getItem(i);
+                if (item == null) {
+                    break;
+                }
                 DialogCell cell = (DialogCell) holder.itemView;
                 if (item instanceof TLRPC.Chat) {
                     TLRPC.Chat chat = (TLRPC.Chat) item;
@@ -934,6 +940,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
             case VIEW_TYPE_DIALOG: {
                 TLRPC.Dialog dialog = (TLRPC.Dialog) getItem(i);
+                if (dialog == null) {
+                    break;
+                }
                 Object nextObject = getItem(i + 1);
                 TLRPC.Dialog nextDialog = (nextObject instanceof TLRPC.Dialog) ? (TLRPC.Dialog) nextObject : null;
                 if (dialogsType == DialogsActivity.DIALOGS_TYPE_ADD_USERS_TO || dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER) {
@@ -1198,6 +1207,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     }
 
     public TL_chatlists.TL_chatlists_chatlistUpdates getChatlistUpdate() {
+        if (itemInternals.isEmpty()) {
+            return null;
+        }
         ItemInternal item = itemInternals.get(0);
         if (item != null && item.viewType == VIEW_TYPE_FOLDER_UPDATE_HINT) {
             return item.chatlistUpdates;
@@ -1211,17 +1223,32 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     @Override
     public int getItemViewType(int i) {
+        if (i < 0 || i >= itemInternals.size()) {
+            return VIEW_TYPE_EMPTY;
+        }
         return itemInternals.get(i).viewType;
     }
 
     public void moveDialogs(RecyclerListView recyclerView, int fromPosition, int toPosition) {
         ArrayList<TLRPC.Dialog> dialogs = parentFragment.getDialogsArray(currentAccount, dialogsType, folderId, false);
+        if (dialogs == null) {
+            return;
+        }
         int fromIndex = fixPosition(fromPosition);
         int toIndex = fixPosition(toPosition);
+        if (fromIndex < 0 || fromIndex >= dialogs.size() || toIndex < 0 || toIndex >= dialogs.size()) {
+            return;
+        }
         TLRPC.Dialog fromDialog = dialogs.get(fromIndex);
         TLRPC.Dialog toDialog = dialogs.get(toIndex);
+        if (fromDialog == null || toDialog == null) {
+            return;
+        }
         if (dialogsType == 7 || dialogsType == 8) {
             MessagesController.DialogFilter filter = MessagesController.getInstance(currentAccount).selectedDialogFilter[dialogsType == 8 ? 1 : 0];
+            if (filter == null) {
+                return;
+            }
             int idx1 = filter.pinnedDialogs.get(fromDialog.id);
             int idx2 = filter.pinnedDialogs.get(toDialog.id);
             filter.pinnedDialogs.put(fromDialog.id, idx2);
@@ -1628,9 +1655,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             array = messagesController.getDialogsByCommunity(communityId);
         } else {
             array = parentFragment.getDialogsArray(currentAccount, dialogsType, folderId, dialogsListFrozen);
-            if (array == null) {
-                array = new ArrayList<>();
-            }
+            // Snapshot: folder dialog lists are live and may be cleared/rebuilt
+            // (sortDialogs) while a tab switch is binding rows, which crashed
+            // with IndexOutOfBounds when groups had not loaded yet.
+            array = array == null ? new ArrayList<>() : new ArrayList<>(array);
         }
 
         dialogsCount = array.size();
@@ -1667,7 +1695,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             itemInternals.add(new ItemInternal(VIEW_TYPE_GRAY_SECTION));
             TLRPC.Dialog foundDialog = null;
             for (int i = 0; i < array.size(); ++i) {
-                if (array.get(i).id == parentFragment.replyMessageAuthor) {
+                if (array.get(i) != null && array.get(i).id == parentFragment.replyMessageAuthor) {
                     foundDialog = array.get(i);
                     break;
                 }
@@ -1682,7 +1710,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             itemInternals.add(new ItemInternal(VIEW_TYPE_GRAY_SECTION));
             TLRPC.Dialog foundDialog = null;
             for (int i = 0; i < array.size(); ++i) {
-                if (array.get(i).id == parentFragment.forwardOriginalChannel) {
+                if (array.get(i) != null && array.get(i).id == parentFragment.forwardOriginalChannel) {
                     foundDialog = array.get(i);
                     break;
                 }
@@ -1819,6 +1847,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     }
 
     public int getItemHeight(int position) {
+        if (position < 0 || position >= itemInternals.size()) {
+            return 0;
+        }
         if (itemInternals.get(position).viewType == VIEW_TYPE_DIALOG) {
             if (itemInternals.get(position).isForumCell && !collapsedView) {
                 return AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 86 : 91) + 1;

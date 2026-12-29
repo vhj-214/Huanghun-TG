@@ -1091,6 +1091,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         state.refreshPending = false;
         state.localGeneration++;
         cancelLocalRequests(state);
+        if (state.localMode) {
+            // The cancelled local round's callback now early-returns on the
+            // generation bump and never reaches finishLocalLoad, so nothing
+            // else clears loading: the debounced loadFeed for the new query
+            // would be parked as refreshPending forever. Reset here; a
+            // server load (localMode false) still clears itself in its
+            // callback and must keep the loading guard against duplicates.
+            state.loading = false;
+            state.refreshing = false;
+        }
         update(state);
         updateSearchResultsVisible();
         if (TextUtils.isEmpty(query)) return;

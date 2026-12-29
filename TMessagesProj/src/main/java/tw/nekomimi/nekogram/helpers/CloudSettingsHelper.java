@@ -642,6 +642,21 @@ public class CloudSettingsHelper {
             done.run("USER_NOT_LOADED");
             return;
         }
+        if (isEmptyPublicState(state)) {
+            // Whole-state replace with an empty state would wipe the
+            // published membership / gifts / balances (including effects
+            // merged in by other senders) whenever this device has no
+            // local display data yet: fresh install, clone, or a
+            // not-yet-restored selected account. The non-selected path
+            // in publishNextPublicState already skips empty states;
+            // the selected account needs the same guard, since most
+            // publish entry points call this method directly. A
+            // genuinely empty account has nothing to publish, so skip
+            // as success instead of failing the surrounding sync;
+            // any non-empty state publishes exactly as before.
+            done.run(null);
+            return;
+        }
         storage.putPublicState(state, (res, error) -> done.run(error));
         HuanghunPublicStateHelper.refreshLocalAccount(account);
     }

@@ -84,6 +84,13 @@ public final class SettingsBackupHelper {
             "huanghun_local_gifts",
             "huanghun_local_gifted_premium",
             "huanghun_wallet_local",
+            // Seen marks for merged wallet transfers / gift records,
+            // keyed "<uid>:<id>" inside each file. They must travel
+            // with huanghun_wallet_local: restoring the credited
+            // balance without them re-credits every transfer still
+            // in the published state and re-inserts its chat record.
+            "huanghun_wallet_transfers_seen",
+            "huanghun_gift_records_seen",
             "gram_wallet"
     };
     // nkmrcfg keys that embed the account slot ("<prefix><slot>_...").

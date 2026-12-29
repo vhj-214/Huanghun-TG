@@ -5243,12 +5243,20 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 newMsg.flags |= TLRPC.MESSAGE_FLAG_HAS_BOT_ID;
             }
             newMsg.params = params;
-            if (retryMessageObject == null) {
-                // Selection affects only a newly created local outgoing message. Existing failed
-                // messages keep their original style when the user retries them.
+            if (retryMessageObject != null) {
+                // Retry copies the failed message's own frozen style and
+                // never advances the batch rotation.
+                newMsg.huanghunBubbleStyle = HuanghunBubbleStyleHelper.normalizeStyle(
+                        retryMessageObject.messageOwner.huanghunBubbleStyle);
+            } else if (type == 0) {
+                // Only a plain text message (type 0, including link-preview
+                // and animated-emoji text) consumes the next rotation entry.
                 newMsg.huanghunBubbleStyle = HuanghunBubbleStyleHelper.getNextMessageStyle();
             } else {
-                newMsg.huanghunBubbleStyle = HuanghunBubbleStyleHelper.normalizeStyle(newMsg.huanghunBubbleStyle);
+                // Media/poll/etc. freeze the pending style for their caption
+                // panel without consuming it, so the next text message is
+                // not skipped in the rotation.
+                newMsg.huanghunBubbleStyle = HuanghunBubbleStyleHelper.getPendingMessageStyle();
             }
             if (retryMessageObject == null || !retryMessageObject.resendAsIs) {
                 if (quick_reply_shortcut != null) {

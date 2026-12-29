@@ -364,6 +364,19 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
             @Override
             public void onSetHashtags(ArrayList<SearchAdapterHelper.HashtagObject> arrayList, HashMap<String, SearchAdapterHelper.HashtagObject> hashMap) {
+                // Async DB load with no searchId: only apply while the query
+                // is still exactly "#". Otherwise stale hashtags landed on
+                // top of a "#tag"/plain/empty search, coexisted with
+                // publicPosts and pushed hashtag rows out of bounds.
+                String query = lastSearchText != null ? lastSearchText.trim() : null;
+                if (arrayList == null || needMessagesSearch == 2 || !"#".equals(query)) {
+                    return;
+                }
+                searchResultHashtags.clear();
+                publicPosts.clear();
+                publicPostsTotalCount = 0;
+                publicPostsLastRate = 0;
+                publicPostsHashtag = null;
                 for (int a = 0; a < arrayList.size(); a++) {
                     searchResultHashtags.add(arrayList.get(a).hashtag);
                 }
@@ -1332,9 +1345,11 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             publicPosts.clear();
             if (needMessagesSearch != 2 && (query.startsWith("#") && query.length() == 1)) {
                 messagesSearchEndReached = true;
+                // Clear up front: when the DB load is async, onSetHashtags
+                // refills this list later and must not append to stale rows.
+                searchResultHashtags.clear();
                 if (searchAdapterHelper.loadRecentHashtags()) {
                     clearGlobalMessageResults();
-                    searchResultHashtags.clear();
                     ArrayList<SearchAdapterHelper.HashtagObject> hashtags = searchAdapterHelper.getHashtags();
                     for (int a = 0; a < hashtags.size(); a++) {
                         searchResultHashtags.add(hashtags.get(a).hashtag);
@@ -1409,7 +1424,13 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                             delegate != null ? delegate.getSearchForumDialogId() : 0
                         );
                     } else {
-                        waitingResponseCount -= 2;
+                        // Only the global slot is skipped here. The local
+                        // slot is also skipped when needMessagesSearch == 2
+                        // (searchDialogsInternal returns without a
+                        // decrement); subtracting 2 unconditionally drove
+                        // the count negative in forum-topic/groups/channels
+                        // search, where the local search does decrement.
+                        waitingResponseCount -= needMessagesSearch == 2 ? 2 : 1;
                     }
                     if (needMessagesSearch == 0 || dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER) {
                         waitingResponseCount--;
@@ -1442,6 +1463,11 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                         if (searchId != lastSearchId) {
                             return;
                         }
+                        // Balance the waitingResponseCount++ above on every
+                        // outcome; it was never decremented, so hashtag
+                        // search stayed "searching" forever.
+                        waitingResponseCount = Math.max(0, waitingResponseCount - 1);
+                        searchHashtagRequest = -1;
                         if (res instanceof TLRPC.messages_Messages) {
                             TLRPC.messages_Messages msgs = (TLRPC.messages_Messages) res;
                             int totalCount = 0;
@@ -1453,17 +1479,21 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                             publicPostsTotalCount = totalCount;
                             publicPostsLastRate = msgs.next_rate;
                             publicPostsHashtag = finalHashtag;
+                            // Recent-hashtag rows and public posts are
+                            // mutually exclusive ("#" vs "#tag").
+                            searchResultHashtags.clear();
+                            publicPosts.clear();
                             MessagesController.getInstance(currentAccount).putUsers(msgs.users, false);
                             MessagesController.getInstance(currentAccount).putChats(msgs.chats, false);
                             for (int i = 0; i < msgs.messages.size(); ++i) {
                                 TLRPC.Message msg = msgs.messages.get(i);
                                 publicPosts.add(new MessageObject(currentAccount, msg, false, true));
                             }
-                            if (delegate != null) {
-                                delegate.searchStateChanged(waitingResponseCount > 0, true);
-                            }
-                            notifyDataSetChanged();
                         }
+                        if (delegate != null) {
+                            delegate.searchStateChanged(waitingResponseCount > 0, true);
+                        }
+                        notifyDataSetChanged();
                     }));
                 }, 300);
             }
@@ -1561,7 +1591,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             i -= (publicPosts.size() + 1);
         }
         if (!searchResultHashtags.isEmpty()) {
-            if (i > 0) {
+            if (i > 0 && i - 1 < searchResultHashtags.size()) {
                 return searchResultHashtags.get(i - 1);
             } else {
                 return null;
@@ -2109,7 +2139,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             case VIEW_TYPE_GRAY_SECTION: {
                 final GraySectionCell cell = (GraySectionCell) holder.itemView;
                 applyWallpaperBackedSearchGlass(cell);
-                if (!searchResultHashtags.isEmpty()) {
+                int hashtagSectionPosition = publicPosts.isEmpty() ? 0 : publicPosts.size() + 1;
+                if (!searchResultHashtags.isEmpty() && position == hashtagSectionPosition) {
                     cell.setText(LocaleController.getString(R.string.Hashtags), LocaleController.getString(R.string.ClearButton), v -> {
                         if (delegate != null) {
                             delegate.needClearList();
@@ -2342,8 +2373,14 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 if (!usesWallpaperBackedSearchBackground()) {
                     cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                 }
-                cell.setText(searchResultHashtags.get(position - 1));
-                cell.setNeedDivider(position != searchResultHashtags.size());
+                int hashtagIndex = position - 1 - (publicPosts.isEmpty() ? 0 : publicPosts.size() + 1);
+                if (hashtagIndex < 0 || hashtagIndex >= searchResultHashtags.size()) {
+                    cell.setText("");
+                    cell.setNeedDivider(false);
+                } else {
+                    cell.setText(searchResultHashtags.get(hashtagIndex));
+                    cell.setNeedDivider(hashtagIndex != searchResultHashtags.size() - 1);
+                }
                 break;
             }
             case VIEW_TYPE_CATEGORY_LIST: {
@@ -2383,14 +2420,22 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     @Override
     public int getItemViewType(int i) {
-        if (!searchResultHashtags.isEmpty()) {
-            return i == 0 ? VIEW_TYPE_GRAY_SECTION : VIEW_TYPE_HASHTAG_CELL;
-        }
+        // Same section order as getItemCount/getItem: public posts first,
+        // then recent hashtags. Hashtags-first here classified public-post
+        // rows as hashtag cells and bound them out of bounds.
         if (!publicPosts.isEmpty()) {
             if (i == 0) return VIEW_TYPE_GRAY_SECTION;
             i--;
             if (i < publicPosts.size()) return VIEW_TYPE_PUBLIC_POST;
             i -= publicPosts.size();
+        }
+        if (!searchResultHashtags.isEmpty()) {
+            if (i == 0) {
+                return VIEW_TYPE_GRAY_SECTION;
+            } else if (i <= searchResultHashtags.size()) {
+                return VIEW_TYPE_HASHTAG_CELL;
+            }
+            i -= 1 + searchResultHashtags.size();
         }
         if (isRecentSearchDisplayed()) {
             int offset = hasHints() ? 1 : 0;
