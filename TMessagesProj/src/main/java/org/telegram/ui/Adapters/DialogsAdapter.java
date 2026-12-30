@@ -549,7 +549,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     boolean isCalculatingDiff;
     boolean updateListPending;
-    private final static boolean ALLOW_UPDATE_IN_BACKGROUND = BuildVars.DEBUG_PRIVATE_VERSION;
+    // Background diff for large lists: UI-thread Myers O(D^2) on every
+    // dialogs reload froze large accounts. Small lists stay synchronous.
+    private final static boolean ALLOW_UPDATE_IN_BACKGROUND = true;
 
     public void updateList(Runnable saveScrollPosition) {
         if (isCalculatingDiff) {

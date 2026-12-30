@@ -3401,8 +3401,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         }
                         // Huanghun blocking: hidden dialogs show no unread;
                         // a hidden member does not raise the group badge.
-                        unreadCount = HuanghunBlockHelper.adjustUnread(currentAccount, dialog, unreadCount);
-                        if (HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id)) {
+                        boolean huanghunHidden = HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id);
+                        unreadCount = HuanghunBlockHelper.adjustUnread(currentAccount, dialog, unreadCount, huanghunHidden);
+                        if (huanghunHidden) {
                             mentionCount = 0;
                             reactionMentionCount = 0;
                             pollVotesMentionCount = 0;

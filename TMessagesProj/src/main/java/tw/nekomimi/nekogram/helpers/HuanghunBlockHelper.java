@@ -16,6 +16,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
@@ -141,6 +142,7 @@ public final class HuanghunBlockHelper {
         public int disposition = DISPOSITION_BOX;
         public int messageId;
         public long messageDate;   // seconds
+        transient boolean joinedAtChecked; // negative-cache for participant scan
     }
 
     private static final class CategoryState {
@@ -149,6 +151,16 @@ public final class HuanghunBlockHelper {
         boolean enabled;
         int disposition = -1; // -1 = follow global
         String words = null;  // null = built-in default
+    }
+
+    private static final class ListsSnapshot {
+        static final ListsSnapshot EMPTY = new ListsSnapshot(
+                Collections.emptySet(), Collections.emptySet(),
+                Collections.emptySet(), Collections.emptySet());
+        final Set<Long> blacklist, whitelist, hiddenDialogs, dialogWhitelist;
+        ListsSnapshot(Set<Long> b, Set<Long> w, Set<Long> h, Set<Long> d) {
+            blacklist = b; whitelist = w; hiddenDialogs = h; dialogWhitelist = d;
+        }
     }
 
     private static final class State {
@@ -163,8 +175,18 @@ public final class HuanghunBlockHelper {
         final LinkedHashSet<Long> dialogWhitelist = new LinkedHashSet<>();
         final Map<String, CategoryState> categories = new HashMap<>();
         final ArrayList<Record> records = new ArrayList<>();
+        final Map<String, Record> recordIndex = new HashMap<>();
+        // Lock-free immutable snapshots of the four lists, republished on
+        // every list change. Hot read paths (sortDialogs over thousands of
+        // dialogs, per-cell bind, per-message verdict) used to take
+        // synchronized(state) per call and queue behind incoming-hit
+        // processing; they now read these volatile sets directly.
+        volatile ListsSnapshot listsSnap = ListsSnapshot.EMPTY;
+        String key = "";
+        long saveGeneration;
+        long persistedGeneration;
         // dialogId -> [hiddenUnreadCount, maxHiddenMessageId]
-        final Map<Long, long[]> unreadOffsets = new HashMap<>();
+        final Map<Long, AtomicLongArray> unreadOffsets = new ConcurrentHashMap<>();
         volatile long version = 1;
         // Finer-grained epochs so one incoming hit does not invalidate every
         // cached verdict/score: settingsVersion changes only on user-driven
@@ -231,8 +253,20 @@ public final class HuanghunBlockHelper {
     // version, so a settings/record save invalidates by key change alone;
     // entries are trimmed by size instead of cleared wholesale (a clear on
     // every incoming hit forced a full re-evaluation storm in sortDialogs).
-    private static final Map<Long, Boolean> VERDICT_CACHE = new ConcurrentHashMap<>();
+    // Keyword-hit cache only: list membership (black/white/hidden) is an
+    // O(1) snapshot lookup done live on every verdict, so a new blacklist
+    // entry no longer invalidates every cached keyword result. Previously
+    // the verdict key mixed listVersion + per-dialog recordRevision, and
+    // each incoming hit bumped one of them, so during a spam storm the
+    // cache was permanently cold and every bind/sort/search re-ran the
+    // full keyword scan on the UI thread.
+    private static final Map<Long, Hit> HIT_CACHE = new ConcurrentHashMap<>();
+    private static final Hit NO_HIT = new Hit();
     private static final Map<Long, DialogScore> DIALOG_SCORE_CACHE = new ConcurrentHashMap<>();
+    // dialogId-key -> [score, expiryMs, settingsVersion, recordRevision]:
+    // dialogCategoryScore otherwise does getChat+getChatFull+3 hashCodes
+    // on every verdict/bind even on cache hit.
+    private static final Map<Long, long[]> DIALOG_SCORE_TTL = new ConcurrentHashMap<>();
 
     // Incoming-hit batching. processIncoming runs on the UI thread (via
     // NotificationsController.processNewMessages), and during login sync a
@@ -246,10 +280,13 @@ public final class HuanghunBlockHelper {
     private static final Object BATCH_LOCK = new Object();
     private static final Map<Integer, Integer> BATCH_DEPTHS = new HashMap<>();
     // account -> accumulated listsChanged flag for the deferred save
-    private static final Map<Integer, Boolean> PENDING_SAVES = new HashMap<>();
+    private static final Map<Integer, Integer> PENDING_SAVES = new HashMap<>();
+    private static final Map<Integer, State> PENDING_SAVE_STATES = new HashMap<>();
     // account -> scheduled coalesced notifyChanged runnable
     private static final Map<Integer, Runnable> PENDING_NOTIFIES = new HashMap<>();
-    private static final long NOTIFY_COALESCE_MS = 800L;
+    private static final long NOTIFY_COALESCE_MS = 1500L;
+    private static final long SAVE_DEBOUNCE_MS = 2000L;
+    private static final Map<String, Runnable> PENDING_SAVES_RUNNABLE = new HashMap<>();
 
     private static long mixKey(long seed, long value) {
         long z = seed + value + 0x9E3779B97F4A7C15L;
@@ -292,8 +329,12 @@ public final class HuanghunBlockHelper {
     }
 
     private static SharedPreferences preferences(int account) {
+        return preferencesForKey(accountKey(account));
+    }
+
+    private static SharedPreferences preferencesForKey(String key) {
         return ApplicationLoader.applicationContext.getSharedPreferences(
-                "huanghun_block_" + accountKey(account), Context.MODE_PRIVATE);
+                "huanghun_block_" + key, Context.MODE_PRIVATE);
     }
 
     // Slot -> (uid, state) fast path: state() runs per message verdict and
@@ -325,7 +366,7 @@ public final class HuanghunBlockHelper {
             synchronized (HuanghunBlockHelper.class) {
                 state = STATES.get(key);
                 if (state == null) {
-                    state = load(account);
+                    state = load(account, key);
                     STATES.put(key, state);
                 }
             }
@@ -341,11 +382,13 @@ public final class HuanghunBlockHelper {
         return state;
     }
 
-    private static State load(int account) {
+    private static State load(int account, String key) {
         State state = new State();
+        state.key = key;
         try {
-            String raw = preferences(account).getString("state_v1", "");
+            String raw = preferencesForKey(key).getString("state_v1", "");
             if (TextUtils.isEmpty(raw)) {
+                publishListSnapshots(state);
                 return state;
             }
             JSONObject json = new JSONObject(raw);
@@ -377,7 +420,7 @@ public final class HuanghunBlockHelper {
             }
             JSONArray records = json.optJSONArray("records");
             if (records != null) {
-                for (int i = 0; i < records.length() && state.records.size() < MAX_RECORDS; i++) {
+                for (int i = 0; i < records.length(); i++) {
                     JSONObject item = records.optJSONObject(i);
                     if (item == null) {
                         continue;
@@ -400,8 +443,26 @@ public final class HuanghunBlockHelper {
                     record.disposition = clampDisposition(item.optInt("disposition", DISPOSITION_BOX));
                     record.messageId = item.optInt("messageId");
                     record.messageDate = item.optLong("messageDate");
-                    state.records.add(record);
+                    Record dup = record.key.isEmpty() ? null : state.recordIndex.get(record.key);
+                    if (dup == null) {
+                        state.records.add(record);
+                        if (!record.key.isEmpty()) {
+                            state.recordIndex.put(record.key, record);
+                        }
+                    } else if (record.lastHitAt >= dup.lastHitAt) {
+                        state.records.remove(dup);
+                        state.records.add(record);
+                        state.recordIndex.put(record.key, record);
+                    }
                 }
+            }
+            // Records are kept chronological (append + trim head drops
+            // the oldest); older saves stored newest-first.
+            Collections.sort(state.records,
+                    Comparator.comparingLong((Record r) -> r.lastHitAt));
+            while (state.records.size() > MAX_RECORDS) {
+                Record dropped = state.records.remove(0);
+                state.recordIndex.remove(dropped.key, dropped);
             }
             JSONObject offsets = json.optJSONObject("unreadOffsets");
             if (offsets != null) {
@@ -413,7 +474,7 @@ public final class HuanghunBlockHelper {
                         if (pair != null && pair.length() >= 2) {
                             try {
                                 state.unreadOffsets.put(Long.parseLong(name),
-                                        new long[]{pair.optLong(0), pair.optLong(1)});
+                                        new AtomicLongArray(new long[]{pair.optLong(0), pair.optLong(1)}));
                             } catch (NumberFormatException ignored) {
                             }
                         }
@@ -423,7 +484,57 @@ public final class HuanghunBlockHelper {
         } catch (Throwable error) {
             FileLog.e(error);
         }
+        publishListSnapshots(state);
         return state;
+    }
+
+    /** Caller holds synchronized(state) or the state is not yet shared. */
+    private static final int LIST_BLACKLIST = 1, LIST_WHITELIST = 2,
+            LIST_HIDDEN = 4, LIST_DIALOG_WHITELIST = 8, LIST_ALL = 15;
+
+    private static void publishListSnapshots(State state) {
+        publishListSnapshots(state, LIST_ALL);
+    }
+
+    /** Single volatile publish; unchanged sets are reused, not recopied. */
+    private static void publishListSnapshots(State state, int mask) {
+        ListsSnapshot old = state.listsSnap;
+        state.listsSnap = new ListsSnapshot(
+                (mask & LIST_BLACKLIST) != 0 ? copySet(state.blacklist) : old.blacklist,
+                (mask & LIST_WHITELIST) != 0 ? copySet(state.whitelist) : old.whitelist,
+                (mask & LIST_HIDDEN) != 0 ? copySet(state.hiddenDialogs) : old.hiddenDialogs,
+                (mask & LIST_DIALOG_WHITELIST) != 0 ? copySet(state.dialogWhitelist) : old.dialogWhitelist);
+    }
+
+    private static Set<Long> copySet(Set<Long> set) {
+        return set.isEmpty() ? Collections.emptySet()
+                : Collections.unmodifiableSet(new HashSet<>(set));
+    }
+
+    private static boolean inIncomingBatch(int account) {
+        synchronized (BATCH_LOCK) {
+            Integer depth = BATCH_DEPTHS.get(account);
+            return depth != null && depth > 0;
+        }
+    }
+
+    /**
+     * Snapshot contains, plus live-set fallback during an incoming batch:
+     * list additions inside a batch are only published at batch end (to
+     * avoid copying a large blacklist per new spammer), but later messages
+     * in the same batch must already see the new blacklist/hidden dialog.
+     */
+    private static boolean listContains(int account, State state, Set<Long> snap,
+                                        Set<Long> live, long id) {
+        if (snap.contains(id)) {
+            return true;
+        }
+        if (inIncomingBatch(account)) {
+            synchronized (state) {
+                return live.contains(id);
+            }
+        }
+        return false;
     }
 
     private static void readLongSet(JSONArray array, Set<Long> out) {
@@ -448,15 +559,73 @@ public final class HuanghunBlockHelper {
 
     private static void save(int account, State state) {
         // Epoch bumps alone invalidate verdict/score cache keys; do not
-        // clear the caches here (see VERDICT_CACHE declaration). This is
+        // clear the caches here (see HIT_CACHE declaration). This is
         // the user-driven save path, so invalidate conservatively.
         state.version++;
         state.settingsVersion++;
         state.listVersion++;
-        saveStateJson(account, state);
+        publishListSnapshots(state);
+        // Serialize off the caller's (usually UI) thread and outside
+        // synchronized(state): ~8500 JSONObject puts per settings tap
+        // froze the settings page and blocked every verdict behind it.
+        StateSnapshot snap = snapshotState(state);
+        Utilities.globalQueue.postRunnable(() -> saveSnapshotJson(state, snap));
     }
 
-    private static void saveStateJson(int account, State state) {
+    /** Deep-enough copy of everything saveStateJson serializes. */
+    private static final class StateSnapshot {
+        boolean masterEnabled;
+        int disposition;
+        String excludeWords;
+        boolean whitelistContacts;
+        Set<Long> blacklist, whitelist, hiddenDialogs, dialogWhitelist;
+        Map<String, CategoryState> categories;
+        ArrayList<Record> records;
+        Map<Long, long[]> unreadOffsets;
+        long generation;
+    }
+
+    /** Caller must hold synchronized(state). Copying is far cheaper than JSON. */
+    private static StateSnapshot snapshotState(State state) {
+        StateSnapshot snap = new StateSnapshot();
+        snap.generation = ++state.saveGeneration;
+        snap.masterEnabled = state.masterEnabled;
+        snap.disposition = state.disposition;
+        snap.excludeWords = state.excludeWords;
+        snap.whitelistContacts = state.whitelistContacts;
+        snap.blacklist = new LinkedHashSet<>(state.blacklist);
+        snap.whitelist = new LinkedHashSet<>(state.whitelist);
+        snap.hiddenDialogs = new LinkedHashSet<>(state.hiddenDialogs);
+        snap.dialogWhitelist = new LinkedHashSet<>(state.dialogWhitelist);
+        snap.categories = new HashMap<>();
+        for (Map.Entry<String, CategoryState> e : state.categories.entrySet()) {
+            if (e.getValue() == null) continue;
+            CategoryState copy = new CategoryState();
+            copy.enabled = e.getValue().enabled;
+            copy.disposition = e.getValue().disposition;
+            copy.words = e.getValue().words;
+            snap.categories.put(e.getKey(), copy);
+        }
+        snap.records = new ArrayList<>(state.records.size());
+        for (Record r : state.records) {
+            Record copy = new Record();
+            copy.key = r.key; copy.senderId = r.senderId; copy.senderName = r.senderName;
+            copy.dialogId = r.dialogId; copy.dialogName = r.dialogName; copy.dialogKind = r.dialogKind;
+            copy.joinedAt = r.joinedAt; copy.firstHitAt = r.firstHitAt; copy.blockedAt = r.blockedAt;
+            copy.lastHitAt = r.lastHitAt; copy.hitCount = r.hitCount; copy.categoryName = r.categoryName;
+            copy.keyword = r.keyword; copy.text = r.text; copy.disposition = r.disposition;
+            copy.messageId = r.messageId; copy.messageDate = r.messageDate;
+            snap.records.add(copy);
+        }
+        snap.unreadOffsets = new HashMap<>();
+        for (Map.Entry<Long, AtomicLongArray> e : state.unreadOffsets.entrySet()) {
+            snap.unreadOffsets.put(e.getKey(),
+                    new long[]{e.getValue().get(0), e.getValue().get(1)});
+        }
+        return snap;
+    }
+
+    private static void saveSnapshotJson(State owner, StateSnapshot state) {
         try {
             JSONObject json = new JSONObject();
             json.put("masterEnabled", state.masterEnabled);
@@ -516,7 +685,16 @@ public final class HuanghunBlockHelper {
                 offsets.put(String.valueOf(entry.getKey()), pair);
             }
             json.put("unreadOffsets", offsets);
-            preferences(account).edit().putString("state_v1", json.toString()).apply();
+            String raw = json.toString();
+            synchronized (owner) {
+                // A debounced snapshot taken before a newer user save must
+                // not overwrite it when it lands late.
+                if (state.generation <= owner.persistedGeneration) {
+                    return;
+                }
+                owner.persistedGeneration = state.generation;
+                preferencesForKey(owner.key).edit().putString("state_v1", raw).apply();
+            }
         } catch (Throwable error) {
             FileLog.e(error);
         }
@@ -536,7 +714,7 @@ public final class HuanghunBlockHelper {
      * Caller must hold synchronized(state); serialization is shared with
      * save() through the version bump being skipped here.
      */
-    private static void saveAfterIncoming(int account, State state, boolean listsChanged) {
+    private static void saveAfterIncoming(int account, State state, int listsChangedMask) {
         synchronized (BATCH_LOCK) {
             Integer depth = BATCH_DEPTHS.get(account);
             if (depth != null && depth > 0) {
@@ -546,15 +724,47 @@ public final class HuanghunBlockHelper {
                 // later in the same batch still read the live black/white
                 // lists on a cache miss, and the bump at flush invalidates
                 // every pre-batch cache key.
-                Boolean pending = PENDING_SAVES.get(account);
-                PENDING_SAVES.put(account, listsChanged || (pending != null && pending));
+                Integer pending = PENDING_SAVES.get(account);
+                PENDING_SAVES.put(account, listsChangedMask | (pending == null ? 0 : pending));
+                PENDING_SAVE_STATES.put(account, state);
                 return;
             }
         }
-        if (listsChanged) {
+        if (listsChangedMask != 0) {
             state.listVersion++;
+            publishListSnapshots(state, listsChangedMask);
         }
-        saveStateJson(account, state);
+        scheduleDebouncedSave(state);
+    }
+
+    /**
+     * Incoming-hit persistence, debounced and off the UI thread. Real-time
+     * spam arrives in batches of one, so the old per-batch save serialized
+     * the full state (500 records, ~8500 JSONObject puts) on the UI thread
+     * under synchronized(state) for nearly every hidden message. Now hits
+     * only mark the state dirty; one snapshot is taken under the lock and
+     * serialized on globalQueue SAVE_DEBOUNCE_MS after the last hit.
+     * In-memory lists/records apply immediately regardless.
+     */
+    private static void scheduleDebouncedSave(State state) {
+        Runnable runnable;
+        synchronized (BATCH_LOCK) {
+            if (PENDING_SAVES_RUNNABLE.containsKey(state.key)) {
+                return;
+            }
+            runnable = () -> {
+                synchronized (BATCH_LOCK) {
+                    PENDING_SAVES_RUNNABLE.remove(state.key);
+                }
+                StateSnapshot snap;
+                synchronized (state) {
+                    snap = snapshotState(state);
+                }
+                saveSnapshotJson(state, snap);
+            };
+            PENDING_SAVES_RUNNABLE.put(state.key, runnable);
+        }
+        Utilities.globalQueue.postRunnable(runnable, SAVE_DEBOUNCE_MS);
     }
 
     private static void beginIncomingBatch(int account) {
@@ -565,25 +775,27 @@ public final class HuanghunBlockHelper {
     }
 
     private static void endIncomingBatch(int account) {
-        Boolean listsChanged;
+        Integer listsChanged;
+        State pendingState;
         synchronized (BATCH_LOCK) {
             Integer depth = BATCH_DEPTHS.get(account);
             if (depth == null || depth <= 1) {
                 BATCH_DEPTHS.remove(account);
                 listsChanged = PENDING_SAVES.remove(account);
+                pendingState = PENDING_SAVE_STATES.remove(account);
             } else {
                 BATCH_DEPTHS.put(account, depth - 1);
                 return;
             }
         }
-        if (listsChanged != null) {
-            State state = state(account);
-            synchronized (state) {
-                if (listsChanged) {
-                    state.listVersion++;
+        if (listsChanged != null && pendingState != null) {
+            synchronized (pendingState) {
+                if (listsChanged != 0) {
+                    pendingState.listVersion++;
+                    publishListSnapshots(pendingState, listsChanged);
                 }
-                saveStateJson(account, state);
             }
+            scheduleDebouncedSave(pendingState);
         }
     }
 
@@ -621,11 +833,19 @@ public final class HuanghunBlockHelper {
             AndroidUtilities.cancelRunOnUIThread(pending);
         }
         try {
+            // Sort before notifying: the old order rebuilt the whole list
+            // in the old order, then sorted with nobody notified, so every
+            // refresh paid two full rebuilds and only took effect a round
+            // later.
+            try {
+                MessagesController.getInstance(account).sortDialogs(null);
+            } catch (Throwable error) {
+                FileLog.e(error);
+            }
             NotificationCenter center = NotificationCenter.getInstance(account);
             center.postNotificationName(NotificationCenter.huanghunMutualGroupMessageBlockChanged);
             center.postNotificationName(NotificationCenter.dialogsNeedReload, true);
             center.postNotificationName(NotificationCenter.needReloadRecentDialogsSearch);
-            MessagesController.getInstance(account).sortDialogs(null);
         } catch (Throwable error) {
             FileLog.e(error);
         }
@@ -965,6 +1185,7 @@ public final class HuanghunBlockHelper {
         synchronized (state) {
             for (int i = state.records.size() - 1; i >= 0; i--) {
                 if (state.records.get(i).key.equals(key)) {
+                    state.recordIndex.remove(key, state.records.get(i));
                     state.records.remove(i);
                 }
             }
@@ -977,6 +1198,7 @@ public final class HuanghunBlockHelper {
         State state = state(account);
         synchronized (state) {
             state.records.clear();
+            state.recordIndex.clear();
             save(account, state);
         }
         notifyChanged(account);
@@ -1089,7 +1311,13 @@ public final class HuanghunBlockHelper {
             if (compiled.words[i].isEmpty()) {
                 continue;
             }
-            if (lowerText.contains(compiled.lower[i])) {
+            // When the word is pure letters/digits its normalized form
+            // equals its lowercase form, and a hit in the raw text implies
+            // a hit in the separator-stripped text: the first scan is then
+            // pure waste (most category words are pure Chinese, so this
+            // halves the scan). Words containing separators still need it.
+            if (!compiled.normalized[i].equals(compiled.lower[i])
+                    && lowerText.contains(compiled.lower[i])) {
                 return compiled.words[i];
             }
             if (!compiled.normalized[i].isEmpty()
@@ -1189,7 +1417,9 @@ public final class HuanghunBlockHelper {
             return false;
         }
         for (int i = 0; i < excludeWords.lower.length; i++) {
-            if (!excludeWords.lower[i].isEmpty() && lowerText.contains(excludeWords.lower[i])) {
+            if (!excludeWords.lower[i].isEmpty()
+                    && !excludeWords.normalized[i].equals(excludeWords.lower[i])
+                    && lowerText.contains(excludeWords.lower[i])) {
                 return true;
             }
             if (!excludeWords.normalized[i].isEmpty()
@@ -1253,15 +1483,13 @@ public final class HuanghunBlockHelper {
             return null;
         }
         long dialogId = message.getDialogId();
-        synchronized (state) {
-            if (senderId > 0 && state.whitelist.contains(senderId)) {
-                return null;
-            }
-            // A whitelisted group/channel also shields its messages from
-            // keyword hits, so no record/disposition is created for them.
-            if (dialogId < 0 && state.dialogWhitelist.contains(dialogId)) {
-                return null;
-            }
+        if (senderId > 0 && state.listsSnap.whitelist.contains(senderId)) {
+            return null;
+        }
+        // A whitelisted group/channel also shields its messages from
+        // keyword hits, so no record/disposition is created for them.
+        if (dialogId < 0 && state.listsSnap.dialogWhitelist.contains(dialogId)) {
+            return null;
         }
         // Matching runs outside synchronized(state) on an immutable snapshot:
         // holding the lock for the whole scan serialized the UI thread
@@ -1275,8 +1503,12 @@ public final class HuanghunBlockHelper {
         }
         // Both match forms are built once here and shared by the exclude
         // list and all enabled categories below.
-        String lowerText = text.toLowerCase(Locale.ROOT);
-        String normalizedText = normalizeForMatch(text);
+        // Cap the scanned length: channel ads can be thousands of chars
+        // and every word scan is linear in text length.
+        String scanText = text.length() > 6000
+                ? text.substring(0, 4000) + text.substring(text.length() - 2000) : text;
+        String lowerText = scanText.toLowerCase(Locale.ROOT);
+        String normalizedText = normalizeForMatch(scanText);
         if (isExcluded(snapshot.excludeWords, lowerText, normalizedText)) {
             return null;
         }
@@ -1316,21 +1548,65 @@ public final class HuanghunBlockHelper {
         if (senderId == selfId) {
             return false;
         }
-        synchronized (state) {
-            if (senderId > 0 && state.whitelist.contains(senderId)) {
-                return false;
-            }
-            if (senderId > 0 && state.blacklist.contains(senderId)) {
-                return true;
-            }
-            if (senderId < 0 && state.hiddenDialogs.contains(senderId)
-                    && !state.dialogWhitelist.contains(senderId)) {
-                return true;
-            }
+        if (senderId > 0 && state.listsSnap.whitelist.contains(senderId)) {
+            return false;
+        }
+        if (senderId > 0 && state.listsSnap.blacklist.contains(senderId)) {
+            return true;
+        }
+        if (senderId < 0 && state.listsSnap.hiddenDialogs.contains(senderId)
+                && !state.listsSnap.dialogWhitelist.contains(senderId)) {
+            return true;
         }
         // Official blacklist + mutual-group switch hides that person everywhere.
         return NekoConfig.huanghunBlockMutualGroupMessages.Bool()
                 && isOfficiallyBlocked(account, senderId);
+    }
+
+    /**
+     * Keyword hit with caching, shared by isHiddenMessage and
+     * processIncoming so a hidden message is scanned once, not twice.
+     * Keyed by settingsVersion only (plus message identity/text): list
+     * changes are checked live against snapshots in isHiddenMessage and
+     * must not invalidate this cache.
+     */
+    private static Hit keywordHit(int account, MessageObject message) {
+        State state = state(account);
+        String text = messageText(message);
+        if (TextUtils.isEmpty(text)) {
+            return null;
+        }
+        // Exemptions are not cached: evaluateHit returns null for them,
+        // and caching that would keep messages visible after the user
+        // removes the exemption (list changes do not bust this cache).
+        long senderId = message.getFromChatId();
+        long dialogId = message.getDialogId();
+        if ((senderId > 0 && state.listsSnap.whitelist.contains(senderId))
+                || (dialogId < 0 && state.listsSnap.dialogWhitelist.contains(dialogId))) {
+            return null;
+        }
+        // Contact exemption is live, before the cache: a sender added as a
+        // contact after a cached hit must stop being hidden immediately.
+        MatchSnapshot snapshot = matchSnapshot(state);
+        if (snapshot.whitelistContacts && isContact(account, senderId)) {
+            return null;
+        }
+        long cacheKey = System.identityHashCode(state);
+        cacheKey = mixKey(cacheKey, state.key.hashCode());
+        cacheKey = mixKey(cacheKey, state.settingsVersion);
+        cacheKey = mixKey(cacheKey, message.getDialogId());
+        cacheKey = mixKey(cacheKey, message.getId());
+        cacheKey = mixKey(cacheKey, message.getFromChatId());
+        cacheKey = mixKey(cacheKey, text.hashCode());
+        cacheKey = mixKey(cacheKey, text.length());
+        Hit cached = HIT_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached == NO_HIT ? null : cached;
+        }
+        Hit hit = evaluateHit(account, message);
+        trimCache(HIT_CACHE, 16000);
+        HIT_CACHE.put(cacheKey, hit == null ? NO_HIT : hit);
+        return hit;
     }
 
     public static boolean isHiddenMessage(int account, MessageObject message) {
@@ -1343,54 +1619,33 @@ public final class HuanghunBlockHelper {
         }
         long senderId = message.getFromChatId();
         long dialogId = message.getDialogId();
-        String text = messageText(message);
-        // Long mixed key instead of an 8-part string concat per call: this
-        // runs per dialog-cell bind, per news post and per search result.
-        long cacheKey = System.identityHashCode(state);
-        cacheKey = mixKey(cacheKey, state.settingsVersion);
-        cacheKey = mixKey(cacheKey, state.listVersion);
-        cacheKey = mixKey(cacheKey, recordRevision(state, dialogId));
-        cacheKey = mixKey(cacheKey, dialogId);
-        cacheKey = mixKey(cacheKey, message.getId());
-        cacheKey = mixKey(cacheKey, senderId);
-        cacheKey = mixKey(cacheKey, text.hashCode());
-        cacheKey = mixKey(cacheKey, text.length());
-        cacheKey = mixKey(cacheKey, NekoConfig.huanghunBlockMutualGroupMessages.Bool() ? 1 : 0);
-        Boolean cached = VERDICT_CACHE.get(cacheKey);
-        if (cached != null) {
-            return cached;
+        // Live list checks against lock-free snapshots. Group whitelist
+        // wins over every message-level rule (local blacklist,
+        // official-block mirroring, keyword hit).
+        if (dialogId < 0 && state.listsSnap.dialogWhitelist.contains(dialogId)) {
+            return false;
         }
-        boolean hidden;
-        boolean dialogWhitelisted;
-        synchronized (state) {
-            boolean whitelisted = senderId > 0 && state.whitelist.contains(senderId);
-            // Group whitelist wins over every message-level rule below
-            // (local blacklist, official-block mirroring, keyword hit),
-            // not just over whole-dialog hiding. Checked here, on a cache
-            // miss, so cache hits stay lock-free; whitelist changes bump
-            // listVersion in save(), which is part of the cache key.
-            dialogWhitelisted = dialogId < 0 && state.dialogWhitelist.contains(dialogId);
-            hidden = !dialogWhitelisted && !whitelisted && (state.blacklist.contains(senderId)
-                    || (dialogId < 0 && state.hiddenDialogs.contains(dialogId))
-                    || (dialogId > 0 && state.blacklist.contains(dialogId)
-                            && !state.whitelist.contains(dialogId)));
+        if (senderId > 0 && state.listsSnap.whitelist.contains(senderId)) {
+            return false;
         }
-        if (!hidden && !dialogWhitelisted && NekoConfig.huanghunBlockMutualGroupMessages.Bool()
+        ListsSnapshot lists = state.listsSnap;
+        if (listContains(account, state, lists.blacklist, state.blacklist, senderId)
+                || (dialogId < 0 && listContains(account, state, lists.hiddenDialogs,
+                        state.hiddenDialogs, dialogId))
+                || (dialogId > 0 && listContains(account, state, lists.blacklist,
+                        state.blacklist, dialogId)
+                        && !lists.whitelist.contains(dialogId))) {
+            return true;
+        }
+        if (NekoConfig.huanghunBlockMutualGroupMessages.Bool()
                 && isOfficiallyBlocked(account, senderId)) {
-            synchronized (state) {
-                hidden = !(senderId > 0 && state.whitelist.contains(senderId))
-                        && !(dialogId < 0 && state.dialogWhitelist.contains(dialogId));
-            }
+            return true;
         }
-        if (!hidden && !dialogWhitelisted && isHiddenDialog(account, dialogId)) {
-            hidden = true;
+        // Only the auto-category score remains; list cases handled above.
+        if (dialogId < 0 && autoCategoryDialog(account, dialogId, state) != null) {
+            return true;
         }
-        if (!hidden && !dialogWhitelisted) {
-            hidden = evaluateHit(account, message) != null;
-        }
-        trimCache(VERDICT_CACHE, 16000);
-        VERDICT_CACHE.put(cacheKey, hidden);
-        return hidden;
+        return keywordHit(account, message) != null;
     }
 
     /**
@@ -1411,16 +1666,16 @@ public final class HuanghunBlockHelper {
         if (dialogId == selfId) {
             return false;
         }
-        synchronized (state) {
-            if (dialogId > 0) {
-                return state.blacklist.contains(dialogId) && !state.whitelist.contains(dialogId);
-            }
-            if (state.dialogWhitelist.contains(dialogId)) {
-                return false;
-            }
-            if (state.hiddenDialogs.contains(dialogId)) {
-                return true;
-            }
+        ListsSnapshot lists = state.listsSnap;
+        if (dialogId > 0) {
+            return listContains(account, state, lists.blacklist, state.blacklist, dialogId)
+                    && !lists.whitelist.contains(dialogId);
+        }
+        if (lists.dialogWhitelist.contains(dialogId)) {
+            return false;
+        }
+        if (listContains(account, state, lists.hiddenDialogs, state.hiddenDialogs, dialogId)) {
+            return true;
         }
         return autoCategoryDialog(account, dialogId, state) != null;
     }
@@ -1466,6 +1721,16 @@ public final class HuanghunBlockHelper {
         if (dialogId >= 0) {
             return best;
         }
+        State state = state(account);
+        long ttlKey = mixKey(System.identityHashCode(state), dialogId);
+        ttlKey = mixKey(ttlKey, state.key.hashCode());
+        long[] ttl = DIALOG_SCORE_TTL.get(ttlKey);
+        long nowMs = System.currentTimeMillis();
+        if (ttl != null && ttl[1] > nowMs && ttl[2] == state.settingsVersion
+                && ttl[3] == recordRevision(state, dialogId)) {
+            best.score = (int) ttl[0];
+            return best;
+        }
         TLRPC.Chat chat;
         try {
             chat = MessagesController.getInstance(account).getChat(-dialogId);
@@ -1485,7 +1750,6 @@ public final class HuanghunBlockHelper {
             }
         } catch (Throwable ignored) {
         }
-        State state = state(account);
         long cacheKey = System.identityHashCode(state);
         cacheKey = mixKey(cacheKey, dialogId);
         cacheKey = mixKey(cacheKey, state.settingsVersion);
@@ -1495,6 +1759,8 @@ public final class HuanghunBlockHelper {
         cacheKey = mixKey(cacheKey, about.hashCode());
         DialogScore cached = DIALOG_SCORE_CACHE.get(cacheKey);
         if (cached != null) {
+            DIALOG_SCORE_TTL.put(ttlKey, new long[]{cached.score, nowMs + 30000,
+                    state.settingsVersion, recordRevision(state, dialogId)});
             return cached;
         }
         // Normalize the dialog's own text once, not once per category.
@@ -1509,8 +1775,18 @@ public final class HuanghunBlockHelper {
         // instead of scanning all records once per category.
         Map<String, int[]> recordHits = null; // name -> [ownerHits, memberHits]
         Map<String, Set<Long>> recordSenders = null;
-        synchronized (state) {
-            for (Record record : state.records) {
+        ArrayList<Record> recordsCopy = new ArrayList<>();
+        if (!excluded) {
+            synchronized (state) {
+                for (Record r : state.records) {
+                    if (r.dialogId == dialogId) {
+                        recordsCopy.add(r);
+                    }
+                }
+            }
+        }
+        {
+            for (Record record : recordsCopy) {
                 if (record.dialogId != dialogId) {
                     continue;
                 }
@@ -1602,6 +1878,9 @@ public final class HuanghunBlockHelper {
         }
         trimCache(DIALOG_SCORE_CACHE, 8000);
         DIALOG_SCORE_CACHE.put(cacheKey, best);
+        trimCache(DIALOG_SCORE_TTL, 8000);
+        DIALOG_SCORE_TTL.put(ttlKey, new long[]{best.score, nowMs + 30000,
+                state.settingsVersion, recordRevision(state, dialogId)});
         return best;
     }
 
@@ -1613,27 +1892,31 @@ public final class HuanghunBlockHelper {
 
     /** Display unread count after local hiding; server counts stay untouched. */
     public static int adjustUnread(int account, TLRPC.Dialog dialog, int unreadCount) {
+        return adjustUnread(account, dialog, unreadCount, null);
+    }
+
+    /** knownHidden avoids a second isHiddenDialog when caller already asked. */
+    public static int adjustUnread(int account, TLRPC.Dialog dialog, int unreadCount,
+                                   Boolean knownHidden) {
         if (dialog == null || unreadCount <= 0) {
             return Math.max(0, unreadCount);
         }
-        if (isHiddenDialog(account, dialog.id)) {
+        if (knownHidden != null ? knownHidden : isHiddenDialog(account, dialog.id)) {
             return 0;
         }
         State state = state(account);
-        synchronized (state) {
-            if (dialog.id < 0 && state.dialogWhitelist.contains(dialog.id)) {
-                return unreadCount;
-            }
-            long[] offset = state.unreadOffsets.get(dialog.id);
-            if (offset == null) {
-                return unreadCount;
-            }
-            // Offset expires once the user has read past the hidden messages.
-            if (dialog.read_inbox_max_id >= offset[1] && offset[1] > 0) {
-                return unreadCount;
-            }
-            return (int) Math.max(0, unreadCount - offset[0]);
+        if (dialog.id < 0 && state.listsSnap.dialogWhitelist.contains(dialog.id)) {
+            return unreadCount;
         }
+        AtomicLongArray offset = state.unreadOffsets.get(dialog.id);
+        if (offset == null) {
+            return unreadCount;
+        }
+        long maxHiddenId = offset.get(1);
+        if (dialog.read_inbox_max_id >= maxHiddenId && maxHiddenId > 0) {
+            return unreadCount;
+        }
+        return (int) Math.max(0, unreadCount - offset.get(0));
     }
 
     // ------------------------------------------------------------ incoming
@@ -1694,8 +1977,9 @@ public final class HuanghunBlockHelper {
         }
         try {
             TLRPC.ChatFull full = MessagesController.getInstance(account).getChatFull(-dialogId);
-            if (full == null) {
-                return 0;
+            if (full == null || full.participants == null
+                    || full.participants.participants == null) {
+                return -1; // not loaded yet: do not negative-cache
             }
             if (full.participants != null && full.participants.participants != null) {
                 for (TLRPC.ChatParticipant participant : full.participants.participants) {
@@ -1729,37 +2013,33 @@ public final class HuanghunBlockHelper {
         if (!alreadyHidden) {
             return false;
         }
-        Hit hit = evaluateHit(account, message);
+        Hit hit = keywordHit(account, message);
         State state = state(account);
         boolean changed = false;
-        boolean listsChanged = false;
+        int listsChangedMask = 0;
+        boolean notifyNeeded = false;
         boolean deleteMessage = false;
         boolean blockSender = false;
         synchronized (state) {
             // Local unread offset so a blacklisted member does not raise the
             // group badge; expires when read past the hidden message.
             if (dialogId < 0 && !isHiddenDialog(account, dialogId)) {
-                long[] offset = state.unreadOffsets.get(dialogId);
+                AtomicLongArray offset = state.unreadOffsets.get(dialogId);
                 if (offset == null) {
-                    offset = new long[]{0, 0};
+                    offset = new AtomicLongArray(2);
                     state.unreadOffsets.put(dialogId, offset);
                 }
-                if (message.getId() > offset[1]) {
-                    offset[0]++;
-                    offset[1] = message.getId();
+                if (message.getId() > offset.get(1)) {
+                    offset.incrementAndGet(0);
+                    offset.set(1, message.getId());
                     changed = true;
+                    notifyNeeded = true; // badge offset changed
                 }
             }
             if (hit != null) {
                 long now = System.currentTimeMillis();
                 String key = senderId + ":" + dialogId;
-                Record record = null;
-                for (Record existing : state.records) {
-                    if (existing.key.equals(key)) {
-                        record = existing;
-                        break;
-                    }
-                }
+                Record record = state.recordIndex.get(key);
                 boolean newRecord = record == null;
                 if (newRecord) {
                     record = new Record();
@@ -1767,10 +2047,22 @@ public final class HuanghunBlockHelper {
                     record.senderId = senderId;
                     record.dialogId = dialogId;
                     record.firstHitAt = now;
-                    state.records.add(0, record);
+                    // Append, not add(0): getRecords sorts by lastHitAt,
+                    // and head-insert shifted up to 500 entries per hit.
+                    state.records.add(record);
+                    state.recordIndex.put(key, record);
                     while (state.records.size() > MAX_RECORDS) {
-                        state.records.remove(state.records.size() - 1);
+                        // Evict least-recently-hit, not queue head: an old
+                        // record hit daily must not lose its hitCount.
+                        Record dropped = state.records.get(0);
+                        for (Record r : state.records) {
+                            if (r.lastHitAt < dropped.lastHitAt) dropped = r;
+                        }
+                        state.records.remove(dropped);
+                        state.recordIndex.remove(dropped.key, dropped);
+                        state.dialogRecordRevisions.merge(dropped.dialogId, 1L, Long::sum);
                     }
+                    notifyNeeded = true;
                 }
                 // Name/kind/join-date resolution (the last one linearly
                 // scans the group's participant list) only needs to run
@@ -1785,12 +2077,19 @@ public final class HuanghunBlockHelper {
                 if (newRecord || TextUtils.isEmpty(record.dialogKind)) {
                     record.dialogKind = dialogKind(account, dialogId);
                 }
-                if (record.joinedAt == 0) {
+                if (record.joinedAt == 0 && !record.joinedAtChecked) {
+                    // Negative-cache: participants often are not loaded,
+                    // and rescanning the participant list on every hit
+                    // from this sender was pure repeated work.
                     long joined = joinedAt(account, dialogId, senderId);
-                    if (joined > 0) {
-                        record.joinedAt = joined;
+                    if (joined >= 0) {
+                        record.joinedAtChecked = true;
+                        if (joined > 0) {
+                            record.joinedAt = joined;
+                        }
                     }
                 }
+                boolean categoryChanged = !hit.categoryName.equals(record.categoryName);
                 record.lastHitAt = now;
                 record.hitCount++;
                 record.categoryName = hit.categoryName;
@@ -1809,7 +2108,7 @@ public final class HuanghunBlockHelper {
                         // channel sender (negative id) never hides the group.
                         if (senderId > 0 && !state.whitelist.contains(senderId)) {
                             boolean added = state.blacklist.add(senderId);
-                            listsChanged |= added;
+                            if (added) listsChangedMask |= LIST_BLACKLIST;
                             if (added || record.blockedAt == 0) {
                                 record.blockedAt = now;
                             }
@@ -1823,23 +2122,31 @@ public final class HuanghunBlockHelper {
                     default:
                         break;
                 }
-                // The record above changed this dialog's score inputs;
-                // move its revision before scoring so the cached score is
-                // computed (and kept) under the fresh key.
-                state.dialogRecordRevisions.merge(dialogId, 1L, Long::sum);
+                // Score inputs only move materially on a new record
+                // (new distinct sender) or while hit counts are below
+                // their score caps. Bumping the revision on every hit
+                // forced a full rescore (500-record scan + word match,
+                // under the lock) for every spam message.
+                boolean scoreInputsChanged = newRecord || categoryChanged || record.hitCount <= 12;
+                if (scoreInputsChanged) {
+                    state.dialogRecordRevisions.merge(dialogId, 1L, Long::sum);
+                }
                 // Conservative whole-group rule, evaluated with fresh evidence.
-                if (dialogId < 0 && !state.dialogWhitelist.contains(dialogId)
+                if (scoreInputsChanged && dialogId < 0 && !state.dialogWhitelist.contains(dialogId)
                         && !state.hiddenDialogs.contains(dialogId)
                         && autoCategoryDialog(account, dialogId, state) != null) {
-                    listsChanged |= state.hiddenDialogs.add(dialogId);
+                    if (state.hiddenDialogs.add(dialogId)) listsChangedMask |= LIST_HIDDEN;
                     if (record.blockedAt == 0) {
                         record.blockedAt = now;
                     }
                     changed = true;
                 }
             }
+            if (listsChangedMask != 0) {
+                notifyNeeded = true;
+            }
             if (changed) {
-                saveAfterIncoming(account, state, listsChanged);
+                saveAfterIncoming(account, state, listsChangedMask);
             }
         }
         if (blockSender) {
@@ -1862,10 +2169,11 @@ public final class HuanghunBlockHelper {
                 }
             });
         }
-        if (changed) {
-            // Coalesced: during a login-sync hit storm this collapses to
-            // one dialogs reload + sortDialogs per window instead of one
-            // per hit on the UI thread.
+        if (notifyNeeded) {
+            // Only a new record or a list change can alter what the list
+            // shows. Repeat hits from an already-blacklisted sender used
+            // to trigger a full dialogs reload + sortDialogs every
+            // coalesce window for no visible change.
             scheduleNotifyChanged(account);
         }
         return true;
@@ -1881,15 +2189,23 @@ public final class HuanghunBlockHelper {
         }
         beginIncomingBatch(account);
         try {
-            for (int i = messageObjects.size() - 1; i >= 0; i--) {
-                MessageObject message = messageObjects.get(i);
+            // Build the survivor list instead of remove(i) in a loop,
+            // which is O(N^2) array shifting on large difference batches.
+            ArrayList<MessageObject> survivors = new ArrayList<>(messageObjects.size());
+            for (MessageObject message : messageObjects) {
+                boolean hidden = false;
                 try {
-                    if (processIncoming(account, message)) {
-                        messageObjects.remove(i);
-                    }
+                    hidden = processIncoming(account, message);
                 } catch (Throwable error) {
                     FileLog.e(error);
                 }
+                if (!hidden) {
+                    survivors.add(message);
+                }
+            }
+            if (survivors.size() != messageObjects.size()) {
+                messageObjects.clear();
+                messageObjects.addAll(survivors);
             }
         } finally {
             endIncomingBatch(account);

@@ -23020,6 +23020,15 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         unreadUnmutedDialogs = 0;
+        // One hidden verdict per dialog per sort, shared by folder and
+        // main scans (was 2-4x per dialog).
+        java.util.HashSet<Long> huanghunHiddenDialogs = new java.util.HashSet<>();
+        for (int a = 0, N = allDialogs.size(); a < N; a++) {
+            TLRPC.Dialog d = allDialogs.get(a);
+            if (HuanghunBlockHelper.isHiddenDialog(currentAccount, d.id)) {
+                huanghunHiddenDialogs.add(d.id);
+            }
+        }
         boolean selfAdded = false;
         long selfId = getUserConfig().getClientUserId();
         if (selectedDialogFilter[0] != null || selectedDialogFilter[1] != null) {
@@ -23156,7 +23165,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 dialogsForward.add(d);
             }
-            boolean huanghunHiddenDialog = HuanghunBlockHelper.isHiddenDialog(currentAccount, d.id);
+            boolean huanghunHiddenDialog = huanghunHiddenDialogs.contains(d.id);
             if (!huanghunHiddenDialog && (getDialogUnreadCount(d) != 0 || d.unread_mark) && !isDialogMuted(d.id, 0)) {
                 unreadUnmutedDialogs++;
             }
@@ -24159,6 +24168,9 @@ public class MessagesController extends BaseController implements NotificationCe
         TLRPC.Chat chatLocal = getChat(-d.id);
         if (chatLocal != null && (chatLocal.forum || chatLocal.monoforum)) {
             unreadCount = topicsController.getForumUnreadCount(-d.id)[0];
+        }
+        if (unreadCount <= 0) {
+            return 0; // skip hidden-dialog verdict per dialog in sortDialogs
         }
         return HuanghunBlockHelper.adjustUnread(currentAccount, d, unreadCount);
     }
