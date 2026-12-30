@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -52,6 +53,14 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
     StickerEmptyView emptyView;
     public final @NonNull RecyclerListView recyclerListView;
     DownloadsAdapter adapter = new DownloadsAdapter();
+    // Huanghun: opt-in liquid-glass rows for the search downloads tab.
+    private boolean wallpaperGlass;
+
+    public void setWallpaperGlass(boolean wallpaperGlass) {
+        this.wallpaperGlass = wallpaperGlass;
+        setBackgroundColor(Color.TRANSPARENT);
+        recyclerListView.setBackgroundColor(Color.TRANSPARENT);
+    }
     private final int currentAccount;
 
     ArrayList<MessageObject> currentLoadingFiles = new ArrayList<>();
@@ -542,6 +551,9 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
             int type = holder.getItemViewType();
             if (type == 0) {
                 GraySectionCell graySectionCell = (GraySectionCell) holder.itemView;
+                if (wallpaperGlass) {
+                    graySectionCell.setNoBackground(true);
+                }
                 if (position == downloadingFilesHeader) {
                     String header = LocaleController.getString(R.string.Downloading);
                     if (graySectionCell.getText().equals(header)) {
@@ -574,7 +586,11 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                     boolean showReorder = uiCallback.actionModeShowing() && position >= downloadingFilesStartRow && position < downloadingFilesEndRow;
                     if (type == 1) {
                         Cell view = (Cell) holder.itemView;
-                        view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                        if (wallpaperGlass) {
+                            view.setBackground(UniversalAdapter.createWallpaperGlassDrawable());
+                        } else {
+                            view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                        }
                         int oldId = view.sharedDocumentCell.getMessage() == null ? 0 : view.sharedDocumentCell.getMessage().getId();
                         view.sharedDocumentCell.setDocument(messageObject, true);
                         messageHashIdTmp.set(view.sharedDocumentCell.getMessage().getId(), view.sharedDocumentCell.getMessage().getDialogId());
@@ -582,6 +598,9 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                         view.sharedDocumentCell.showReorderIcon(showReorder, oldId == messageObject.getId());
                     } else if (type == 2) {
                         SharedAudioCell sharedAudioCell = (SharedAudioCell) holder.itemView;
+                        if (wallpaperGlass) {
+                            sharedAudioCell.setBackground(UniversalAdapter.createWallpaperGlassDrawable());
+                        }
                         int oldId = sharedAudioCell.getMessage() == null ? 0 : sharedAudioCell.getMessage().getId();
                         sharedAudioCell.setMessageObject(messageObject, true);
                         messageHashIdTmp.set(sharedAudioCell.getMessage().getId(), sharedAudioCell.getMessage().getDialogId());

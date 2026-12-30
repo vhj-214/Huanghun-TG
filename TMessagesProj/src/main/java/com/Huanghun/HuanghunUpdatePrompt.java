@@ -20,6 +20,7 @@ public final class HuanghunUpdatePrompt {
     private static final long DISPLAY_RETRY_DELAY_MS = 500L;
 
     private static boolean checkInFlight;
+    private static long lastCheckMs;
     private static boolean foregroundPendingOnError;
     private static boolean displayRetryScheduled;
     private static int displayRetryCount;
@@ -36,12 +37,15 @@ public final class HuanghunUpdatePrompt {
         synchronized (HuanghunUpdatePrompt.class) {
             resumedActivity = new WeakReference<>(activity);
             displayRetryCount = 0;
-            if (checkInFlight) {
+            if (!checkInFlight && System.currentTimeMillis() - lastCheckMs < 6 * 60 * 60_000L) {
+                startCheck = false;
+            } else if (checkInFlight) {
                 foregroundPendingOnError = true;
                 startCheck = false;
             } else {
                 foregroundPendingOnError = false;
                 checkInFlight = true;
+                lastCheckMs = System.currentTimeMillis();
                 startCheck = true;
             }
         }

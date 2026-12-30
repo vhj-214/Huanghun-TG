@@ -363,6 +363,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
         searchListView.addEdgeEffectListener(this::invalidateBlur);
 
         noMediaFiltersSearchView = new FilteredSearchView(parent);
+        noMediaFiltersSearchView.setTransparentBackground(parent.shouldUseWallpaperBackedMainGlass());
         noMediaFiltersSearchView.recyclerListView.setClipToPadding(false);
         noMediaFiltersSearchView.recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -504,6 +505,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                 AndroidUtilities.hideKeyboard(fragment.getParentActivity().getCurrentFocus());
             }
         });
+        channelsSearchAdapter.setWallpaperGlass(parent.shouldUseWallpaperBackedMainGlass());
         channelsSearchListView.setOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
@@ -581,6 +583,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                 AndroidUtilities.hideKeyboard(fragment.getParentActivity().getCurrentFocus());
             }
         });
+        botsSearchAdapter.setWallpaperGlass(parent.shouldUseWallpaperBackedMainGlass());
         botsSearchListView.setOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
@@ -658,6 +661,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                 hashtagSearchLayoutManager.scrollToPositionWithOffset(0, 0);
             }
         });
+        hashtagSearchAdapter.setWallpaperGlass(parent.shouldUseWallpaperBackedMainGlass());
         hashtagSearchListView.setOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
@@ -677,6 +681,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
 
         postsAreNew = false; // MessagesController.getGlobalMainSettings().getInt("searchpostsnew", 0) < 3;
         postsSearchContainer = new PostsSearchContainer(context, fragment);
+        postsSearchContainer.setWallpaperGlass(parent.shouldUseWallpaperBackedMainGlass());
         postsSearchContainer.listView.setClipToPadding(false);
         postsSearchContainer.listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -1830,6 +1835,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                 return hashtagSearchContainer;
             } else if (viewType == 2) {
                 downloadsContainer = new SearchDownloadsContainer(parent, currentAccount);
+                downloadsContainer.setWallpaperGlass(parent.shouldUseWallpaperBackedMainGlass());
                 downloadsContainer.setPagesPaddings(pagesPaddingTop, pagesPaddingBottom);
                 downloadsContainer.recyclerListView.setClipToPadding(false);
                 downloadsContainer.recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -1846,6 +1852,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                 return postsSearchContainer;
             } else {
                 FilteredSearchView filteredSearchView = new FilteredSearchView(parent);
+                filteredSearchView.setTransparentBackground(parent.shouldUseWallpaperBackedMainGlass());
                 filteredSearchView.setChatPreviewDelegate(chatPreviewDelegate);
                 filteredSearchView.setUiCallback(SearchViewPager.this);
                 filteredSearchView.setPagesPaddings(pagesPaddingTop, pagesPaddingBottom);

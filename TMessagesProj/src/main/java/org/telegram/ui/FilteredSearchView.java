@@ -305,6 +305,15 @@ public class FilteredSearchView extends FrameLayout implements NotificationCente
 
     private UiCallback uiCallback;
 
+    // Huanghun: opt-in transparent root for search tabs rendered above the
+    // wallpaper-backed home glass. Default off (topics/community keep white).
+    private boolean transparentBackground;
+
+    public void setTransparentBackground(boolean transparent) {
+        transparentBackground = transparent;
+        setBackgroundColor(transparent ? Color.TRANSPARENT : Theme.getColor(Theme.key_windowBackgroundWhite));
+    }
+
     public FilteredSearchView(@NonNull BaseFragment fragment) {
         super(fragment.getParentActivity());
         parentFragment = fragment;
@@ -1181,7 +1190,11 @@ public class FilteredSearchView extends FrameLayout implements NotificationCente
                     break;
                 case 2:
                     view = new GraySectionCell(mContext);
-                    view.setBackgroundColor(Theme.getColor(Theme.key_graySection) & 0xf2ffffff);
+                    if (transparentBackground) {
+                        ((GraySectionCell) view).setNoBackground(true);
+                    } else {
+                        view.setBackgroundColor(Theme.getColor(Theme.key_graySection) & 0xf2ffffff);
+                    }
                     break;
                 case 1:
                 default:
@@ -1426,7 +1439,11 @@ public class FilteredSearchView extends FrameLayout implements NotificationCente
         public View getSectionHeaderView(int section, View view) {
             if (view == null) {
                 view = new GraySectionCell(mContext);
-                view.setBackgroundColor(Theme.getColor(Theme.key_graySection) & 0xf2ffffff);
+                if (transparentBackground) {
+                    ((GraySectionCell) view).setNoBackground(true);
+                } else {
+                    view.setBackgroundColor(Theme.getColor(Theme.key_graySection) & 0xf2ffffff);
+                }
             }
             if (section == 0) {
                 view.setAlpha(0f);
@@ -1449,6 +1466,9 @@ public class FilteredSearchView extends FrameLayout implements NotificationCente
             switch (viewType) {
                 case 0:
                     view = new GraySectionCell(mContext);
+                    if (transparentBackground) {
+                        ((GraySectionCell) view).setNoBackground(true);
+                    }
                     break;
                 case 1:
                     view = new SharedLinkCell(mContext, SharedLinkCell.VIEW_TYPE_GLOBAL_SEARCH);
@@ -1567,7 +1587,11 @@ public class FilteredSearchView extends FrameLayout implements NotificationCente
         public View getSectionHeaderView(int section, View view) {
             if (view == null) {
                 view = new GraySectionCell(mContext);
-                view.setBackgroundColor(Theme.getColor(Theme.key_graySection) & 0xf2ffffff);
+                if (transparentBackground) {
+                    ((GraySectionCell) view).setNoBackground(true);
+                } else {
+                    view.setBackgroundColor(Theme.getColor(Theme.key_graySection) & 0xf2ffffff);
+                }
             }
             if (section == 0) {
                 view.setAlpha(0f);
@@ -1591,6 +1615,9 @@ public class FilteredSearchView extends FrameLayout implements NotificationCente
             switch (viewType) {
                 case 0:
                     view = new GraySectionCell(mContext);
+                    if (transparentBackground) {
+                        ((GraySectionCell) view).setNoBackground(true);
+                    }
                     break;
                 case 1:
                     view = new SharedDocumentCell(mContext, SharedDocumentCell.VIEW_TYPE_GLOBAL_SEARCH);
@@ -1827,6 +1854,9 @@ public class FilteredSearchView extends FrameLayout implements NotificationCente
                 default:
                 case 2:
                     GraySectionCell cell = new GraySectionCell(parent.getContext());
+                    if (transparentBackground) {
+                        cell.setNoBackground(true);
+                    }
                     cell.setText(LocaleController.getString(R.string.SearchMessages));
                     view = cell;
                     break;
@@ -2041,7 +2071,9 @@ public class FilteredSearchView extends FrameLayout implements NotificationCente
         ArrayList<ThemeDescription> arrayList = new ArrayList<>();
         arrayList.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_windowBackgroundWhite));
 
-        arrayList.add(new ThemeDescription(this, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundWhite));
+        if (!transparentBackground) {
+            arrayList.add(new ThemeDescription(this, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundWhite));
+        }
         arrayList.add(new ThemeDescription(this, 0, null, null, null, null, Theme.key_dialogBackground));
         arrayList.add(new ThemeDescription(this, 0, null, null, null, null, Theme.key_windowBackgroundGray));
 
@@ -2110,7 +2142,9 @@ public class FilteredSearchView extends FrameLayout implements NotificationCente
         arrayList.add(new ThemeDescription(recyclerListView, ThemeDescription.FLAG_CHECKBOXCHECK, new Class[]{DialogCell.class}, new String[]{"checkBox"}, null, null, null, Theme.key_checkboxCheck));
 
         arrayList.add(new ThemeDescription(recyclerListView, ThemeDescription.FLAG_SECTIONS, new Class[]{GraySectionCell.class}, new String[]{"textView"}, null, null, null, Theme.key_graySectionText));
-        arrayList.add(new ThemeDescription(recyclerListView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR | ThemeDescription.FLAG_SECTIONS, new Class[]{GraySectionCell.class}, null, null, null, Theme.key_graySection));
+        if (!transparentBackground) {
+            arrayList.add(new ThemeDescription(recyclerListView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR | ThemeDescription.FLAG_SECTIONS, new Class[]{GraySectionCell.class}, null, null, null, Theme.key_graySection));
+        }
 
         arrayList.add(new ThemeDescription(emptyView.title, ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
         arrayList.add(new ThemeDescription(emptyView.subtitle, ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteGrayText));

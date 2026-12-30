@@ -39,6 +39,7 @@ public final class HuanghunPublicStateHelper {
 
     private static final String PREFS = "huanghun_public_state_cache";
     private static final long FETCH_THROTTLE_MS = 1_000L;
+    private static final long SUCCESS_TTL_MS = 5 * 60_000L;
     private static final long POLL_MS = 3_000L;
     private static final Handler POLL_HANDLER = new Handler(Looper.getMainLooper());
     private static int watchedAccount = -1;
@@ -46,12 +47,12 @@ public final class HuanghunPublicStateHelper {
     private static final Runnable POLL_RUNNABLE = new Runnable() {
         @Override public void run() {
             if (watchedUid > 0 && watchedAccount >= 0) {
-                fetchIfStale(watchedAccount, watchedUid);
+                fetchInternal(watchedAccount, watchedUid, true);
                 // Own state carries gift records merged in by senders;
                 // polling only the peer hid incoming records in chat.
                 long ownUid = UserConfig.getInstance(watchedAccount).getClientUserId();
                 if (ownUid > 0 && ownUid != watchedUid) {
-                    fetchIfStale(watchedAccount, ownUid);
+                    fetchInternal(watchedAccount, ownUid, true);
                 }
                 POLL_HANDLER.postDelayed(this, POLL_MS);
             }
@@ -114,6 +115,19 @@ public final class HuanghunPublicStateHelper {
     private static final HashMap<Long, State> CACHE = new HashMap<>();
     private static final HashMap<Long, Long> LAST_FETCH_MS = new HashMap<>();
     private static final HashSet<Long> IN_FLIGHT = new HashSet<>();
+    // uid -> earliest retry time after an error/empty response. Without
+    // this, clearing the throttle on error made every dialog-cell bind
+    // of a non-Huanghun user (404) fire a fresh network request, so
+    // scrolling a long chat list turned into a request storm.
+    private static final HashMap<Long, Long> RETRY_AFTER_MS = new HashMap<>();
+    private static final long ERROR_RETRY_MS = 30_000L;
+    // uid -> last local-mirror rebuild. refreshLocalAccount rebuilds the
+    // whole public state (gift JSON, parse, prefs rewrite) on the calling
+    // thread; the 3s own-uid poll used to run it every tick. Local changes
+    // publish immediately through their own paths, so mirroring at most
+    // every 30s (fetchNow forces) loses nothing.
+    private static final HashMap<Long, Long> LAST_LOCAL_REFRESH_MS = new HashMap<>();
+    private static final long LOCAL_REFRESH_THROTTLE_MS = 30_000L;
     private static boolean diskLoaded;
 
     private HuanghunPublicStateHelper() {
@@ -227,6 +241,52 @@ public final class HuanghunPublicStateHelper {
         return parts.isEmpty() ? null : String.join(" · ", parts);
     }
 
+    /**
+     * Display-relevant equality for poll dedup: every field a badge,
+     * profile, gift wall or merged-record surface can show. Gift identity
+     * is compared by collectible id + worn flag; transfer/record identity
+     * by id, so a same-size replacement still counts as changed.
+     */
+    private static boolean displayStateEquals(State a, State b) {
+        if (a.premiumActive != b.premiumActive
+                || a.premiumUntilMs != b.premiumUntilMs
+                || a.stars != b.stars
+                || a.gram != b.gram
+                || Double.compare(a.walletBalance, b.walletBalance) != 0
+                || a.emojiDocumentId != b.emojiDocumentId
+                || a.emojiUntilSec != b.emojiUntilSec
+                || a.hasMountedGiftIds != b.hasMountedGiftIds
+                || a.mountedUpdatedAt != b.mountedUpdatedAt
+                || !a.mountedGiftIds.equals(b.mountedGiftIds)
+                || (a.businessHours == null) != (b.businessHours == null)
+                || (a.businessLocation == null) != (b.businessLocation == null)
+                || a.gifts.size() != b.gifts.size()
+                || a.walletTransfers.size() != b.walletTransfers.size()
+                || a.giftRecords.size() != b.giftRecords.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.gifts.size(); i++) {
+            Gift ga = a.gifts.get(i);
+            Gift gb = b.gifts.get(i);
+            if (ga.collectibleId != gb.collectibleId || ga.localStyle != gb.localStyle) {
+                return false;
+            }
+        }
+        for (int i = 0; i < a.walletTransfers.size(); i++) {
+            if (!a.walletTransfers.get(i).optString("id", "")
+                    .equals(b.walletTransfers.get(i).optString("id", ""))) {
+                return false;
+            }
+        }
+        for (int i = 0; i < a.giftRecords.size(); i++) {
+            if (!a.giftRecords.get(i).optString("id", "")
+                    .equals(b.giftRecords.get(i).optString("id", ""))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** True when a state carries no display effect or merged record at all. */
     private static boolean isEmptyState(State state) {
         return state == null
@@ -249,9 +309,33 @@ public final class HuanghunPublicStateHelper {
      * in flight, and a no-op for bots, channels and our own accounts
      * (our own state is local and always fresher than the published one).
      */
-    public static void fetchIfStale(int currentAccount, long targetUid) {
+    public static void fetchIfStale(int currentAccount, long targetUid) { fetchInternal(currentAccount,targetUid,false); }
+    private static void fetchInternal(int currentAccount, long targetUid, boolean bypassSuccessTtl) {
         if (targetUid <= 0 || ApplicationLoader.applicationContext == null) {
             return;
+        }
+        // Throttle/in-flight/backoff check FIRST. This is called from
+        // badge rendering (MessagesController.isPremiumUser) on every
+        // dialog-cell bind; the account scan below walks all 100 slots
+        // (and refreshLocalAccount rebuilds + reparses + rewrites the
+        // local mirror), so running it before the throttle check made
+        // every bind of a user dialog pay that cost even when the fetch
+        // itself was throttled away.
+        long now = System.currentTimeMillis();
+        synchronized (HuanghunPublicStateHelper.class) {
+            ensureDiskLoaded();
+            State cachedState = CACHE.get(targetUid);
+            if (!bypassSuccessTtl && cachedState != null && cachedState.fetchedAtMs > 0
+                    && now - cachedState.fetchedAtMs < SUCCESS_TTL_MS) return;
+            Long last = LAST_FETCH_MS.get(targetUid);
+            Long retryAfter = RETRY_AFTER_MS.get(targetUid);
+            if (IN_FLIGHT.contains(targetUid)
+                    || (last != null && now - last < FETCH_THROTTLE_MS)
+                    || (retryAfter != null && now < retryAfter)) {
+                return;
+            }
+            IN_FLIGHT.add(targetUid);
+            LAST_FETCH_MS.put(targetUid, now);
         }
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             UserConfig config = UserConfig.getInstance(account);
@@ -261,7 +345,18 @@ public final class HuanghunPublicStateHelper {
                 // mirror them into the display cache instead of skipping
                 // (skipping left its profile at balance 0 with no summary
                 // even after that account had uploaded its backup).
-                refreshLocalAccount(account);
+                boolean refreshDue;
+                synchronized (HuanghunPublicStateHelper.class) {
+                    Long lastRefresh = LAST_LOCAL_REFRESH_MS.get(targetUid);
+                    refreshDue = lastRefresh == null
+                            || now - lastRefresh >= LOCAL_REFRESH_THROTTLE_MS;
+                    if (refreshDue) {
+                        LAST_LOCAL_REFRESH_MS.put(targetUid, now);
+                    }
+                }
+                if (refreshDue) {
+                    refreshLocalAccount(account);
+                }
                 // Own/other logged-in account: still pull published state.
                 // Gifts/premium merged in by another Huanghun sender only
                 // exist server-side until this fetch; returning on a
@@ -269,28 +364,20 @@ public final class HuanghunPublicStateHelper {
                 break;
             }
         }
-        synchronized (HuanghunPublicStateHelper.class) {
-            ensureDiskLoaded();
-            long now = System.currentTimeMillis();
-            Long last = LAST_FETCH_MS.get(targetUid);
-            if (IN_FLIGHT.contains(targetUid)
-                    || (last != null && now - last < FETCH_THROTTLE_MS)) {
-                return;
-            }
-            IN_FLIGHT.add(targetUid);
-            LAST_FETCH_MS.put(targetUid, now);
-        }
         CloudStorageHelper.getInstance(currentAccount).getPublicState(targetUid, (stateJson, error) -> {
             synchronized (HuanghunPublicStateHelper.class) {
                 IN_FLIGHT.remove(targetUid);
             }
             if (error != null) {
                 // 404 simply means that user is not a Huanghun user (or
-                // never published); keep any older cache untouched. Clear
-                // the throttle so reopening the profile retries instead
-                // of staying blank for a minute after a transient error.
+                // never published); keep any older cache untouched and
+                // back off instead of clearing the throttle: badge
+                // rendering calls fetchIfStale on every cell bind, so an
+                // immediate retry turned scrolling into a request storm.
+                // fetchNow (profile/chat open) still forces a retry.
                 synchronized (HuanghunPublicStateHelper.class) {
-                    LAST_FETCH_MS.remove(targetUid);
+                    RETRY_AFTER_MS.put(targetUid,
+                            System.currentTimeMillis() + ERROR_RETRY_MS);
                 }
                 return;
             }
@@ -298,10 +385,11 @@ public final class HuanghunPublicStateHelper {
                 // Empty response (no "state" object server-side): it
                 // carries no information, so it must not overwrite the
                 // cached membership / gifts / balances in memory or on
-                // disk. Clear the throttle like an error so the next
-                // profile/chat open or poll retries.
+                // disk. Back off like an error; the next profile/chat
+                // open (fetchNow) or a later poll retries.
                 synchronized (HuanghunPublicStateHelper.class) {
-                    LAST_FETCH_MS.remove(targetUid);
+                    RETRY_AFTER_MS.put(targetUid,
+                            System.currentTimeMillis() + ERROR_RETRY_MS);
                 }
                 return;
             }
@@ -314,18 +402,32 @@ public final class HuanghunPublicStateHelper {
                 if (cached != null && !isEmptyState(cached)) {
                     // Semantically empty state over a non-empty cache
                     // is the same wipe in a fuller envelope; keep the
-                    // known effects and retry on the next fetch.
+                    // known effects and retry after the backoff window.
                     synchronized (HuanghunPublicStateHelper.class) {
-                        LAST_FETCH_MS.remove(targetUid);
+                        RETRY_AFTER_MS.put(targetUid,
+                                System.currentTimeMillis() + ERROR_RETRY_MS);
                     }
                     return;
                 }
             }
             state.fetchedAtMs = System.currentTimeMillis();
-            applyWalletTransfers(currentAccount, targetUid, state);
-            applyGiftRecords(currentAccount, targetUid, state);
+            // The 3s poll refetches the watched uid forever; when nothing
+            // display-relevant changed, skip the prefs rewrite and the
+            // UI notifications below (updateInterfaces rebinds visible
+            // rows, whose badge check fetched again: a self-exciting
+            // loop that kept the main thread busy every poll tick).
+            State previous = getCached(targetUid);
+            boolean unchanged = previous != null && displayStateEquals(previous, state);
+            if (!unchanged || previous.fetchedAtMs <= 0) {
+                applyWalletTransfers(currentAccount, targetUid, state);
+                applyGiftRecords(currentAccount, targetUid, state);
+            }
             synchronized (HuanghunPublicStateHelper.class) {
                 CACHE.put(targetUid, state);
+                RETRY_AFTER_MS.remove(targetUid);
+            }
+            if (unchanged) {
+                return;
             }
             // Same account, another device: adopt its worn-gift set so
             // this device's own avatar gifts match (no-op for others).
@@ -614,8 +716,10 @@ public final class HuanghunPublicStateHelper {
     public static void fetchNow(int currentAccount, long targetUid) {
         synchronized (HuanghunPublicStateHelper.class) {
             LAST_FETCH_MS.remove(targetUid);
+            RETRY_AFTER_MS.remove(targetUid);
+            LAST_LOCAL_REFRESH_MS.remove(targetUid);
         }
-        fetchIfStale(currentAccount, targetUid);
+        fetchInternal(currentAccount, targetUid, true);
     }
 
     /** Polling fallback while a profile/chat is being viewed. */

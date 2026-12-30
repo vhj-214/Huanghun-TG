@@ -30,6 +30,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLongArray;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 import tw.nekomimi.nekogram.NekoConfig;
 
@@ -232,6 +234,23 @@ public final class HuanghunBlockHelper {
     private static final Map<Long, Boolean> VERDICT_CACHE = new ConcurrentHashMap<>();
     private static final Map<Long, DialogScore> DIALOG_SCORE_CACHE = new ConcurrentHashMap<>();
 
+    // Incoming-hit batching. processIncoming runs on the UI thread (via
+    // NotificationsController.processNewMessages), and during login sync a
+    // difference batch can contain many hits at once. Saving the whole
+    // state JSON and firing notifyChanged (dialogsNeedReload + a full
+    // sortDialogs over every dialog) once per hit made the cost
+    // hits x dialogs on the UI thread, which is what froze accounts with
+    // many dialogs while blocking was running. Within one incoming batch
+    // the save is deferred and flushed once at the end, and the UI
+    // notification is coalesced/throttled (see scheduleNotifyChanged).
+    private static final Object BATCH_LOCK = new Object();
+    private static final Map<Integer, Integer> BATCH_DEPTHS = new HashMap<>();
+    // account -> accumulated listsChanged flag for the deferred save
+    private static final Map<Integer, Boolean> PENDING_SAVES = new HashMap<>();
+    // account -> scheduled coalesced notifyChanged runnable
+    private static final Map<Integer, Runnable> PENDING_NOTIFIES = new HashMap<>();
+    private static final long NOTIFY_COALESCE_MS = 800L;
+
     private static long mixKey(long seed, long value) {
         long z = seed + value + 0x9E3779B97F4A7C15L;
         z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
@@ -243,8 +262,13 @@ public final class HuanghunBlockHelper {
         if (cache.size() <= maxSize) {
             return;
         }
-        // Drop roughly half; ConcurrentHashMap iteration tolerates removal.
-        int toRemove = cache.size() - maxSize / 2;
+        // Amortized trim: dropping half the cache in one call deleted
+        // ~8000 entries on the UI thread once the verdict cache filled
+        // (busy accounts reach the cap quickly), causing a periodic
+        // hitch. Removing a small slice per miss keeps the cache near
+        // the cap with no single expensive call; ConcurrentHashMap
+        // iteration tolerates removal.
+        int toRemove = Math.min(cache.size() - maxSize / 2, 256);
         for (Object key : cache.keySet()) {
             if (toRemove-- <= 0) {
                 break;
@@ -272,20 +296,49 @@ public final class HuanghunBlockHelper {
                 "huanghun_block_" + accountKey(account), Context.MODE_PRIVATE);
     }
 
+    // Slot -> (uid, state) fast path: state() runs per message verdict and
+    // per dialog-cell bind, and the map path allocates the account key
+    // string and hashes it on every call. The uid check keeps a slot that
+    // switched to a different logged-in user from serving the old state.
+    private static final AtomicReferenceArray<State> SLOT_STATES =
+            new AtomicReferenceArray<>(UserConfig.MAX_ACCOUNT_COUNT);
+    private static final AtomicLongArray SLOT_UIDS =
+            new AtomicLongArray(UserConfig.MAX_ACCOUNT_COUNT);
+
     private static State state(int account) {
+        long uid = 0;
+        if (account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT) {
+            try {
+                uid = UserConfig.getInstance(account).getClientUserId();
+            } catch (Throwable ignored) {
+            }
+            if (uid != 0 && SLOT_UIDS.get(account) == uid) {
+                State cached = SLOT_STATES.get(account);
+                if (cached != null) {
+                    return cached;
+                }
+            }
+        }
         String key = accountKey(account);
         State state = STATES.get(key);
-        if (state != null) {
-            return state;
-        }
-        synchronized (HuanghunBlockHelper.class) {
-            state = STATES.get(key);
-            if (state == null) {
-                state = load(account);
-                STATES.put(key, state);
+        if (state == null) {
+            synchronized (HuanghunBlockHelper.class) {
+                state = STATES.get(key);
+                if (state == null) {
+                    state = load(account);
+                    STATES.put(key, state);
+                }
             }
-            return state;
         }
+        if (uid != 0) {
+            // Publish uid last (cleared first) so a concurrent reader never
+            // pairs one user's uid with another user's state during a
+            // slot account switch.
+            SLOT_UIDS.set(account, 0);
+            SLOT_STATES.set(account, state);
+            SLOT_UIDS.set(account, uid);
+        }
+        return state;
     }
 
     private static State load(int account) {
@@ -484,13 +537,89 @@ public final class HuanghunBlockHelper {
      * save() through the version bump being skipped here.
      */
     private static void saveAfterIncoming(int account, State state, boolean listsChanged) {
+        synchronized (BATCH_LOCK) {
+            Integer depth = BATCH_DEPTHS.get(account);
+            if (depth != null && depth > 0) {
+                // Defer to the end of the incoming batch: one full-state
+                // serialization per batch instead of one per hit. The
+                // listVersion bump is deferred with it; verdicts computed
+                // later in the same batch still read the live black/white
+                // lists on a cache miss, and the bump at flush invalidates
+                // every pre-batch cache key.
+                Boolean pending = PENDING_SAVES.get(account);
+                PENDING_SAVES.put(account, listsChanged || (pending != null && pending));
+                return;
+            }
+        }
         if (listsChanged) {
             state.listVersion++;
         }
         saveStateJson(account, state);
     }
 
+    private static void beginIncomingBatch(int account) {
+        synchronized (BATCH_LOCK) {
+            Integer depth = BATCH_DEPTHS.get(account);
+            BATCH_DEPTHS.put(account, depth == null ? 1 : depth + 1);
+        }
+    }
+
+    private static void endIncomingBatch(int account) {
+        Boolean listsChanged;
+        synchronized (BATCH_LOCK) {
+            Integer depth = BATCH_DEPTHS.get(account);
+            if (depth == null || depth <= 1) {
+                BATCH_DEPTHS.remove(account);
+                listsChanged = PENDING_SAVES.remove(account);
+            } else {
+                BATCH_DEPTHS.put(account, depth - 1);
+                return;
+            }
+        }
+        if (listsChanged != null) {
+            State state = state(account);
+            synchronized (state) {
+                if (listsChanged) {
+                    state.listVersion++;
+                }
+                saveStateJson(account, state);
+            }
+        }
+    }
+
+    /**
+     * Coalesced UI refresh for incoming hits: at most one notifyChanged
+     * (full dialogs reload + sortDialogs) per NOTIFY_COALESCE_MS window,
+     * with the final state always delivered within that window after the
+     * hit that scheduled it. User-driven changes keep using the immediate
+     * {@link #notifyChanged(int)}.
+     */
+    private static void scheduleNotifyChanged(int account) {
+        Runnable runnable;
+        synchronized (BATCH_LOCK) {
+            if (PENDING_NOTIFIES.containsKey(account)) {
+                return;
+            }
+            runnable = () -> {
+                synchronized (BATCH_LOCK) {
+                    PENDING_NOTIFIES.remove(account);
+                }
+                notifyChanged(account);
+            };
+            PENDING_NOTIFIES.put(account, runnable);
+        }
+        AndroidUtilities.runOnUIThread(runnable, NOTIFY_COALESCE_MS);
+    }
+
     public static void notifyChanged(int account) {
+        // An immediate refresh supersedes a scheduled coalesced one.
+        Runnable pending;
+        synchronized (BATCH_LOCK) {
+            pending = PENDING_NOTIFIES.remove(account);
+        }
+        if (pending != null) {
+            AndroidUtilities.cancelRunOnUIThread(pending);
+        }
         try {
             NotificationCenter center = NotificationCenter.getInstance(account);
             center.postNotificationName(NotificationCenter.huanghunMutualGroupMessageBlockChanged);
@@ -945,16 +1074,17 @@ public final class HuanghunBlockHelper {
     }
 
     /**
-     * Category matching: normalized contains only. The text is lowercased
-     * once and normalized at most once (lazily); separator evasions
-     * (博 彩 / 博*彩 / 全角) are caught by the normalized form.
+     * Category matching: normalized contains only. The caller lowercases
+     * and normalizes the text once and shares both forms across the
+     * exclude list and every enabled category (previously each category
+     * re-lowercased and re-normalized the whole message); separator
+     * evasions (博 彩 / 博*彩 / 全角) are caught by the normalized form.
      */
-    private static String matchCompiled(String text, CompiledWords compiled) {
-        if (TextUtils.isEmpty(text) || compiled == null || compiled.words.length == 0) {
+    private static String matchCompiled(String lowerText, String normalizedText,
+                                        CompiledWords compiled) {
+        if (compiled == null || compiled.words.length == 0) {
             return null;
         }
-        String lowerText = text.toLowerCase(Locale.ROOT);
-        String normalizedText = null;
         for (int i = 0; i < compiled.words.length; i++) {
             if (compiled.words[i].isEmpty()) {
                 continue;
@@ -962,13 +1092,9 @@ public final class HuanghunBlockHelper {
             if (lowerText.contains(compiled.lower[i])) {
                 return compiled.words[i];
             }
-            if (!compiled.normalized[i].isEmpty()) {
-                if (normalizedText == null) {
-                    normalizedText = normalizeForMatch(text);
-                }
-                if (normalizedText.contains(compiled.normalized[i])) {
-                    return compiled.words[i];
-                }
+            if (!compiled.normalized[i].isEmpty()
+                    && normalizedText.contains(compiled.normalized[i])) {
+                return compiled.words[i];
             }
         }
         return null;
@@ -1057,19 +1183,18 @@ public final class HuanghunBlockHelper {
         return builder.toString();
     }
 
-    private static boolean isExcluded(CompiledWords excludeWords, String text) {
-        if (TextUtils.isEmpty(text) || excludeWords == null || excludeWords.words.length == 0) {
+    private static boolean isExcluded(CompiledWords excludeWords, String lowerText,
+                                      String normalizedText) {
+        if (excludeWords == null || excludeWords.words.length == 0) {
             return false;
         }
-        String lowerText = text.toLowerCase(Locale.ROOT);
-        String normalizedText = null;
         for (int i = 0; i < excludeWords.lower.length; i++) {
             if (!excludeWords.lower[i].isEmpty() && lowerText.contains(excludeWords.lower[i])) {
                 return true;
             }
-            if (!excludeWords.normalized[i].isEmpty()) {
-                if (normalizedText == null) normalizedText = normalizeForMatch(text);
-                if (normalizedText.contains(excludeWords.normalized[i])) return true;
+            if (!excludeWords.normalized[i].isEmpty()
+                    && normalizedText.contains(excludeWords.normalized[i])) {
+                return true;
             }
         }
         return false;
@@ -1145,7 +1270,14 @@ public final class HuanghunBlockHelper {
         if (snapshot.whitelistContacts && isContact(account, senderId)) {
             return null;
         }
-        if (isExcluded(snapshot.excludeWords, text)) {
+        if (snapshot.categoryIndexes.length == 0) {
+            return null;
+        }
+        // Both match forms are built once here and shared by the exclude
+        // list and all enabled categories below.
+        String lowerText = text.toLowerCase(Locale.ROOT);
+        String normalizedText = normalizeForMatch(text);
+        if (isExcluded(snapshot.excludeWords, lowerText, normalizedText)) {
             return null;
         }
         // Category rules are the only word rules. When several categories
@@ -1154,7 +1286,7 @@ public final class HuanghunBlockHelper {
         // most specific keyword.
         Hit best = null;
         for (int i = 0; i < snapshot.categoryIndexes.length; i++) {
-            String keyword = matchCompiled(text, snapshot.categoryWords[i]);
+            String keyword = matchCompiled(lowerText, normalizedText, snapshot.categoryWords[i]);
             if (keyword == null) continue;
             int disposition = snapshot.categoryDispositions[i];
             if (best == null || disposition > best.disposition
@@ -1370,7 +1502,9 @@ public final class HuanghunBlockHelper {
         String normalizedUsername = normalizeForMatch(username);
         String normalizedAbout = normalizeForMatch(about);
         MatchSnapshot snapshot = matchSnapshot(state);
-        boolean excluded = isExcluded(snapshot.excludeWords, title + " " + about);
+        String titleAbout = title + " " + about;
+        boolean excluded = isExcluded(snapshot.excludeWords,
+                titleAbout.toLowerCase(Locale.ROOT), normalizeForMatch(titleAbout));
         // Aggregate this dialog's records once, keyed by category name,
         // instead of scanning all records once per category.
         Map<String, int[]> recordHits = null; // name -> [ownerHits, memberHits]
@@ -1578,7 +1712,8 @@ public final class HuanghunBlockHelper {
     /**
      * Records a hit and applies its disposition. Returns true when the message
      * must be hidden from notifications. Safe to call for every incoming batch;
-     * state is saved once per call and records merge per sender+dialog.
+     * inside {@link #filterIncomingMessages} the state save is batched to
+     * once per incoming batch and records merge per sender+dialog.
      */
     public static boolean processIncoming(int account, MessageObject message) {
         if (message == null || message.messageOwner == null || message.isOutOwner()) {
@@ -1625,7 +1760,8 @@ public final class HuanghunBlockHelper {
                         break;
                     }
                 }
-                if (record == null) {
+                boolean newRecord = record == null;
+                if (newRecord) {
                     record = new Record();
                     record.key = key;
                     record.senderId = senderId;
@@ -1636,12 +1772,24 @@ public final class HuanghunBlockHelper {
                         state.records.remove(state.records.size() - 1);
                     }
                 }
-                record.senderName = senderName(account, senderId);
-                record.dialogName = dialogName(account, dialogId);
-                record.dialogKind = dialogKind(account, dialogId);
-                long joined = joinedAt(account, dialogId, senderId);
-                if (joined > 0) {
-                    record.joinedAt = joined;
+                // Name/kind/join-date resolution (the last one linearly
+                // scans the group's participant list) only needs to run
+                // when the record is created or the field is still
+                // unknown, not on every hit from the same sender.
+                if (newRecord || TextUtils.isEmpty(record.senderName)) {
+                    record.senderName = senderName(account, senderId);
+                }
+                if (newRecord || TextUtils.isEmpty(record.dialogName)) {
+                    record.dialogName = dialogName(account, dialogId);
+                }
+                if (newRecord || TextUtils.isEmpty(record.dialogKind)) {
+                    record.dialogKind = dialogKind(account, dialogId);
+                }
+                if (record.joinedAt == 0) {
+                    long joined = joinedAt(account, dialogId, senderId);
+                    if (joined > 0) {
+                        record.joinedAt = joined;
+                    }
                 }
                 record.lastHitAt = now;
                 record.hitCount++;
@@ -1715,7 +1863,10 @@ public final class HuanghunBlockHelper {
             });
         }
         if (changed) {
-            notifyChanged(account);
+            // Coalesced: during a login-sync hit storm this collapses to
+            // one dialogs reload + sortDialogs per window instead of one
+            // per hit on the UI thread.
+            scheduleNotifyChanged(account);
         }
         return true;
     }
@@ -1725,15 +1876,23 @@ public final class HuanghunBlockHelper {
         if (messageObjects == null || messageObjects.isEmpty()) {
             return;
         }
-        for (int i = messageObjects.size() - 1; i >= 0; i--) {
-            MessageObject message = messageObjects.get(i);
-            try {
-                if (processIncoming(account, message)) {
-                    messageObjects.remove(i);
+        if (!state(account).masterEnabled) {
+            return;
+        }
+        beginIncomingBatch(account);
+        try {
+            for (int i = messageObjects.size() - 1; i >= 0; i--) {
+                MessageObject message = messageObjects.get(i);
+                try {
+                    if (processIncoming(account, message)) {
+                        messageObjects.remove(i);
+                    }
+                } catch (Throwable error) {
+                    FileLog.e(error);
                 }
-            } catch (Throwable error) {
-                FileLog.e(error);
             }
+        } finally {
+            endIncomingBatch(account);
         }
     }
 

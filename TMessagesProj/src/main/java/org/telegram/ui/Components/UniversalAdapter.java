@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
@@ -126,6 +127,9 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
     private final int classGuid;
     private final boolean dialog;
     private boolean applyBackground = true;
+    // Huanghun: opt-in wallpaper-backed liquid-glass rows for search tabs.
+    // Default off, so every other UniversalAdapter user keeps official rows.
+    private boolean wallpaperGlass;
     protected Utilities.Callback2<ArrayList<UItem>, UniversalAdapter> fillItems;
     private final Theme.ResourcesProvider resourcesProvider;
 
@@ -167,6 +171,45 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
 
     public void setApplyBackground(boolean applyBackground) {
         this.applyBackground = applyBackground;
+    }
+
+    public void setWallpaperGlass(boolean wallpaperGlass) {
+        this.wallpaperGlass = wallpaperGlass;
+    }
+
+    // Same self-contained glass as the chat search tab
+    // (DialogsSearchAdapter.applyWallpaperBackedSearchGlass): a capture-backed
+    // BlurredBackgroundDrawable here would feed back into the home glass
+    // capture RenderNode and can crash, so never use one for search rows.
+    public static GradientDrawable createWallpaperGlassDrawable() {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite), 0.10f));
+        drawable.setCornerRadius(dp(18));
+        drawable.setStroke(dp(1), Theme.multAlpha(Color.WHITE, 0.38f));
+        return drawable;
+    }
+
+    private void applyWallpaperGlass(View view, int viewType) {
+        if (!wallpaperGlass || view == null) {
+            return;
+        }
+        if (viewType < UItem.factoryViewTypeStartsWith) {
+            switch (viewType) {
+                case VIEW_TYPE_PROFILE_CELL:
+                case VIEW_TYPE_SEARCH_MESSAGE:
+                case VIEW_TYPE_GRAY_SECTION:
+                case VIEW_TYPE_SHADOW:
+                case VIEW_TYPE_LARGE_SHADOW:
+                case VIEW_TYPE_FLICKER:
+                    break;
+                default:
+                    return;
+            }
+        }
+        if (view.getBackground() instanceof GradientDrawable) {
+            return;
+        }
+        view.setBackground(createWallpaperGlassDrawable());
     }
 
     private static class Section {
@@ -333,7 +376,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
     }
 
     public boolean shouldApplyBackground(int viewType) {
-        if (!applyBackground) return false;
+        if (!applyBackground || wallpaperGlass) return false;
         if (viewType >= UItem.factoryViewTypeStartsWith) {
             return true;
         }
@@ -583,6 +626,8 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         }
         if (shouldApplyBackground(viewType)) {
             view.setBackgroundColor(getThemedColor(key_background));
+        } else {
+            applyWallpaperGlass(view, viewType);
         }
         return new RecyclerListView.Holder(view);
     }
@@ -1063,6 +1108,9 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         if (item.bind != null) {
             item.bind.run(holder.itemView);
         }
+        // After bind: GraySectionCell/shadow rows repaint their opaque
+        // background inside bind/updateColors, so glass must go on last.
+        applyWallpaperGlass(holder.itemView, viewType);
     }
 
     private View findViewByItemObject(Object object) {
@@ -1091,6 +1139,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
     public void onViewAttachedToWindow(@NonNull RecyclerView.ViewHolder holder) {
         updateReorder(holder, allowReorder);
         updateColors(holder);
+        applyWallpaperGlass(holder.itemView, holder.getItemViewType());
     }
 
     private void updateColors(RecyclerView.ViewHolder holder) {

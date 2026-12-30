@@ -59,6 +59,8 @@ public final class HuanghunComebackHelper extends BaseController implements Noti
     private long activeRandomDialogId;
     private int lastRandomCorpusIndex = -1;
     private int queueGeneration;
+    private String cachedCorpusKey;
+    private ArrayList<List<String>> cachedCorpusLines;
 
     public static final class Corpus {
         public final String id;
@@ -337,11 +339,16 @@ public final class HuanghunComebackHelper extends BaseController implements Noti
     }
 
     private ArrayList<List<String>> getEnabledCorpusLines() {
+        String cacheKey = isDefaultEnabled() + "\n" + prefs().getString(key("corpora"), "[]");
+        synchronized (queue) {
+            if (cacheKey.equals(cachedCorpusKey) && cachedCorpusLines != null) return cachedCorpusLines;
+        }
         ArrayList<List<String>> enabledCorpora = new ArrayList<>();
         if (isDefaultEnabled()) addCorpusLines(enabledCorpora, getDefaultCorpus());
         for (Corpus corpus : getCorpora()) {
             if (corpus.enabled) addCorpusLines(enabledCorpora, corpus.text);
         }
+        synchronized (queue) { cachedCorpusKey = cacheKey; cachedCorpusLines = enabledCorpora; }
         return enabledCorpora;
     }
 

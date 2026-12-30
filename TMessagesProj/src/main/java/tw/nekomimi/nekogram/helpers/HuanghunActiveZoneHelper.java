@@ -17,6 +17,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import xyz.nextalone.nagram.helper.LocalMessageReactionHelper;
@@ -45,6 +47,8 @@ public final class HuanghunActiveZoneHelper extends BaseController implements No
                 }
             });
 
+    private String cachedTargetRaw;
+    private Set<String> cachedTargetTokens;
     private HuanghunActiveZoneHelper(int account) {
         super(account);
         NotificationCenter.getInstance(account).addObserver(this, NotificationCenter.didReceiveNewMessages);
@@ -164,11 +168,20 @@ public final class HuanghunActiveZoneHelper extends BaseController implements No
         // 私聊中，无论消息由谁发送，指定对象都是对话另一方；群/频道中则匹配实际发送者。
         long targetUserId = message.getDialogId() > 0 ? message.getDialogId() : message.getSenderId();
         TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(targetUserId);
-        for (String value : raw.split("[,\\n\\r;]+")) {
-            String token = value.trim().toLowerCase(Locale.ROOT);
-            if (token.startsWith("@")) {
-                token = token.substring(1);
+        Set<String> tokens;
+        synchronized (this) {
+            if (!raw.equals(cachedTargetRaw) || cachedTargetTokens == null) {
+                cachedTargetRaw = raw;
+                cachedTargetTokens = new HashSet<>();
+                for (String value : raw.split("[,\n\r;]+")) {
+                    String token = value.trim().toLowerCase(Locale.ROOT);
+                    if (token.startsWith("@")) token = token.substring(1);
+                    if (!token.isEmpty()) cachedTargetTokens.add(token);
+                }
             }
+            tokens = cachedTargetTokens;
+        }
+        for (String token : tokens) {
             if (String.valueOf(targetUserId).equals(token)) {
                 return true;
             }

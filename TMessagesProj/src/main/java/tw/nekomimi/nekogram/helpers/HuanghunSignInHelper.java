@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.regex.Matcher;
@@ -32,6 +33,9 @@ public final class HuanghunSignInHelper {
     private static final SimpleDateFormat TIME = new SimpleDateFormat("HH:mm", Locale.US);
     private static final Pattern INPUT_TIME = Pattern.compile("^(\\d{1,2}):([0-5]\\d)$");
     private static final HashMap<Integer, StatusObserver> STATUS_OBSERVERS = new HashMap<>();
+    private static final HashMap<Integer, HashSet<Integer>> PENDING_IDS = new HashMap<>();
+    private static synchronized void rememberPending(int account, java.util.List<Task> tasks){ HashSet<Integer> ids=new HashSet<>(); for(Task t:tasks) if(t.pendingMessageId!=0) ids.add(t.pendingMessageId); PENDING_IDS.put(account,ids); }
+    private static synchronized boolean hasPending(int account,int id){ HashSet<Integer> ids=PENDING_IDS.get(account); return ids==null || ids.contains(id); }
     static { TIME.setTimeZone(BEIJING); }
 
     private HuanghunSignInHelper() {}
@@ -80,6 +84,7 @@ public final class HuanghunSignInHelper {
                 if (task.dialogId != 0 && !TextUtils.isEmpty(task.content)) result.add(task);
             }
         } catch (Throwable e) { FileLog.e(e); }
+        rememberPending(account,result);
         return result;
     }
 
@@ -94,6 +99,7 @@ public final class HuanghunSignInHelper {
                 object.put("lastRunDay", task.lastRunDay); object.put("retryDay", task.retryDay); object.put("pendingMessageId", task.pendingMessageId); array.put(object);
             }
         } catch (Throwable e) { FileLog.e(e); }
+        rememberPending(account,tasks);
         prefs().edit().putString(KEY_TASKS + account, array.toString()).apply();
         HuanghunSignInScheduler.schedule(account);
     }
@@ -299,6 +305,7 @@ public final class HuanghunSignInHelper {
         // The UI must not wait for disk I/O before SendMessagesHelper is called.
         // apply() updates the in-memory preferences immediately and flushes in
         // the background, while the -1 lock prevents duplicate taps now.
+        rememberPending(account,tasks);
         prefs().edit().putString(KEY_TASKS + account, array.toString()).apply();
     }
 
@@ -332,7 +339,7 @@ public final class HuanghunSignInHelper {
             }
             if (args == null || args.length == 0 || !(args[0] instanceof Number)) return;
             int messageId = ((Number) args[0]).intValue();
-            if (messageId == 0) return;
+            if (messageId == 0 || !hasPending(account,messageId)) return;
             ArrayList<Task> tasks = getTasksWithoutObserver(account);
             boolean changed = false;
             for (Task task : tasks) {

@@ -7,6 +7,7 @@ import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.ui.DialogsActivity.highlightFoundQuote;
 
 import android.app.Activity;
+import android.graphics.Color;
 import android.content.Context;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
@@ -188,8 +189,19 @@ public class PostsSearchContainer extends FrameLayout {
         super.requestLayout();
     }
 
+    private boolean wallpaperGlass;
+
+    // Huanghun: search posts tab over the wallpaper-backed home glass.
+    public void setWallpaperGlass(boolean wallpaperGlass) {
+        this.wallpaperGlass = wallpaperGlass;
+        listView.adapter.setWallpaperGlass(wallpaperGlass);
+        setBackgroundColor(Color.TRANSPARENT);
+        listView.setBackgroundColor(Color.TRANSPARENT);
+        emptyParentView.setBackgroundColor(wallpaperGlass ? Color.TRANSPARENT : Theme.getColor(Theme.key_windowBackgroundWhite));
+    }
+
     public void updateColors() {
-        emptyParentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        emptyParentView.setBackgroundColor(wallpaperGlass ? Color.TRANSPARENT : Theme.getColor(Theme.key_windowBackgroundWhite));
         emptyTitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         emptyUnderButtonTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         emptyTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
