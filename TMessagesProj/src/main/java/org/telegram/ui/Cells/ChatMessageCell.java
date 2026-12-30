@@ -30382,7 +30382,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         botButtonTranslations.put(cacheKey, translation);
                     }
                 }
-                if (!TextUtils.isEmpty(translation) && !TextUtils.equals(original, translation)) {
+                if (!TextUtils.isEmpty(translation) && !TextUtils.equals(original, translation)
+                        && botButtons.contains(botButton) && botButton.button != null
+                        && TextUtils.equals(botButton.button.text, original)) {
                     botButton.title = new Text(original + " — " + translation, paint);
                     invalidateOutbounds();
                 }

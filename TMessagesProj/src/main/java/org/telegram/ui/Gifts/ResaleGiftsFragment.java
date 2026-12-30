@@ -988,6 +988,24 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         }
     }
 
+    /** Weakly held open market lists, updated when this device simulates a resale purchase. */
+    public static void onLocalGiftPurchased(int account, TL_stars.TL_starGiftUnique gift) {
+        if (gift == null) return;
+        for (final WeakReference<ResaleGiftsList> ref : new ArrayList<>(liveLists)) {
+            final ResaleGiftsList list = ref.get();
+            if (list == null) {
+                liveLists.remove(ref);
+                continue;
+            }
+            if (list.account == account && list.gift_id == gift.gift_id) {
+                // Keep the cumulative deduction so the next page load does not
+                // resurrect this gift in totalCount (the server still lists it).
+                if (gift.id != 0) list.locallyOwnedFiltered.add(gift.id);
+                list.removeGift(gift);
+            }
+        }
+    }
+
     public static class ResaleGiftsList implements StarsController.IGiftsList {
         private final int account;
         public final long gift_id;
@@ -995,6 +1013,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
 
         public final ArrayList<TL_stars.TL_starGiftUnique> gifts = new ArrayList<>();
         private int totalCount;
+        private final HashSet<Long> locallyOwnedFiltered = new HashSet<>();
 
         public final ArrayList<TL_stars.starGiftAttributeModel> modelAttributes = new ArrayList<>();
         public final ArrayList<TL_stars.starGiftAttributeBackdrop> backdropAttributes = new ArrayList<>();
@@ -1155,17 +1174,25 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     MessagesController.getInstance(account).putChats(r.chats, false);
 
                     boolean first = false;
-                    totalCount = r.count;
                     if (TextUtils.isEmpty(req.offset)) {
                         first = true;
                         gifts.clear();
+                        locallyOwnedFiltered.clear();
                     }
+                    final long localUserId = UserConfig.getInstance(account).getClientUserId();
                     for (TL_stars.StarGift starGift : r.gifts) {
                         if (starGift instanceof TL_stars.TL_starGiftUnique) {
                             final TL_stars.TL_starGiftUnique gift = (TL_stars.TL_starGiftUnique) starGift;
+                            // Locally bought gifts still appear in the server market;
+                            // hide them and deduct cumulatively so paging stays sane.
+                            if (LocalProfileGiftHelper.isLocalGift(localUserId, gift.id)) {
+                                locallyOwnedFiltered.add(gift.id);
+                                continue;
+                            }
                             gifts.add(gift);
                         }
                     }
+                    totalCount = Math.max(0, r.count - locallyOwnedFiltered.size());
                     endReached = gifts.size() >= totalCount || TextUtils.isEmpty(r.next_offset);
                     last_offset = r.next_offset;
                     loading = false;
@@ -2242,6 +2269,7 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
                     }
                     LocalProfileGiftHelper.addLocalGift(to, gift, "");
                     LocalProfileGiftHelper.notifyProfileGiftChanged(currentAccount, to);
+                    onLocalGiftPurchased(currentAccount, gift);
                     progress.end();
                     if (onSelect != null) {
                         onSelect.run(gift);

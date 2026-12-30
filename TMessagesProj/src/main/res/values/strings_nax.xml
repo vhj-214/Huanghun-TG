@@ -412,4 +412,5 @@ Source: %2$s</string>
     <string name="HuanghunCleanupConfirmInvalid">Type “清除” to confirm.</string>
     <string name="HuanghunCleanupScheduled">%1$d cleanup actions scheduled.</string>
     <string name="HuanghunSaveKeywords">Save keywords</string>
+    <string name="ForceFontWeightFallback">Force Font Weight Fallback</string>
 </resources>

@@ -845,19 +845,22 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                     ? MessagesController.getInstance(currentAccount).getUser(parent.dialogId)
                     : null;
             final ArrayList<LocalProfileGiftData> localStyleGifts = LocalProfileGiftHelper.getMountedGiftData(profileUser);
-            // A mounted collectible is rendered in the official-style wall above the list.
-            // The server gift list still contains the owned gift, so do not render it again
-            // in the main "All Gifts" list; otherwise wearing a gift creates a visual duplicate.
-            final HashSet<Long> mountedGiftIds = new HashSet<>();
+            // Local gift cards belong to the main "All Gifts" page only; a collection
+            // page keeps its own independent contents.
+            final boolean showLocalGifts = !isCollection && !localStyleGifts.isEmpty();
+            // Collect every local collectible id, but a server copy is only deduped
+            // below once its local card was actually added to items.
+            final HashSet<Long> localGiftIds = new HashSet<>();
             for (LocalProfileGiftData localGift : localStyleGifts) {
-                if (localGift.getLocalStyle() && localGift.getCollectibleId() != 0L) {
-                    mountedGiftIds.add(localGift.getCollectibleId());
+                if (localGift.getCollectibleId() != 0L) {
+                    localGiftIds.add(localGift.getCollectibleId());
                 }
             }
-            if (list.hasFilters() && list.gifts.size() <= 0 && list.endReached && !list.loading && localStyleGifts.isEmpty())
+            final HashSet<Long> shownLocalGiftIds = new HashSet<>();
+            if (list.hasFilters() && list.gifts.size() <= 0 && list.endReached && !list.loading && !showLocalGifts)
                 return;
-            final int spanCount = !localStyleGifts.isEmpty() ? 3 : Math.max(1, list.totalCount == 0 ? 3 : Math.min(3, list.totalCount));
-            if (!localStyleGifts.isEmpty()) {
+            final int spanCount = showLocalGifts ? 3 : Math.max(1, list.totalCount == 0 ? 3 : Math.min(3, list.totalCount));
+            if (showLocalGifts) {
                 for (int i = 0; i < localStyleGifts.size(); i++) {
                     final TL_stars.SavedStarGift savedGift = safeBuildOfficialSavedGift(localStyleGifts.get(i));
                     if (savedGift != null) {
@@ -865,6 +868,10 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                         // collectible gifts use their official backdrop/pattern palette.
                         try {
                             items.add(GiftSheet.GiftCell.Factory.asStarGift(0, savedGift, true, false, false));
+                            final long collectibleId = localStyleGifts.get(i).getCollectibleId();
+                            if (localGiftIds.contains(collectibleId)) {
+                                shownLocalGiftIds.add(collectibleId);
+                            }
                         } catch (Throwable e) {
                             FileLog.e("Unable to create local profile gift cell " + localStyleGifts.get(i).getCollectibleId(), e);
                         }
@@ -874,13 +881,15 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             if (list != null) {
                 int spanCountLeft = 3;
                 for (TL_stars.SavedStarGift userGift : list.gifts) {
-                    // Keep the mounted copy in the profile wall only. Do not rely on
-                    // parent.list == list here: paging/refreshing can replace the list
-                    // instance while this page is still the "All Gifts" page. Collections
-                    // retain their independent contents, matching Telegram's tab behavior.
+                    // Keep the local copy in the profile wall only, and only when that
+                    // local card was actually shown above; if building it failed, the
+                    // server copy must stay. Do not rely on parent.list == list here:
+                    // paging/refreshing can replace the list instance while this page
+                    // is still the "All Gifts" page. Collections retain their
+                    // independent contents, matching Telegram's tab behavior.
                     if (!isCollection
                             && userGift.gift instanceof TL_stars.TL_starGiftUnique
-                            && mountedGiftIds.contains(((TL_stars.TL_starGiftUnique) userGift.gift).id)) {
+                            && shownLocalGiftIds.contains(((TL_stars.TL_starGiftUnique) userGift.gift).id)) {
                         continue;
                     }
                     items.add(

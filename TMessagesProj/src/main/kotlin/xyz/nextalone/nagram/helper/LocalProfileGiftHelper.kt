@@ -604,6 +604,7 @@ object LocalProfileGiftHelper {
     fun clear(userId: Long = currentUserId()) {
         if (userId == 0L || !isLocalUser(userId)) return
         dataMap[userId] = arrayListOf()
+        sessionGifts.remove(userId)
         loadedUsers.add(userId)
         NaConfig.getPreferences().edit { remove(KEY_PREFIX + userId) }
         onMountedChanged(userId)
