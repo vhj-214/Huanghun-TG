@@ -2,6 +2,7 @@ package tw.nekomimi.nekogram.helpers;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Looper;
 import android.text.TextUtils;
 
 import org.json.JSONArray;
@@ -938,6 +939,12 @@ public final class HuanghunBlockHelper {
     }
 
     public static void notifyChanged(int account) {
+        // sortDialogs and the notification observers (adapter reloads) are
+        // UI-thread only; a background caller must not run them inline.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            AndroidUtilities.runOnUIThread(() -> notifyChanged(account));
+            return;
+        }
         // An immediate refresh supersedes a scheduled coalesced one.
         Runnable pending;
         synchronized (BATCH_LOCK) {

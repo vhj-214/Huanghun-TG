@@ -19,6 +19,7 @@ import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.TypedValue;
@@ -549,26 +550,53 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     boolean isCalculatingDiff;
     boolean updateListPending;
+    // Generation of the latest diff / full reload. A background diff whose
+    // generation no longer matches was superseded (folder switch calls
+    // notifyDataSetChanged, then a fresh updateList may already be running):
+    // its result must be dropped, never dispatched into the new list.
+    private int diffGeneration;
     // Background diff for large lists: UI-thread Myers O(D^2) on every
     // dialogs reload froze large accounts. Small lists stay synchronous.
     private final static boolean ALLOW_UPDATE_IN_BACKGROUND = true;
 
     public void updateList(Runnable saveScrollPosition) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            AndroidUtilities.runOnUIThread(() -> updateList(saveScrollPosition));
+            return;
+        }
         if (isCalculatingDiff) {
             updateListPending = true;
             return;
         }
         isCalculatingDiff = true;
+        updateListPending = false;
+        final int generation = ++diffGeneration;
         oldItems = new ArrayList<>();
         oldItems.addAll(itemInternals);
-        updateItemList();
+        // The callback runs on a background queue: capture a local snapshot.
+        // Reading the oldItems field there races with the next updateList
+        // reassigning it (folder switch + immediate reload), which made the
+        // diff index one folder's list with another folder's positions.
+        final ArrayList<ItemInternal> oldSnapshot = oldItems;
+        try {
+            updateItemList();
+        } catch (Exception e) {
+            // Keep the previous list and resync RecyclerView counts instead
+            // of leaving a half-built list with no notify (layout crash),
+            // and do not wedge isCalculatingDiff forever.
+            FileLog.e(e);
+            itemInternals = oldSnapshot;
+            isCalculatingDiff = false;
+            super.notifyDataSetChanged();
+            return;
+        }
         ArrayList<ItemInternal> newItems = new ArrayList<>(itemInternals);
-        itemInternals = oldItems;
+        itemInternals = oldSnapshot;
 
         DiffUtil.Callback callback = new DiffUtil.Callback() {
             @Override
             public int getOldListSize() {
-                return oldItems.size();
+                return oldSnapshot.size();
             }
 
             @Override
@@ -578,12 +606,12 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
             @Override
             public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
-                return oldItems.get(oldItemPosition).compare(newItems.get(newItemPosition));
+                return oldSnapshot.get(oldItemPosition).compare(newItems.get(newItemPosition));
             }
 
             @Override
             public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
-                ItemInternal oldItem = oldItems.get(oldItemPosition);
+                ItemInternal oldItem = oldSnapshot.get(oldItemPosition);
                 ItemInternal newItem = newItems.get(newItemPosition);
                 if (oldItem.viewType != newItem.viewType) {
                     return false;
@@ -594,27 +622,57 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 return oldItem.viewType != VIEW_TYPE_DIALOG;
             }
         };
-        if (itemInternals.size() < 50 || !ALLOW_UPDATE_IN_BACKGROUND) {
-            DiffUtil.DiffResult result = DiffUtil.calculateDiff(callback);
+        if (Math.max(oldSnapshot.size(), newItems.size()) < 50 || !ALLOW_UPDATE_IN_BACKGROUND) {
+            DiffUtil.DiffResult result;
+            try {
+                result = DiffUtil.calculateDiff(callback);
+            } catch (Exception e) {
+                FileLog.e(e);
+                isCalculatingDiff = false;
+                itemInternals = newItems;
+                super.notifyDataSetChanged();
+                return;
+            }
+            itemInternals = newItems;
+            result.dispatchUpdatesTo(this);
             isCalculatingDiff = false;
             if (saveScrollPosition != null) {
                 saveScrollPosition.run();
             }
-            itemInternals = newItems;
-            result.dispatchUpdatesTo(this);
+            if (updateListPending) {
+                updateListPending = false;
+                updateList(saveScrollPosition);
+            }
         } else {
             Utilities.searchQueue.postRunnable(() -> {
-                DiffUtil.DiffResult result = DiffUtil.calculateDiff(callback);
+                DiffUtil.DiffResult result;
+                try {
+                    result = DiffUtil.calculateDiff(callback);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (generation != diffGeneration) {
+                            return;
+                        }
+                        isCalculatingDiff = false;
+                        itemInternals = newItems;
+                        super.notifyDataSetChanged();
+                    });
+                    return;
+                }
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (!isCalculatingDiff) {
+                    if (generation != diffGeneration) {
+                        // Superseded by a full reload (folder switch) and
+                        // possibly a newer diff: dropping is the only safe
+                        // move, dispatching would corrupt the new list.
                         return;
                     }
+                    itemInternals = newItems;
+                    result.dispatchUpdatesTo(this);
                     isCalculatingDiff = false;
                     if (saveScrollPosition != null) {
                         saveScrollPosition.run();
                     }
-                    itemInternals = newItems;
-                    result.dispatchUpdatesTo(this);
                     if (updateListPending) {
                         updateListPending = false;
                         updateList(saveScrollPosition);
@@ -627,11 +685,24 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     @Override
     public void notifyDataSetChanged() {
-        if (isCalculatingDiff) {
-            itemInternals = new ArrayList<>();
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            AndroidUtilities.runOnUIThread(this::notifyDataSetChanged);
+            return;
         }
+        // Invalidate any in-flight background diff: without the generation
+        // bump, a folder switch followed by a fresh updateList let the old
+        // diff mistake the new run's flag for its own and dispatch stale
+        // updates into the new folder's list (crash on tab switch).
+        diffGeneration++;
+        updateListPending = false;
+        ArrayList<ItemInternal> previousItems = itemInternals;
         isCalculatingDiff = false;
-        updateItemList();
+        try {
+            updateItemList();
+        } catch (Exception e) {
+            FileLog.e(e);
+            itemInternals = previousItems;
+        }
         super.notifyDataSetChanged();
     }
 
@@ -907,7 +978,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int i) {
         switch (holder.getItemViewType()) {
             case VIEW_TYPE_FORWARD_TO_STORIES_CELL: {
-                TLRPC.Dialog nextDialog = (TLRPC.Dialog) getItem(i + 1);
+                Object nextItem = getItem(i + 1);
+                TLRPC.Dialog nextDialog = nextItem instanceof TLRPC.Dialog ? (TLRPC.Dialog) nextItem : null;
 
                 DialogCell cell = (DialogCell) holder.itemView;
                 DialogCell.CustomDialog customDialog = new DialogCell.CustomDialog();
@@ -932,7 +1004,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     cell.isHiddenInCommunity = ChatObject.isHiddenInCommunity(currentAccount, chat);
                     cell.setCustomMessageWithoutRebuild(formatPluralString("Members", chat.participants_count));
                     cell.setDialog(-chat.id, null, 0, false, false);
-                } else {
+                } else if (item instanceof TLRPC.User) {
                     TLRPC.User user = (TLRPC.User) item;
                     cell.isHiddenInCommunity = ChatObject.isHiddenInCommunity(currentAccount, user);
                     cell.setCustomMessageWithoutRebuild(getString(R.string.Bot));
@@ -941,7 +1013,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 break;
             }
             case VIEW_TYPE_DIALOG: {
-                TLRPC.Dialog dialog = (TLRPC.Dialog) getItem(i);
+                Object dialogItem = getItem(i);
+                TLRPC.Dialog dialog = dialogItem instanceof TLRPC.Dialog ? (TLRPC.Dialog) dialogItem : null;
                 if (dialog == null) {
                     break;
                 }
@@ -1082,18 +1155,24 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
             case VIEW_TYPE_ME_URL: {
                 DialogMeUrlCell cell = (DialogMeUrlCell) holder.itemView;
-                cell.setRecentMeUrl((TLRPC.RecentMeUrl) getItem(i));
+                Object meUrlItem = getItem(i);
+                if (!(meUrlItem instanceof TLRPC.RecentMeUrl)) {
+                    break;
+                }
+                cell.setRecentMeUrl((TLRPC.RecentMeUrl) meUrlItem);
                 break;
             }
             case VIEW_TYPE_USER: {
                 UserCell cell = (UserCell) holder.itemView;
-                TLRPC.User user = (TLRPC.User) getItem(i);
+                Object userItem = getItem(i);
+                TLRPC.User user = userItem instanceof TLRPC.User ? (TLRPC.User) userItem : null;
                 cell.setData(user, null, null, 0);
                 break;
             }
             case VIEW_TYPE_HEADER_3: {
                 HeaderCell cell = (HeaderCell) holder.itemView;
-                cell.setText((String) getItem(i));
+                Object titleItem = getItem(i);
+                cell.setText(titleItem instanceof String ? (String) titleItem : "");
                 break;
             }
             case VIEW_TYPE_HEADER: {
@@ -1118,7 +1197,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 cell.setTextSize(14);
                 cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
                 cell.setBackgroundColor(Theme.getColor(Theme.key_graySection));
-                switch (((DialogsActivity.DialogsHeader) getItem(i)).headerType) {
+                Object headerItem = getItem(i);
+                switch (headerItem instanceof DialogsActivity.DialogsHeader ? ((DialogsActivity.DialogsHeader) headerItem).headerType : -1) {
                     case DialogsActivity.DialogsHeader.HEADER_TYPE_MY_CHANNELS:
                         cell.setText(getString(R.string.MyChannels));
                         break;
@@ -1187,8 +1267,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
             case VIEW_TYPE_FOLDER_UPDATE_HINT: {
                 DialogsHintCell hintCell = (DialogsHintCell) holder.itemView;
-                ItemInternal item = itemInternals.get(i);
-                if (item.chatlistUpdates != null) {
+                ItemInternal item = i >= 0 && i < itemInternals.size() ? itemInternals.get(i) : null;
+                if (item != null && item.chatlistUpdates != null) {
                     int count = item.chatlistUpdates.missing_peers.size();
                     hintCell.setText(
                             AndroidUtilities.replaceSingleTag(
@@ -1597,7 +1677,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
 
     private void updateItemListForCommunity() {
-        itemInternals.clear();
+        // Build into a fresh list: clearing in place left a truncated list
+        // (and a count mismatch crash) if filling threw midway.
+        itemInternals = new ArrayList<>();
         updateHasHints();
 
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
@@ -1647,7 +1729,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             return;
         }
 
-        itemInternals.clear();
+        itemInternals = new ArrayList<>();
         updateHasHints();
 
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
