@@ -335,7 +335,11 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
                 iconView.setImageResource(R.drawable.wallet_transaction_topup);
                 titleView.setText(getString(R.string.WalletTransactionTopUp));
             }
-            subtitleView.setText(CurrenciesController.capitalizeFirstLetter(peer.provider_name, Locale.getDefault()));
+            if (TextUtils.isEmpty(peer.provider_name)) {
+                subtitleView.setVisibility(View.GONE);
+            } else {
+                subtitleView.setText(CurrenciesController.capitalizeFirstLetter(peer.provider_name, Locale.getDefault()));
+            }
         } else if (transaction.peer instanceof TL_wallet.walletTransactionPeerStaking) {
             // a deposit goes out to the pool, both kinds of withdrawal come back from it
             final boolean deposit = ((TL_wallet.walletTransactionPeerStaking) transaction.peer).action instanceof TL_wallet.walletStakingActionDeposit;
@@ -365,6 +369,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
         titleView.getLayoutParams().height = expandedAddress || addressChips ? LayoutHelper.WRAP_CONTENT : dp(18);
         titleView.requestLayout();
         if (transaction.failed) {
+            subtitleView.setVisibility(View.VISIBLE);
             subtitleView.setText(getString(R.string.WalletFailedTransfer));
         } else if (onchain != null) {
             // the status goes under the gift's name; without the gift it takes the subtitle's place

@@ -2870,6 +2870,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
                 newMsg.dialog_id = peer;
                 newMsg.peer_id = peer_id;
+                // Forwarded Premium custom emoji: freeze + merge record
+                // to a private recipient, same as a direct send.
+                HuanghunCustomEmojiHelper.captureOutgoing(currentAccount, newMsg);
                 if (MessageObject.isVoiceMessage(newMsg) || MessageObject.isRoundVideoMessage(newMsg)) {
                     if (inputPeer instanceof TLRPC.TL_inputPeerChannel && msgObj.getChannelId() != 0) {
                         newMsg.media_unread = msgObj.isContentUnread();
@@ -5554,6 +5557,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     newMsg.flags |= TLRPC.MESSAGE_FLAG_HAS_ENTITIES;
                 }
             }
+            // Re-capture after Pangu rewrite / poll caption assignment
+            // so the record text/entities match what is actually sent.
+            HuanghunCustomEmojiHelper.captureOutgoing(currentAccount, newMsg);
             if (sendMessageParams.monoForumPeer != 0) {
                 newMsg.saved_peer_id = getMessagesController().getPeer(sendMessageParams.monoForumPeer);
                 newMsg.flags |= 268435456;

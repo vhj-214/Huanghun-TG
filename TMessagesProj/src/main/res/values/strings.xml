@@ -11862,12 +11862,12 @@ list of reactions.</string>
     <string name="WalletProtectAccount">Protect your account</string>
     <string name="WalletAddFunds">Add Funds</string>
     <string name="WalletOfficialTopUp">Official Top-Up</string>
-    <string name="WalletLocalTopUp">Local Top-Up</string>
+    <string name="WalletLocalTopUp">Top Up</string>
     <string name="WalletLocalSend">Local Send</string>
     <string name="WalletOfficialSend">Official Send</string>
     <string name="WalletLocalTopUpHint">Enter TON amount</string>
     <string name="WalletLocalTopUpInvalid">Enter an amount above 0, up to 1,000,000 TON with at most 9 decimal places</string>
-    <string name="WalletLocalTopUpDone">Local balance topped up</string>
+    <string name="WalletLocalTopUpDone">Top-up successful</string>
     <string name="WalletLocalInsufficientFunds">Not enough local balance</string>
     <string name="WalletLocalRecord">Local record</string>
     <string name="WalletLocalRecordInfo">Only visible on this device, not on-chain</string>

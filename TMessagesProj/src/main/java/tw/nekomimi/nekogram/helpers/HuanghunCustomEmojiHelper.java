@@ -211,11 +211,12 @@ public final class HuanghunCustomEmojiHelper {
      * server copy lost them. Existing entities at the same offset win,
      * so a real Premium account's server entities are never duplicated.
      */
-    public static void applyEncoded(TLRPC.Message message, String encoded) {
+    public static int applyEncoded(TLRPC.Message message, String encoded) {
         if (message == null || TextUtils.isEmpty(encoded)
                 || TextUtils.isEmpty(message.message)) {
-            return;
+            return 0;
         }
+        int added = 0;
         if (message.entities == null) {
             message.entities = new ArrayList<>();
         }
@@ -247,6 +248,7 @@ public final class HuanghunCustomEmojiHelper {
                     entity.length = length;
                     entity.document_id = documentId;
                     message.entities.add(entity);
+                    added++;
                 }
             } catch (NumberFormatException ignored) {
                 // Skip only the malformed entry.
@@ -255,6 +257,7 @@ public final class HuanghunCustomEmojiHelper {
         if (!message.entities.isEmpty()) {
             message.flags |= TLRPC.MESSAGE_FLAG_HAS_ENTITIES;
         }
+        return added;
     }
 
     /**
@@ -279,10 +282,15 @@ public final class HuanghunCustomEmojiHelper {
                 return;
             }
             JSONObject record = new JSONObject();
-            record.put("id", ownUid + ":emoji:" + message.random_id);
+            // Text/entities in the id: capture runs again after the
+            // Pangu rewrite / poll caption assignment, and the corrected
+            // record must not be deduped away by the earlier one.
+            record.put("id", ownUid + ":emoji:" + message.random_id + ":"
+                    + Integer.toHexString((message.message + "|" + encoded).hashCode()));
             record.put("type", RECORD_TYPE);
             record.put("senderId", ownUid);
-            record.put("date", message.date);
+            record.put("date", message.date > 0 ? message.date
+                    : (int) (System.currentTimeMillis() / 1000));
             record.put("text", message.message == null ? "" : message.message);
             record.put("entities", encoded);
             // Own overlay as well as custom params: a history reload can
@@ -315,7 +323,8 @@ public final class HuanghunCustomEmojiHelper {
                     + System.currentTimeMillis());
             record.put("type", RECORD_TYPE);
             record.put("senderId", ownUid);
-            record.put("date", date);
+            record.put("date", date > 0 ? date
+                    : (int) (System.currentTimeMillis() / 1000));
             record.put("text", text == null ? "" : text);
             record.put("entities", encoded);
             storeRecord(ownUid, dialogId, record);
@@ -333,25 +342,24 @@ public final class HuanghunCustomEmojiHelper {
      * state. Stored per sender dialog; {@link #apply} matches it to the
      * received message by text and send time.
      */
-    public static void storeIncomingRecord(long targetUid, JSONObject record) {
+    /** Returns true when a new record was stored (live refresh needed). */
+    public static boolean storeIncomingRecord(long targetUid, JSONObject record) {
         if (record == null || targetUid <= 0) {
-            return;
+            return false;
         }
         long senderId = record.optLong("senderId");
-        if (senderId > 0) {
-            storeRecord(targetUid, senderId, record);
-        }
+        return senderId > 0 && storeRecord(targetUid, senderId, record);
     }
 
-    private static void storeRecord(long targetUid, long dialogId,
+    private static boolean storeRecord(long targetUid, long dialogId,
                                     JSONObject record) {
         if (record == null || targetUid <= 0 || dialogId == 0) {
-            return;
+            return false;
         }
         try {
             String encoded = record.optString("entities", "");
             if (encoded.isEmpty()) {
-                return;
+                return false;
             }
             String key = targetUid + "_" + dialogId;
             SharedPreferences prefs = prefs();
@@ -365,7 +373,10 @@ public final class HuanghunCustomEmojiHelper {
             for (int i = 0; i < records.length(); i++) {
                 JSONObject existing = records.optJSONObject(i);
                 if (existing != null && id.equals(existing.optString("id", ""))) {
-                    return;
+                    synchronized (HuanghunCustomEmojiHelper.class) {
+                        RECORD_KEYS.add(key);
+                    }
+                    return false;
                 }
             }
             JSONObject stored = new JSONObject();
@@ -377,12 +388,17 @@ public final class HuanghunCustomEmojiHelper {
             while (records.length() > MAX_RECORDS_PER_DIALOG) {
                 records.remove(0);
             }
-            prefs.edit().putString(key, records.toString()).apply();
+            // commit: the seen mark in the caller is durable, so this
+            // record must be durable too or process death loses it
+            // while the seen mark blocks any re-store.
+            prefs.edit().putString(key, records.toString()).commit();
             synchronized (HuanghunCustomEmojiHelper.class) {
                 RECORD_KEYS.add(key);
             }
+            return true;
         } catch (Throwable e) {
             FileLog.e(e);
+            return false;
         }
     }
 
@@ -392,26 +408,27 @@ public final class HuanghunCustomEmojiHelper {
      * one preference lookup. Called from the MessageObject constructor
      * next to the local reaction overlay.
      */
-    public static void apply(TLRPC.Message message, int account) {
+    /** Returns true when entities were restored onto the message. */
+    public static boolean apply(TLRPC.Message message, int account) {
         if (message == null || TextUtils.isEmpty(message.message)) {
-            return;
+            return false;
         }
         try {
             long dialogId = MessageObject.getDialogId(message);
             if (dialogId == 0) {
-                return;
+                return false;
             }
             long ownUid = UserConfig.getInstance(account).getClientUserId();
             if (ownUid <= 0) {
-                return;
+                return false;
             }
             String key = ownUid + "_" + dialogId;
             if (!hasRecords(key)) {
-                return;
+                return false;
             }
             String raw = prefs().getString(key, null);
             if (TextUtils.isEmpty(raw)) {
-                return;
+                return false;
             }
             JSONArray records = new JSONArray(raw);
             JSONObject best = null;
@@ -423,16 +440,18 @@ public final class HuanghunCustomEmojiHelper {
                     continue;
                 }
                 int delta = Math.abs(message.date - record.optInt("date"));
-                if (delta <= MATCH_DATE_WINDOW_SEC && delta < bestDelta) {
+                // Tie goes to the later record: an edit that only swaps
+                // the emoji keeps text+date, newest must win.
+                if (delta <= MATCH_DATE_WINDOW_SEC && delta <= bestDelta) {
                     best = record;
                     bestDelta = delta;
                 }
             }
-            if (best != null) {
-                applyEncoded(message, best.optString("entities", ""));
-            }
+            return best != null && applyEncoded(message,
+                    best.optString("entities", "")) > 0;
         } catch (Throwable e) {
             FileLog.e(e);
+            return false;
         }
     }
 }

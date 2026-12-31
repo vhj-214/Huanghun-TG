@@ -7,8 +7,6 @@ import android.text.TextUtils;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.ApplicationLoader;
-import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_wallet;
@@ -374,8 +372,9 @@ public final class WalletLocalLedger {
         transaction.comment = entry.comment;
         transaction.comment_encrypted = false;
         if (entry.topUp && !KIND_RECEIVE.equals(entry.kind)) {
+            // No provider_name: the history row shows just the top-up title
+            // and date, with no provider subtitle under it.
             TL_wallet.walletTransactionPeerOnramp peer = new TL_wallet.walletTransactionPeerOnramp();
-            peer.provider_name = LocaleController.getString(R.string.WalletLocalTopUp);
             transaction.peer = peer;
         } else if (KIND_PURCHASE.equals(entry.kind) && entry.userId == 0) {
             // A local gift purchase: the official gift peer, so history and the

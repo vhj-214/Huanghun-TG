@@ -24545,6 +24545,22 @@ public class ChatActivity extends BaseFragment implements
             if (headerItem != null) {
                 headerItem.setSubItemShown(open_direct, ChatObject.isChannel(currentChat) && !ChatObject.isMonoForum(currentChat) && currentChat.linked_monoforum_id != 0 && (NaConfig.INSTANCE.getDisableChannelMuteButton().Bool() || ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id)));
             }
+            if ((updateMask & MessagesController.UPDATE_MASK_MESSAGE_TEXT) != 0
+                    && args.length > 1 && args[1] instanceof Long
+                    && (Long) args[1] == dialog_id && messages != null) {
+                // Huanghun custom-emoji record landed after the message
+                // rendered as plain fallback: rebuild affected rows live.
+                boolean changed = false;
+                for (MessageObject messageObject : messages) {
+                    if (messageObject != null
+                            && messageObject.refreshHuanghunCustomEmoji()) {
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    updateVisibleRows();
+                }
+            }
         } else if (id == NotificationCenter.didReceiveNewMessages) {
             FileLog.d("ChatActivity didReceiveNewMessages start");
             long did = (Long) args[0];

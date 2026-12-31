@@ -418,7 +418,13 @@ public final class HuanghunPublicStateHelper {
             // loop that kept the main thread busy every poll tick).
             State previous = getCached(targetUid);
             boolean unchanged = previous != null && displayStateEquals(previous, state);
-            if (!unchanged || previous.fetchedAtMs <= 0) {
+            // v44 marked customEmoji records seen even when the store
+            // or the live refresh never happened; one heal pass after
+            // upgrading re-stores them regardless of the seen mark.
+            boolean emojiHeal = !ApplicationLoader.applicationContext
+                    .getSharedPreferences("huanghun_gift_records_seen", Context.MODE_PRIVATE)
+                    .getBoolean(targetUid + ":emojiHealV2", false);
+            if (!unchanged || previous.fetchedAtMs <= 0 || emojiHeal) {
                 applyWalletTransfers(currentAccount, targetUid, state);
                 applyGiftRecords(currentAccount, targetUid, state);
             }
@@ -529,7 +535,12 @@ public final class HuanghunPublicStateHelper {
      * sender sees instead of nothing.
      */
     private static void applyGiftRecords(int currentAccount, long targetUid, State state) {
-        if (state.giftRecords.isEmpty()) return;
+        if (state.giftRecords.isEmpty()) {
+            ApplicationLoader.applicationContext
+                    .getSharedPreferences("huanghun_gift_records_seen", Context.MODE_PRIVATE)
+                    .edit().putBoolean(targetUid + ":emojiHealV2", true).commit();
+            return;
+        }
         try {
             int ownAccount = -1;
             for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
@@ -542,11 +553,17 @@ public final class HuanghunPublicStateHelper {
             if (ownAccount < 0) return;
             SharedPreferences seen = ApplicationLoader.applicationContext
                     .getSharedPreferences("huanghun_gift_records_seen", Context.MODE_PRIVATE);
+            boolean emojiHeal = !seen.getBoolean(targetUid + ":emojiHealV2", false);
+            boolean emojiHealOk = true;
+            java.util.HashSet<Long> emojiSenders = new java.util.HashSet<>();
             for (JSONObject r : state.giftRecords) {
                 String id = r.optString("id", "");
                 long senderId = r.optLong("senderId", 0L);
+                boolean isEmoji = HuanghunCustomEmojiHelper.RECORD_TYPE
+                        .equals(r.optString("type", ""));
                 if (id.isEmpty() || senderId <= 0 || senderId == targetUid
-                        || seen.getBoolean(targetUid + ":" + id, false)) {
+                        || (!emojiHeal || !isEmoji)
+                                && seen.getBoolean(targetUid + ":" + id, false)) {
                     continue;
                 }
                 org.telegram.tgnet.TLRPC.MessageAction action = null;
@@ -640,8 +657,20 @@ public final class HuanghunPublicStateHelper {
                     // Not a chat card: store the frozen entities so the
                     // received message itself renders the Premium emoji
                     // instead of the plain fallback the server recorded.
-                    HuanghunCustomEmojiHelper.storeIncomingRecord(targetUid, r);
-                    seen.edit().putBoolean(targetUid + ":" + id, true).commit();
+                    // Only mark seen after a durable store; a failed
+                    // store must retry on the next poll.
+                    boolean stored = HuanghunCustomEmojiHelper
+                            .storeIncomingRecord(targetUid, r);
+                    if (stored) {
+                        emojiSenders.add(senderId);
+                        seen.edit().putBoolean(targetUid + ":" + id, true).commit();
+                    } else if (!seen.getBoolean(targetUid + ":" + id, false)) {
+                        emojiHealOk = false;
+                    } else {
+                        // Heal pass: already stored in v44, but the
+                        // open chat never refreshed; refresh it now.
+                        emojiSenders.add(senderId);
+                    }
                     continue;
                 }
                 if (action == null) continue;
@@ -656,6 +685,18 @@ public final class HuanghunPublicStateHelper {
                     // process death or the record is inserted twice.
                     seen.edit().putBoolean(targetUid + ":" + id, true).commit();
                 }
+            }
+            if (emojiHeal && emojiHealOk) {
+                seen.edit().putBoolean(targetUid + ":emojiHealV2", true).commit();
+            }
+            // The Telegram message almost always renders before its
+            // custom-emoji record lands; tell the open chat to rebuild
+            // the affected rows instead of waiting for re-entry.
+            for (long senderId : emojiSenders) {
+                NotificationCenter.getInstance(ownAccount)
+                        .postNotificationName(NotificationCenter.updateInterfaces,
+                                org.telegram.messenger.MessagesController.UPDATE_MASK_MESSAGE_TEXT,
+                                senderId);
             }
         } catch (Throwable e) {
             FileLog.e(e);
@@ -702,6 +743,7 @@ public final class HuanghunPublicStateHelper {
      * create a conversation entry, without opening any chat first.
      */
     public static void fetchOwnStates(int currentAccount) {
+        CloudSettingsHelper.retryGiftRecordOutbox();
         try {
             for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
                 UserConfig config = UserConfig.getInstance(account);

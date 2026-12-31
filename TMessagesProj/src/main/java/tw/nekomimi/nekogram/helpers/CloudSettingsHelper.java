@@ -698,19 +698,84 @@ public class CloudSettingsHelper {
         } catch (Throwable e) { FileLog.e(e); }
     }
 
+    // Durable outbox for gift/custom-emoji records: the merge used to
+    // be fire-and-forget, so one server timeout permanently lost the
+    // record and the recipient kept the plain fallback emoji.
+    private static final String OUTBOX_PREFS = "huanghun_gift_record_outbox";
+    private static final Handler OUTBOX_HANDLER = new Handler(Looper.getMainLooper());
+    private static boolean outboxRetryScheduled;
+
+    private static SharedPreferences outboxPrefs() {
+        return ApplicationLoader.applicationContext
+                .getSharedPreferences(OUTBOX_PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static synchronized void outboxPut(int account, long recipientId,
+                                               JSONObject record) {
+        try {
+            String key = account + ":" + recipientId + ":"
+                    + record.optString("id", "");
+            JSONObject entry = new JSONObject();
+            entry.put("account", account);
+            entry.put("recipientId", recipientId);
+            entry.put("record", record);
+            outboxPrefs().edit().putString(key, entry.toString()).commit();
+        } catch (Throwable e) { FileLog.e(e); }
+    }
+
+    private static synchronized void outboxRemove(int account, long recipientId,
+                                                  JSONObject record) {
+        String key = account + ":" + recipientId + ":"
+                + record.optString("id", "");
+        outboxPrefs().edit().remove(key).commit();
+    }
+
+    /** Retries every pending record; safe to call on chat-list open. */
+    public static void retryGiftRecordOutbox() {
+        try {
+            for (String value : outboxPrefs().getAll().values()
+                    .toArray(new String[0])) {
+                JSONObject entry = new JSONObject(value);
+                publishGiftRecordImmediately(entry.optInt("account"),
+                        entry.optLong("recipientId"),
+                        entry.optJSONObject("record"));
+            }
+        } catch (Throwable e) { FileLog.e(e); }
+    }
+
+    private static synchronized void scheduleOutboxRetry() {
+        if (outboxRetryScheduled) return;
+        outboxRetryScheduled = true;
+        OUTBOX_HANDLER.postDelayed(() -> {
+            synchronized (CloudSettingsHelper.class) {
+                outboxRetryScheduled = false;
+            }
+            retryGiftRecordOutbox();
+        }, 15_000L);
+    }
+
     /** Gift record (TON/gift/premium chat card): merge into recipient
      *  state right away so their chat shows the same record. */
     public static void publishGiftRecordImmediately(int account, long recipientId,
                                                     JSONObject record) {
         if (recipientId <= 0 || record == null) return;
+        outboxPut(account, recipientId, record);
         try {
             JSONObject body = new JSONObject();
             body.put("giftRecord", record);
             CloudStorageHelper.getInstance(account).mergePublicState(recipientId, body,
                     (res, error) -> {
-                        if (error != null) FileLog.e("gift record merge failed: " + error);
+                        if (error != null) {
+                            FileLog.e("gift record merge failed: " + error);
+                            scheduleOutboxRetry();
+                        } else {
+                            outboxRemove(account, recipientId, record);
+                        }
                     });
-        } catch (Throwable e) { FileLog.e(e); }
+        } catch (Throwable e) {
+            FileLog.e(e);
+            scheduleOutboxRetry();
+        }
     }
 
     /** Premium gifted: publish into recipient state right away. */

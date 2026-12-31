@@ -2072,6 +2072,36 @@ public class MessageObject {
         }
     }
 
+    /**
+     * Recipient live refresh: the Huanghun custom-emoji record arrives
+     * after the Telegram message (merge HTTP + poll), so the already
+     * rendered object still shows the plain fallback emoji. Re-run the
+     * constructor's emoji section once the record is stored; returns
+     * true when entities were restored and the row must rebind.
+     */
+    public boolean refreshHuanghunCustomEmoji() {
+        if (messageOwner == null || !layoutCreated) {
+            return false;
+        }
+        if (!HuanghunCustomEmojiHelper.apply(messageOwner, currentAccount)) {
+            return false;
+        }
+        updateMessageText();
+        generateCaption();
+        TextPaint paint = getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame
+                ? Theme.chat_msgGameTextPaint : Theme.chat_msgTextPaint;
+        int[] emojiOnly = allowsBigEmoji() ? new int[1] : null;
+        messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
+        messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
+        if (emojiOnly != null && emojiOnly[0] > 1) {
+            replaceEmojiToLottieFrame(messageText, emojiOnly);
+        }
+        checkEmojiOnly(emojiOnly);
+        checkBigAnimatedEmoji();
+        setType();
+        return true;
+    }
+
     protected void checkBigAnimatedEmoji() {
         emojiAnimatedSticker = null;
         emojiAnimatedStickerId = null;
