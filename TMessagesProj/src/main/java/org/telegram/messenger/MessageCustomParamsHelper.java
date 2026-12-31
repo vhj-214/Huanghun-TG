@@ -30,7 +30,8 @@ public class MessageCustomParamsHelper {
             message.translatedRichMessage == null &&
             message.errorAllowedPriceStars == 0 &&
             message.errorNewPriceStars == 0 &&
-            message.huanghunBubbleStyle == 0
+            message.huanghunBubbleStyle == 0 &&
+            message.huanghunCustomEmojiEntities == null
         );
     }
 
@@ -50,6 +51,11 @@ public class MessageCustomParamsHelper {
         toMessage.errorAllowedPriceStars = fromMessage.errorAllowedPriceStars;
         toMessage.errorNewPriceStars = fromMessage.errorNewPriceStars;
         toMessage.huanghunBubbleStyle = fromMessage.huanghunBubbleStyle;
+        toMessage.huanghunCustomEmojiEntities = fromMessage.huanghunCustomEmojiEntities;
+        // The server acknowledgement carries the stripped copy; restore
+        // the frozen custom-emoji entities onto it right away.
+        tw.nekomimi.nekogram.helpers.HuanghunCustomEmojiHelper.applyEncoded(
+                toMessage, toMessage.huanghunCustomEmojiEntities);
         toMessage.translatedVoiceTranscription = fromMessage.translatedVoiceTranscription;
         toMessage.summarizedOpen = fromMessage.summarizedOpen;
         toMessage.summaryText = fromMessage.summaryText;
@@ -71,6 +77,9 @@ public class MessageCustomParamsHelper {
             case 2:
                 params = new Params_v1(message, 2);
                 break;
+            case 3:
+                params = new Params_v1(message, 3);
+                break;
             default:
                 throw new RuntimeException("can't read params version = " + version);
         }
@@ -81,7 +90,7 @@ public class MessageCustomParamsHelper {
         if (isEmpty(message)) {
             return null;
         }
-        TLObject params = new Params_v1(message, 2);
+        TLObject params = new Params_v1(message, 3);
         try {
             NativeByteBuffer nativeByteBuffer = new NativeByteBuffer(params.getObjectSize());
             params.serializeToStream(nativeByteBuffer);
@@ -122,6 +131,9 @@ public class MessageCustomParamsHelper {
             flags = setFlag(flags, FLAG_13, message.translatedRichMessage != null);
             if (version >= 2) {
                 flags = setFlag(flags, FLAG_14, message.huanghunBubbleStyle != 0);
+            }
+            if (version >= 3) {
+                flags = setFlag(flags, FLAG_15, message.huanghunCustomEmojiEntities != null);
             }
         }
 
@@ -178,6 +190,9 @@ public class MessageCustomParamsHelper {
             if (version >= 2 && hasFlag(flags, FLAG_14)) {
                 stream.writeInt32(message.huanghunBubbleStyle);
             }
+            if (version >= 3 && hasFlag(flags, FLAG_15)) {
+                stream.writeString(message.huanghunCustomEmojiEntities);
+            }
         }
 
         @Override
@@ -230,6 +245,13 @@ public class MessageCustomParamsHelper {
             }
             if (version >= 2 && hasFlag(flags, FLAG_14)) {
                 message.huanghunBubbleStyle = stream.readInt32(exception);
+            }
+            if (version >= 3 && hasFlag(flags, FLAG_15)) {
+                message.huanghunCustomEmojiEntities = stream.readString(exception);
+                // History reload: the stored server copy has plain fallback
+                // emoji; put the frozen entities back before rendering.
+                tw.nekomimi.nekogram.helpers.HuanghunCustomEmojiHelper.applyEncoded(
+                        message, message.huanghunCustomEmojiEntities);
             }
         }
 

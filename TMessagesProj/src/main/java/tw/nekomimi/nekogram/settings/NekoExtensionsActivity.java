@@ -1236,43 +1236,163 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
         return "群/频道 ID " + dialogId;
     }
 
-    private void showBlockAddIdDialog(String title, boolean negativeDialog,
-                                      java.util.function.LongConsumer onAdd) {
-        showBlockTextEdit(title, negativeDialog
-                        ? "输入群/频道会话 ID（负数，例如 -1001234567890），每行一个也可。"
-                        : "输入用户数字 ID，每行一个也可。也可以在屏蔽箱记录里直接恢复/加白/拉黑。",
+    /**
+     * Add peers by username or ID. Accepts @name, name, t.me/name links and
+     * numeric IDs, one per line (spaces/commas also separate). Usernames are
+     * resolved to IDs before storing, so lists keep working even when the
+     * user object is not loaded. Resolved groups/channels route to the
+     * dialog lists automatically. Non-numeric tokens never have digits
+     * extracted from them (the old parser turned @user123 into ID 123).
+     */
+    private void showBlockAddPeerDialog(String title, boolean whitelist) {
+        showBlockTextEdit(title,
+                "输入用户名或 ID 均可，每行一个。例如 @soso、soso、t.me/soso 或数字 ID。"
+                        + "没有公开用户名的用户/群只能输 ID。解析到群/频道会自动加入对应的群名单。",
                 "", text -> {
-                    int added = 0;
-                    for (String token : text.split("[^0-9\\-]+")) {
-                        if (TextUtils.isEmpty(token) || "-".equals(token)) {
+                    ArrayList<Long> ids = new ArrayList<>();
+                    ArrayList<String> usernames = new ArrayList<>();
+                    ArrayList<String> invalid = new ArrayList<>();
+                    for (String rawToken : text.split("[\\s,，;；]+")) {
+                        String token = rawToken.trim();
+                        if (token.isEmpty()) {
                             continue;
                         }
-                        try {
-                            long id = Long.parseLong(token);
-                            if (id != 0) {
-                                onAdd.accept(id);
-                                added++;
+                        String lower = token.toLowerCase(Locale.ROOT);
+                        if (lower.contains("t.me/+") || lower.contains("joinchat")
+                                || lower.contains("t.me/c/")) {
+                            invalid.add(token + "（邀请链接不支持）");
+                            continue;
+                        }
+                        token = token.replaceFirst("(?i)^(https?://)?(www\\.)?(t\\.me|telegram\\.me)/", "");
+                        token = token.replaceFirst("(?i)^tg://resolve\\?domain=", "");
+                        int query = token.indexOf('?');
+                        if (query >= 0) {
+                            token = token.substring(0, query);
+                        }
+                        int slash = token.indexOf('/');
+                        if (slash >= 0) {
+                            token = token.substring(0, slash);
+                        }
+                        if (token.startsWith("@")) {
+                            token = token.substring(1);
+                        }
+                        if (token.matches("-?\\d+")) {
+                            try {
+                                long id = Long.parseLong(token);
+                                if (id != 0) {
+                                    ids.add(id);
+                                } else {
+                                    invalid.add(rawToken);
+                                }
+                            } catch (NumberFormatException e) {
+                                invalid.add(rawToken);
                             }
-                        } catch (NumberFormatException ignored) {
+                        } else if (token.matches("[A-Za-z][A-Za-z0-9_]{3,31}")) {
+                            String username = token.toLowerCase(Locale.ROOT);
+                            if (!usernames.contains(username)) {
+                                usernames.add(username);
+                            }
+                        } else {
+                            invalid.add(rawToken);
                         }
                     }
-                    notifyBlockRows();
+                    if (usernames.isEmpty()) {
+                        finishBlockAddPeers(whitelist, ids, new ArrayList<>(), invalid);
+                        return;
+                    }
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
-                            added > 0 ? "已添加 " + added + " 个" : "未识别到有效 ID").show();
+                            "正在解析 " + usernames.size() + " 个用户名…").show();
+                    ArrayList<String> failed = new ArrayList<>();
+                    int[] pending = {usernames.size()};
+                    for (String username : usernames) {
+                        MessagesController.getInstance(currentAccount)
+                                .getUserNameResolver().resolve(username, peerId -> {
+                                    if (peerId != null && peerId != 0
+                                            && peerId != Long.MAX_VALUE) {
+                                        ids.add(peerId);
+                                    } else {
+                                        failed.add("@" + username);
+                                    }
+                                    if (--pending[0] == 0) {
+                                        finishBlockAddPeers(whitelist, ids, failed, invalid);
+                                    }
+                                });
+                    }
                 });
     }
 
-    private void showBlockWhitelistDialog() {
-        ArrayList<Long> ids = new ArrayList<>(HuanghunBlockHelper.getWhitelist(currentAccount));
-        String[] items = new String[ids.size() + 1];
-        items[0] = "＋ 添加白名单用户（输入 ID）";
-        for (int i = 0; i < ids.size(); i++) {
-            items[i + 1] = blockUserLabel(ids.get(i));
+    private void finishBlockAddPeers(boolean whitelist, ArrayList<Long> ids,
+                                     ArrayList<String> failed, ArrayList<String> invalid) {
+        // Dedupe, drop self, and normalize sign by list kind: user lists
+        // keep positive user ids; groups keep negative dialog ids. A bare
+        // positive number typed into the hidden-group entry is a dialog id
+        // without its minus sign only when it cannot be a user the caller
+        // meant, which we cannot know, so sign routing stays literal:
+        // positive = user, negative = group/channel.
+        java.util.LinkedHashSet<Long> unique = new java.util.LinkedHashSet<>();
+        long selfId = 0;
+        try {
+            selfId = org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId();
+        } catch (Throwable ignored) {
         }
+        for (Long id : ids) {
+            if (id != null && id != 0 && id != selfId) {
+                unique.add(id);
+            }
+        }
+        if (whitelist) {
+            HuanghunBlockHelper.addAllToWhitelist(currentAccount, unique);
+        } else {
+            HuanghunBlockHelper.addAllToBlacklist(currentAccount, unique);
+        }
+        notifyBlockRows();
+        StringBuilder message = new StringBuilder();
+        if (!unique.isEmpty()) {
+            message.append("已添加 ").append(unique.size()).append(" 个：");
+            int shown = 0;
+            for (Long id : unique) {
+                if (shown++ > 0) {
+                    message.append("、");
+                }
+                if (shown > 5) {
+                    message.append("等");
+                    break;
+                }
+                message.append(blockDialogLabel(id));
+            }
+        } else {
+            message.append("没有添加成功");
+        }
+        if (!failed.isEmpty()) {
+            message.append("\n解析失败（不存在/网络/限流）：")
+                    .append(TextUtils.join("、", failed));
+        }
+        if (!invalid.isEmpty()) {
+            message.append("\n格式不对：").append(TextUtils.join("、", invalid));
+        }
+        showBlockInfo(whitelist ? "添加白名单结果" : "添加屏蔽结果", message.toString());
+    }
+
+    private void showBlockWhitelistDialog() {
+        HuanghunBlockHelper.ensurePresetSearchBots(currentAccount);
+        ArrayList<Long> ids = new ArrayList<>(HuanghunBlockHelper.getWhitelist(currentAccount));
+        String[] items = new String[ids.size() + 2];
+        items[0] = "＋ 添加白名单（用户名或 ID）";
+        for (int i = 0; i < ids.size(); i++) {
+            items[i + 1] = blockUserLabel(ids.get(i))
+                    + (HuanghunBlockHelper.isPresetSearchBot(currentAccount, ids.get(i))
+                            ? "（预置搜索机器人）" : "");
+        }
+        items[ids.size() + 1] = "恢复预置搜索机器人白名单（SOSO/快搜/神马等）";
         showBlockItems("白名单用户（完全豁免）", items, which -> {
             if (which == 0) {
-                showBlockAddIdDialog("添加白名单用户", false,
-                        id -> HuanghunBlockHelper.addToWhitelist(currentAccount, Math.abs(id)));
+                showBlockAddPeerDialog("添加白名单", true);
+                return;
+            }
+            if (which == ids.size() + 1) {
+                HuanghunBlockHelper.restorePresetSearchBots(currentAccount);
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                        "正在恢复预置搜索机器人，稍后重新打开查看").show();
                 return;
             }
             long userId = ids.get(which - 1);
@@ -1290,14 +1410,13 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
     private void showBlockBlacklistDialog() {
         ArrayList<Long> ids = new ArrayList<>(HuanghunBlockHelper.getBlacklist(currentAccount));
         String[] items = new String[ids.size() + 1];
-        items[0] = "＋ 手动屏蔽用户（输入 ID）";
+        items[0] = "＋ 手动屏蔽（用户名或 ID）";
         for (int i = 0; i < ids.size(); i++) {
             items[i + 1] = blockUserLabel(ids.get(i));
         }
         showBlockItems("本地黑名单（当前账号全部会话不可见）", items, which -> {
             if (which == 0) {
-                showBlockAddIdDialog("手动屏蔽用户", false,
-                        id -> HuanghunBlockHelper.addToBlacklist(currentAccount, Math.abs(id)));
+                showBlockAddPeerDialog("手动屏蔽", false);
                 return;
             }
             long userId = ids.get(which - 1);
@@ -1331,13 +1450,14 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
 
     private void showBlockBoxDialog() {
         List<HuanghunBlockHelper.Record> records = HuanghunBlockHelper.getRecords(currentAccount);
-        String[] items = new String[records.size() + 4];
+        String[] items = new String[records.size() + 5];
         items[0] = "统计：" + HuanghunBlockHelper.statisticsText(currentAccount).replace('\n', '；');
         items[1] = "全部恢复（清空本地黑名单与隐藏群/频道）";
         items[2] = "全部官方拉黑（记录中的用户）";
         items[3] = "清空命中记录（不解除屏蔽）";
+        items[4] = "恢复全部聊天的屏蔽提醒（取消不再提醒）";
         for (int i = 0; i < records.size(); i++) {
-            items[i + 4] = blockRecordSummary(records.get(i));
+            items[i + 5] = blockRecordSummary(records.get(i));
         }
         showBlockItems("屏蔽箱", items, which -> {
             if (which == 0) {
@@ -1353,8 +1473,12 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
             } else if (which == 3) {
                 HuanghunBlockHelper.clearRecords(currentAccount);
                 notifyBlockRows();
+            } else if (which == 4) {
+                HuanghunBlockHelper.clearBlockHintMutes(currentAccount);
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                        "已恢复全部聊天的屏蔽提醒").show();
             } else {
-                showBlockRecordDetail(records.get(which - 4));
+                showBlockRecordDetail(records.get(which - 5));
             }
         });
     }
@@ -1533,26 +1657,28 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
     private void showBlockHiddenDialogsDialog() {
         ArrayList<Long> hidden = new ArrayList<>(HuanghunBlockHelper.getHiddenDialogs(currentAccount));
         ArrayList<Long> whitelist = new ArrayList<>(HuanghunBlockHelper.getDialogWhitelist(currentAccount));
-        String[] items = new String[hidden.size() + whitelist.size() + 1];
-        items[0] = "＋ 手动隐藏群/频道（输入会话 ID）";
+        String[] items = new String[hidden.size() + whitelist.size() + 2];
+        items[0] = "＋ 手动隐藏群/频道（用户名或 ID）";
+        items[1] = "＋ 添加群白名单（用户名或 ID）";
         for (int i = 0; i < hidden.size(); i++) {
             HuanghunBlockHelper.DialogScore score = HuanghunBlockHelper.dialogCategoryScore(currentAccount, hidden.get(i));
-            items[i + 1] = "已隐藏：" + blockDialogLabel(hidden.get(i))
+            items[i + 2] = "已隐藏：" + blockDialogLabel(hidden.get(i))
                     + (score.score > 0 ? "（" + score.categoryName + "评分 " + score.score + "）" : "（手动隐藏）");
         }
         for (int i = 0; i < whitelist.size(); i++) {
-            items[hidden.size() + 1 + i] = "群白名单：" + blockDialogLabel(whitelist.get(i));
+            items[hidden.size() + 2 + i] = "群白名单：" + blockDialogLabel(whitelist.get(i));
         }
         showBlockItems("已隐藏群/频道与群白名单", items, which -> {
             if (which == 0) {
-                showBlockAddIdDialog("手动隐藏群/频道", true, id -> {
-                    long dialogId = id > 0 ? -id : id;
-                    HuanghunBlockHelper.hideDialog(currentAccount, dialogId);
-                });
+                showBlockAddPeerDialog("手动隐藏群/频道", false);
                 return;
             }
-            if (which <= hidden.size()) {
-                long dialogId = hidden.get(which - 1);
+            if (which == 1) {
+                showBlockAddPeerDialog("添加群白名单", true);
+                return;
+            }
+            if (which <= hidden.size() + 1) {
+                long dialogId = hidden.get(which - 2);
                 showBlockItems(blockDialogLabel(dialogId),
                         new String[]{"恢复显示", "恢复并加入群白名单（不再自动隐藏）"}, action -> {
                             if (action == 0) {
@@ -1563,7 +1689,7 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                             notifyBlockRows();
                         });
             } else {
-                long dialogId = whitelist.get(which - hidden.size() - 1);
+                long dialogId = whitelist.get(which - hidden.size() - 2);
                 showBlockItems(blockDialogLabel(dialogId),
                         new String[]{"移出群白名单", "改为隐藏该群/频道"}, action -> {
                             if (action == 0) {

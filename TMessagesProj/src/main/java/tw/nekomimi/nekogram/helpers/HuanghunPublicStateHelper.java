@@ -636,6 +636,14 @@ public final class HuanghunPublicStateHelper {
                     }
                     if (a.months > 0 || a.days > 0) action = a;
                 }
+                if (HuanghunCustomEmojiHelper.RECORD_TYPE.equals(type)) {
+                    // Not a chat card: store the frozen entities so the
+                    // received message itself renders the Premium emoji
+                    // instead of the plain fallback the server recorded.
+                    HuanghunCustomEmojiHelper.storeIncomingRecord(targetUid, r);
+                    seen.edit().putBoolean(targetUid + ":" + id, true).commit();
+                    continue;
+                }
                 if (action == null) continue;
                 ensureSenderUserKnown(ownAccount, senderId, r);
                 org.telegram.messenger.MessageObject inserted =

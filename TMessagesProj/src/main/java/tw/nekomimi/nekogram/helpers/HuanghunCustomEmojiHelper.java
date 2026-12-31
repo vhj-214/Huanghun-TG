@@ -1,0 +1,438 @@
+package tw.nekomimi.nekogram.helpers;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.text.TextUtils;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.NativeByteBuffer;
+import org.telegram.tgnet.TLRPC;
+
+import android.util.Base64;
+
+import java.util.ArrayList;
+
+/**
+ * Local overlay for Premium custom-emoji entities.
+ *
+ * Local Premium is display-only: Telegram's servers do not record the
+ * account as Premium, so a message sent with custom-emoji entities comes
+ * back (send acknowledgement, history reload, other device) with those
+ * entities stripped to the plain fallback emoji. The sender therefore
+ * freezes the entities into the message's local custom params (see
+ * MessageCustomParamsHelper) and, for a private-chat recipient, merges a
+ * record into the recipient's Huanghun public state through the existing
+ * giftRecords channel so the recipient's Huanghun client can restore the
+ * same entities on the message it received. Official clients and the
+ * Telegram servers are untouched.
+ */
+public final class HuanghunCustomEmojiHelper {
+
+    public static final String RECORD_TYPE = "customEmoji";
+    private static final String PREFS = "huanghun_custom_emoji_records";
+    private static final int MAX_RECORDS_PER_DIALOG = 500;
+    // Recipient matching: the record carries the sender-side send time;
+    // the server stamps the recipient copy within a few seconds of it.
+    private static final int MATCH_DATE_WINDOW_SEC = 300;
+
+    private static final java.util.HashSet<String> RECORD_KEYS =
+            new java.util.HashSet<>();
+    private static boolean recordKeysLoaded;
+
+    private HuanghunCustomEmojiHelper() {
+    }
+
+    private static synchronized boolean hasRecords(String key) {
+        if (!recordKeysLoaded) {
+            recordKeysLoaded = true;
+            for (String existing : prefs().getAll().keySet()) {
+                if (!existing.startsWith("pack")) {
+                    RECORD_KEYS.add(existing);
+                }
+            }
+        }
+        return RECORD_KEYS.contains(key);
+    }
+
+    // ---- Locally added Premium emoji packs ----
+    // Adding a pack sends installStickerSet, but the server does not
+    // record it for a local-Premium account: the next sticker-list load
+    // overwrites the local list with the server list and the pack (and
+    // its keyboard tab) disappears. Remember the full set locally and
+    // merge it back into every loaded emoji-pack list.
+
+    private static String packIndexKey(long uid) {
+        return "packs_" + uid;
+    }
+
+    public static void rememberLocalEmojiPack(int account,
+                                              TLRPC.TL_messages_stickerSet set) {
+        if (set == null || set.set == null || !set.set.emojis) {
+            return;
+        }
+        try {
+            long uid = UserConfig.getInstance(account).getClientUserId();
+            if (uid <= 0) {
+                return;
+            }
+            NativeByteBuffer buffer = new NativeByteBuffer(set.getObjectSize());
+            set.serializeToStream(buffer);
+            byte[] bytes = new byte[buffer.position()];
+            java.nio.ByteBuffer duplicate = buffer.buffer.duplicate();
+            duplicate.position(0);
+            duplicate.get(bytes);
+            String encoded = Base64.encodeToString(bytes, Base64.NO_WRAP);
+            buffer.reuse();
+            SharedPreferences prefs = prefs();
+            JSONArray index;
+            try {
+                index = new JSONArray(prefs.getString(packIndexKey(uid), "[]"));
+            } catch (Throwable e) {
+                index = new JSONArray();
+            }
+            boolean known = false;
+            for (int i = 0; i < index.length(); i++) {
+                if (index.optLong(i) == set.set.id) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) {
+                index.put(set.set.id);
+            }
+            prefs.edit()
+                    .putString(packIndexKey(uid), index.toString())
+                    .putString("pack_" + uid + "_" + set.set.id, encoded)
+                    .apply();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    public static void forgetLocalEmojiPack(int account, long setId) {
+        try {
+            long uid = UserConfig.getInstance(account).getClientUserId();
+            if (uid <= 0 || setId == 0) {
+                return;
+            }
+            SharedPreferences prefs = prefs();
+            JSONArray index;
+            try {
+                index = new JSONArray(prefs.getString(packIndexKey(uid), "[]"));
+            } catch (Throwable e) {
+                index = new JSONArray();
+            }
+            JSONArray kept = new JSONArray();
+            for (int i = 0; i < index.length(); i++) {
+                if (index.optLong(i) != setId) {
+                    kept.put(index.optLong(i));
+                }
+            }
+            prefs.edit()
+                    .putString(packIndexKey(uid), kept.toString())
+                    .remove("pack_" + uid + "_" + setId)
+                    .apply();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    public static ArrayList<TLRPC.TL_messages_stickerSet> loadLocalEmojiPacks(
+            int account) {
+        ArrayList<TLRPC.TL_messages_stickerSet> result = new ArrayList<>();
+        try {
+            long uid = UserConfig.getInstance(account).getClientUserId();
+            if (uid <= 0) {
+                return result;
+            }
+            SharedPreferences prefs = prefs();
+            JSONArray index = new JSONArray(
+                    prefs.getString(packIndexKey(uid), "[]"));
+            for (int i = 0; i < index.length(); i++) {
+                String encoded = prefs.getString(
+                        "pack_" + uid + "_" + index.optLong(i), null);
+                if (TextUtils.isEmpty(encoded)) {
+                    continue;
+                }
+                byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
+                NativeByteBuffer buffer = new NativeByteBuffer(bytes.length);
+                buffer.writeBytes(bytes);
+                buffer.rewind();
+                TLRPC.TL_messages_stickerSet set =
+                        TLRPC.TL_messages_stickerSet.TLdeserialize(
+                                buffer, buffer.readInt32(false), false);
+                buffer.reuse();
+                if (set != null && set.set != null) {
+                    set.set.archived = false;
+                    result.add(set);
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return result;
+    }
+
+    private static SharedPreferences prefs() {
+        return ApplicationLoader.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** Encodes custom-emoji entities as "offset,length,documentId;...". */
+    public static String encode(ArrayList<TLRPC.MessageEntity> entities) {
+        if (entities == null || entities.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (TLRPC.MessageEntity entity : entities) {
+            if (entity instanceof TLRPC.TL_messageEntityCustomEmoji) {
+                long documentId = ((TLRPC.TL_messageEntityCustomEmoji) entity).document_id;
+                if (documentId == 0 || entity.length <= 0 || entity.offset < 0) {
+                    continue;
+                }
+                if (sb.length() > 0) {
+                    sb.append(';');
+                }
+                sb.append(entity.offset).append(',')
+                        .append(entity.length).append(',')
+                        .append(documentId);
+            }
+        }
+        return sb.length() == 0 ? null : sb.toString();
+    }
+
+    /**
+     * Merges encoded custom-emoji entities back into a message whose
+     * server copy lost them. Existing entities at the same offset win,
+     * so a real Premium account's server entities are never duplicated.
+     */
+    public static void applyEncoded(TLRPC.Message message, String encoded) {
+        if (message == null || TextUtils.isEmpty(encoded)
+                || TextUtils.isEmpty(message.message)) {
+            return;
+        }
+        if (message.entities == null) {
+            message.entities = new ArrayList<>();
+        }
+        for (String part : encoded.split(";")) {
+            String[] fields = part.split(",");
+            if (fields.length != 3) {
+                continue;
+            }
+            try {
+                int offset = Integer.parseInt(fields[0]);
+                int length = Integer.parseInt(fields[1]);
+                long documentId = Long.parseLong(fields[2]);
+                if (documentId == 0 || length <= 0 || offset < 0
+                        || offset + length > message.message.length()) {
+                    continue;
+                }
+                boolean exists = false;
+                for (TLRPC.MessageEntity entity : message.entities) {
+                    if (entity instanceof TLRPC.TL_messageEntityCustomEmoji
+                            && entity.offset == offset) {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists) {
+                    TLRPC.TL_messageEntityCustomEmoji entity =
+                            new TLRPC.TL_messageEntityCustomEmoji();
+                    entity.offset = offset;
+                    entity.length = length;
+                    entity.document_id = documentId;
+                    message.entities.add(entity);
+                }
+            } catch (NumberFormatException ignored) {
+                // Skip only the malformed entry.
+            }
+        }
+        if (!message.entities.isEmpty()) {
+            message.flags |= TLRPC.MESSAGE_FLAG_HAS_ENTITIES;
+        }
+    }
+
+    /**
+     * Sender side: freeze the entities on the outgoing message and, for a
+     * private chat, merge a record into the recipient's Huanghun state.
+     * Call after dialog_id/date/random_id are set, before the message is
+     * stored or sent.
+     */
+    public static void captureOutgoing(int account, TLRPC.Message message) {
+        if (message == null) {
+            return;
+        }
+        try {
+            String encoded = encode(message.entities);
+            if (encoded == null) {
+                return;
+            }
+            message.huanghunCustomEmojiEntities = encoded;
+            long dialogId = message.dialog_id;
+            long ownUid = UserConfig.getInstance(account).getClientUserId();
+            if (dialogId == 0 || ownUid <= 0) {
+                return;
+            }
+            JSONObject record = new JSONObject();
+            record.put("id", ownUid + ":emoji:" + message.random_id);
+            record.put("type", RECORD_TYPE);
+            record.put("senderId", ownUid);
+            record.put("date", message.date);
+            record.put("text", message.message == null ? "" : message.message);
+            record.put("entities", encoded);
+            // Own overlay as well as custom params: a history reload can
+            // REPLACE the message row and clear custom_params, but this
+            // record survives and re-applies in the MessageObject ctor.
+            storeRecord(ownUid, dialogId, record);
+            // Only a private-chat recipient has a Huanghun state to merge
+            // into; groups/channels keep the sender-side local restore.
+            if (dialogId > 0 && dialogId != ownUid) {
+                CloudSettingsHelper.publishGiftRecordImmediately(
+                        account, dialogId, record);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /** Edit path: re-freeze entities for the edited text. */
+    public static void captureEdit(int account, long dialogId, int messageId,
+                                   int date, String text,
+                                   ArrayList<TLRPC.MessageEntity> entities) {
+        try {
+            String encoded = encode(entities);
+            long ownUid = UserConfig.getInstance(account).getClientUserId();
+            if (encoded == null || dialogId == 0 || ownUid <= 0) {
+                return;
+            }
+            JSONObject record = new JSONObject();
+            record.put("id", ownUid + ":emoji:edit:" + messageId + ":"
+                    + System.currentTimeMillis());
+            record.put("type", RECORD_TYPE);
+            record.put("senderId", ownUid);
+            record.put("date", date);
+            record.put("text", text == null ? "" : text);
+            record.put("entities", encoded);
+            storeRecord(ownUid, dialogId, record);
+            if (dialogId > 0 && dialogId != ownUid) {
+                CloudSettingsHelper.publishGiftRecordImmediately(
+                        account, dialogId, record);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /**
+     * Recipient side: a customEmoji record merged into this account's
+     * state. Stored per sender dialog; {@link #apply} matches it to the
+     * received message by text and send time.
+     */
+    public static void storeIncomingRecord(long targetUid, JSONObject record) {
+        if (record == null || targetUid <= 0) {
+            return;
+        }
+        long senderId = record.optLong("senderId");
+        if (senderId > 0) {
+            storeRecord(targetUid, senderId, record);
+        }
+    }
+
+    private static void storeRecord(long targetUid, long dialogId,
+                                    JSONObject record) {
+        if (record == null || targetUid <= 0 || dialogId == 0) {
+            return;
+        }
+        try {
+            String encoded = record.optString("entities", "");
+            if (encoded.isEmpty()) {
+                return;
+            }
+            String key = targetUid + "_" + dialogId;
+            SharedPreferences prefs = prefs();
+            JSONArray records;
+            try {
+                records = new JSONArray(prefs.getString(key, "[]"));
+            } catch (Throwable e) {
+                records = new JSONArray();
+            }
+            String id = record.optString("id", "");
+            for (int i = 0; i < records.length(); i++) {
+                JSONObject existing = records.optJSONObject(i);
+                if (existing != null && id.equals(existing.optString("id", ""))) {
+                    return;
+                }
+            }
+            JSONObject stored = new JSONObject();
+            stored.put("id", id);
+            stored.put("date", record.optInt("date"));
+            stored.put("text", record.optString("text", ""));
+            stored.put("entities", encoded);
+            records.put(stored);
+            while (records.length() > MAX_RECORDS_PER_DIALOG) {
+                records.remove(0);
+            }
+            prefs.edit().putString(key, records.toString()).apply();
+            synchronized (HuanghunCustomEmojiHelper.class) {
+                RECORD_KEYS.add(key);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /**
+     * Restores entities on a received message from records merged into
+     * this account's state. Cheap when no records exist for the dialog:
+     * one preference lookup. Called from the MessageObject constructor
+     * next to the local reaction overlay.
+     */
+    public static void apply(TLRPC.Message message, int account) {
+        if (message == null || TextUtils.isEmpty(message.message)) {
+            return;
+        }
+        try {
+            long dialogId = MessageObject.getDialogId(message);
+            if (dialogId == 0) {
+                return;
+            }
+            long ownUid = UserConfig.getInstance(account).getClientUserId();
+            if (ownUid <= 0) {
+                return;
+            }
+            String key = ownUid + "_" + dialogId;
+            if (!hasRecords(key)) {
+                return;
+            }
+            String raw = prefs().getString(key, null);
+            if (TextUtils.isEmpty(raw)) {
+                return;
+            }
+            JSONArray records = new JSONArray(raw);
+            JSONObject best = null;
+            int bestDelta = Integer.MAX_VALUE;
+            for (int i = 0; i < records.length(); i++) {
+                JSONObject record = records.optJSONObject(i);
+                if (record == null
+                        || !message.message.equals(record.optString("text", ""))) {
+                    continue;
+                }
+                int delta = Math.abs(message.date - record.optInt("date"));
+                if (delta <= MATCH_DATE_WINDOW_SEC && delta < bestDelta) {
+                    best = record;
+                    bestDelta = delta;
+                }
+            }
+            if (best != null) {
+                applyEncoded(message, best.optString("entities", ""));
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+}

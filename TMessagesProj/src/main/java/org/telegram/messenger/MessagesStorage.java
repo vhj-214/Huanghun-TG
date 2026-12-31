@@ -12394,8 +12394,8 @@ public class MessagesStorage extends BaseController {
                 ArrayList<TLRPC.Message> createNewTopics = null;
                 ArrayList<TLRPC.Message> changedSavedMessages = null;
 
-                state_messages = database.executeFast("REPLACE INTO messages_v2 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)");
-                state_messages_topic = database.executeFast("REPLACE INTO messages_topics VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)");
+                state_messages = database.executeFast("REPLACE INTO messages_v2 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, COALESCE(?, (SELECT custom_params FROM messages_v2 WHERE mid = ? AND uid = ?)), ?, ?)");
+                state_messages_topic = database.executeFast("REPLACE INTO messages_topics VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, COALESCE(?, (SELECT custom_params FROM messages_topics WHERE mid = ? AND uid = ?)), ?)");
                 state_media = null;
                 state_randoms = database.executeFast("REPLACE INTO randoms_v2 VALUES(?, ?, ?)");
                 state_download = database.executeFast("REPLACE INTO download_queue VALUES(?, ?, ?, ?, ?)");
@@ -12938,6 +12938,11 @@ public class MessagesStorage extends BaseController {
                         } else {
                             statement.bindNull(pointer++);
                         }
+                        // COALESCE keys: keep the row's previous
+                        // custom_params (bubble style, frozen custom
+                        // emoji) when the server copy carries none.
+                        statement.bindInteger(pointer++, messageId);
+                        statement.bindLong(pointer++, dialogId);
                         if (!isTopic) {
                             if ((message.flags & 131072) != 0) {
                                 statement.bindLong(pointer++, message.grouped_id);
@@ -16255,8 +16260,8 @@ public class MessagesStorage extends BaseController {
                     Integer lastMessageId = null;
                     Long lastMessageGroupId = null;
 
-                    state_messages_topics = database.executeFast("REPLACE INTO messages_topics VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)");
-                    state_messages = database.executeFast("REPLACE INTO messages_v2 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)");
+                    state_messages_topics = database.executeFast("REPLACE INTO messages_topics VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, COALESCE(?, (SELECT custom_params FROM messages_topics WHERE mid = ? AND uid = ?)), ?)");
+                    state_messages = database.executeFast("REPLACE INTO messages_v2 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, COALESCE(?, (SELECT custom_params FROM messages_v2 WHERE mid = ? AND uid = ?)), ?, ?)");
                     state_media = database.executeFast("REPLACE INTO media_v4 VALUES(?, ?, ?, ?, ?)");
                     state_media_topics = database.executeFast("REPLACE INTO media_topics VALUES(?, ?, ?, ?, ?, ?)");
                     state_polls = null;
@@ -16516,6 +16521,8 @@ public class MessagesStorage extends BaseController {
                             } else {
                                 currentState.bindByteBuffer(pointer++, customParams);
                             }
+                            currentState.bindInteger(pointer++, message.id);
+                            currentState.bindLong(pointer++, dialogId);
                             if (!isTopicMessage) {
                                 if ((message.flags & 131072) != 0) {
                                     currentState.bindLong(pointer++, message.grouped_id);

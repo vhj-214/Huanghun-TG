@@ -59870,6 +59870,9 @@ public class TLRPC {
     public static class Message extends TLObject {
         // Huanghun local/source compatibility; not additional wire fields.
         public int huanghunBubbleStyle;
+        // Encoded Premium custom-emoji entities frozen locally at send
+        // time; the server strips them for a local-Premium account.
+        public String huanghunCustomEmojiEntities;
         public String translatedMessage;
         public boolean translated;
         public boolean hide;

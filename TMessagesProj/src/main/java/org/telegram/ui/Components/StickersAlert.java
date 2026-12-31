@@ -1626,6 +1626,15 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
                     if (inputStickerSet == null || MediaDataController.getInstance(currentAccount).cancelRemovingStickerSet(inputStickerSet.id)) {
                         return;
                     }
+                    // Remember Premium emoji packs locally first: the
+                    // server does not record the install for a
+                    // local-Premium account, so the reload below used
+                    // to drop the pack again.
+                    if (stickerSet != null && stickerSet.set != null
+                            && stickerSet.set.emojis) {
+                        tw.nekomimi.nekogram.helpers.HuanghunCustomEmojiHelper
+                                .rememberLocalEmojiPack(currentAccount, stickerSet);
+                    }
                     TLRPC.TL_messages_installStickerSet req = new TLRPC.TL_messages_installStickerSet();
                     req.stickerset = inputStickerSet;
                     ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {

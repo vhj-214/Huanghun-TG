@@ -136,6 +136,7 @@ import java.util.zip.ZipInputStream;
 import tw.nekomimi.nekogram.utils.StringUtils;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.HuanghunBubbleStyleHelper;
+import tw.nekomimi.nekogram.helpers.HuanghunCustomEmojiHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 public class SendMessagesHelper extends BaseController implements NotificationCenter.NotificationCenterDelegate {
@@ -3820,6 +3821,17 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             req.entities = entities;
             req.flags |= 8;
         }
+        if (messageObject.messageOwner != null) {
+            // Re-freeze custom-emoji entities for the edited text; the
+            // server copy of the edit loses them like the original send.
+            messageObject.messageOwner.huanghunCustomEmojiEntities =
+                    HuanghunCustomEmojiHelper.encode(entities);
+            getMessagesStorage().updateMessageCustomParams(
+                    messageObject.getDialogId(), messageObject.messageOwner);
+            HuanghunCustomEmojiHelper.captureEdit(currentAccount,
+                    messageObject.getDialogId(), messageObject.getId(),
+                    messageObject.messageOwner.date, message, entities);
+        }
         if (scheduleDate != 0) {
             req.schedule_date = scheduleDate;
             req.flags |= 32768;
@@ -5294,6 +5306,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
             newMsg.flags |= TLRPC.MESSAGE_FLAG_HAS_MEDIA;
             newMsg.dialog_id = peer;
+            // Freeze Premium custom-emoji entities locally (and merge a
+            // record to a private recipient): the server strips them for
+            // a local-Premium account, which made the emoji revert to the
+            // plain fallback after leaving and re-entering the chat.
+            HuanghunCustomEmojiHelper.captureOutgoing(currentAccount, newMsg);
             newMsg.invert_media = invert_media;
             if (replyToStoryItem != null) {
                 newMsg.reply_to = new TLRPC.TL_messageReplyStoryHeader();
@@ -8534,6 +8551,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             newMsgObj.local_id = newMsgObj.id = res.id;
                             newMsgObj.date = res.date;
                             newMsgObj.entities = res.entities;
+                            HuanghunCustomEmojiHelper.applyEncoded(newMsgObj,
+                                    newMsgObj.huanghunCustomEmojiEntities);
                             newMsgObj.out = res.out;
                             if ((res.flags & 33554432) != 0) {
                                 newMsgObj.ttl_period = res.ttl_period;
@@ -8688,6 +8707,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                     msgObj.messageOwner.flags |= 33554432;
                                 }
                                 msgObj.messageOwner.entities = message.entities;
+                                msgObj.messageOwner.huanghunCustomEmojiEntities =
+                                        newMsgObj.huanghunCustomEmojiEntities;
+                                HuanghunCustomEmojiHelper.applyEncoded(
+                                        msgObj.messageOwner,
+                                        newMsgObj.huanghunCustomEmojiEntities);
                                 msgObj.messageOwner.quick_reply_shortcut_id = message.quick_reply_shortcut_id;
                                 if (msgObj.messageOwner.quick_reply_shortcut_id != 0) {
                                     msgObj.messageOwner.flags |= 1073741824;

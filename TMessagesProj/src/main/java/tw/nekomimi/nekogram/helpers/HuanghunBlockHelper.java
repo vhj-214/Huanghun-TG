@@ -77,45 +77,82 @@ public final class HuanghunBlockHelper {
 
     public static final List<Category> CATEGORIES = new ArrayList<>();
     static {
-        // Strong phrases only: single generic words (投资/客服/兼职) would
-        // false-positive on normal discussion and news channels.
+        // Short, high-precision spam phrases (2-4 chars where possible):
+        // long phrases rarely appear verbatim, so only part of them ever
+        // triggered. Generic everyday words (USDT/手机/赚钱/客服/退款...)
+        // are deliberately excluded: one hit hides the message and, with
+        // the default disposition, locally blacklists the sender.
         CATEGORIES.add(new Category("gambling", "赌博",
                 "博彩网站\n线上赌场\n海外bc\n百家乐\n六合彩\n时时彩\n赌球\n棋牌游戏\n真人荷官\n上分下分\n包赔\n稳赚不赔\n"
                 + "网络赌博\n赌博平台\n博彩平台\n赌场开户\n下注返水\n投注返利\n彩票投注\n足球投注\n电竞投注\n老虎机\n"
-                + "捕鱼游戏赚钱\n龙虎斗\n牛牛棋牌\n德州扑克赚钱\n麻将棋牌\n开奖预测\n杀庄\n跟单下注\n代理招募博彩\n"
-                + "bc平台\nbc网站\n菠菜平台\n菠菜网站\n赌资\n庄家跑路\n提现秒到赌\n充值送彩金\n首充送彩金"));
+                + "捕鱼赚钱\n龙虎斗\n牛牛棋牌\n现金局\n麻将棋牌\n开奖预测\n杀庄\n跟单下注\n代理招募博彩\n"
+                + "bc平台\nbc网站\n菠菜平台\n菠菜网站\n赌资\n庄家跑路\n充值送彩金\n首充送彩金\n"
+                + "博彩\n网赌\n返水\n彩金\n免压\n两部手机\n上下分\n洗码\n打码量\n幸运飞艇\n分分彩\n秒秒彩\n"
+                + "骰宝\n真人视讯\n特码\n包赢\n稳赢\n外围盘\n私庄"));
         CATEGORIES.add(new Category("porn", "色情",
-                "裸聊交友\n色情服务\n同城约炮\n私密直播\n福利姬\n原声视频\n成人视频\n约炮\n一夜情\n上门服务\n"
+                "色情服务\n私密直播\n福利姬\n成人视频\n约炮\n一夜情\n"
                 + "裸聊\n色情直播\n成人直播\n私密相册\n付费裸照\n同城上门\n外围女\n楼凤\n莞式服务\n援交\n"
-                + "成人用品批发\n催情药\n迷药出售\n偷拍视频出售\n国产自拍流出\n网红流出\n会员看片\n破解版看片"));
+                + "成人用品\n催情药\n迷药出售\n网红流出\n会员看片\n破解版看片\n"
+                + "色情视频\n成人网站\n黄色网站\n免费看片\n在线看片\n看片神器\n色图\n涩图\n黄图\n无码\n"
+                + "不雅视频\n私密视频\n自拍流出\n偷拍视频\n兼职外围\n模特上门\n少妇上门"));
         CATEGORIES.add(new Category("fraud", "诈骗",
-                "安全验证\n账户异常\n刷流水\n解冻账户\n保证金退还\n客服退款\n冒充客服\n中奖通知\n免费领取\n点击链接验证\n"
-                + "账号冻结解冻\n资金冻结\n缴纳保证金\n先交保证金\n垫付资金\n刷单垫付\n退款理赔链接\n快递理赔\n"
-                + "航班取消理赔\n医保账户异常\n社保账户异常\n征信修复收费\n注销校园贷\n注销网贷账户\n安全账户转账\n"
-                + "公检法办案\n涉嫌洗钱配合调查\n屏幕共享指导\n下载会议软件共享\n验证码告诉我\n把验证码发我\n"
-                + "银行卡号和验证码\n人脸识别验证退款\n扫码领取补贴\n点击链接领取\n免费领手机\n抽奖中奖先交税\n"
-                + "代办退费\n培训退费通道\n冒充领导转账\n冒充老板转账\n换汇被骗\n私下换汇\n低价换汇\n跑分赚钱\n"
-                + "租售银行卡\n收购银行卡\n收购电话卡\n实名认证出租\n接码平台赚钱"));
+                "账户异常\n刷流水\n解冻账户\n保证金退还\n客服退款\n冒充客服\n中奖通知\n免费领取\n点击链接验证\n"
+                + "账号冻结\n资金冻结\n缴纳保证金\n先交保证金\n垫付资金\n刷单垫付\n理赔链接\n快递理赔\n"
+                + "退改签理赔\n征信修复\n注销校园贷\n注销网贷\n安全账户\n"
+                + "公检法办案\n洗钱调查\n屏幕共享\n会议共享\n验证码发我\n"
+                + "卡号验证码\n刷脸退款\n扫码领取补贴\n点击链接领取\n免费领手机\n中奖交税\n"
+                + "代办退费\n培训退费\n冒充领导\n冒充老板\n换汇被骗\n私下换汇\n低价换汇\n跑分赚钱\n"
+                + "租售银行卡\n收购银行卡\n收购电话卡\n实名出租\n接码平台\n"
+                + "跑分\n四件套出售\n八件套出售\n卡商\n代收代付\n流水包装\n征信包装\n解冻金\n涉案账户\n"
+                + "资金清查\n保密办案\n医保停用\n社保停用\n银行卡冻结\n资金解冻\n共享屏幕\n发我验证码"));
         CATEGORIES.add(new Category("ads", "引流广告",
-                "加微信\n加Q\n引流加V\nQQ群\n飞机群\nTG群\n联系客服\n买粉买赞\n买赞买粉\n流量变现\n代办签证\n"
-                + "办证刻章\n发票代开\n兼职招聘\n高薪诚聘\n加我微信\n微信同号\n私聊加微\n扫码进群\n进群领取\n"
-                + "引流获客\n精准引流\n群发广告\n广告群发\n买流量\n刷粉丝\n刷播放量\n刷评论\n代刷业务\n"
-                + "低价会员代充\n会员代充\n游戏代练接单\n账号买卖\n出售账号\n收售账号\n代办营业执照\n代开发票\n"
-                + "刻章办证\n假证办理\n学历代办\n代写论文接单"));
+                "加Q\nQQ群\n飞机群\nTG群\n联系客服\n流量变现\n代办签证\n"
+                + "发票代开\n兼职招聘\n高薪诚聘\n加我微信\n微信同号\n私聊加微\n扫码进群\n进群领取\n"
+                + "买流量\n刷粉丝\n刷播放量\n刷评论\n代刷业务\n"
+                + "游戏代练\n账号买卖\n出售账号\n收售账号\n代办执照\n代开发票\n"
+                + "学历代办\n论文代写\n"
+                + "引流\n加V\n加微\n客源出售\n精准客源\n涨粉\n刷粉\n买粉\n买赞\n刷赞\n办证\n刻章\n假证\n"
+                + "代充\n群发\n短信群发\n广告代发\n卖号\n收号\n租号\n代考\n替考\n快速拿证"));
         CATEGORIES.add(new Category("loan", "贷款",
-                "贷款代办\n无抵押贷款\n低息贷款\n快速放款\n黑户贷款\n征信修复\n套现\n信用卡代还\n"
-                + "网贷口子\n贷款口子\n黑户下款\n强制下款\n不看征信贷款\n秒批贷款\n无视征信\n花呗套现\n"
-                + "白条套现\n信用卡套现\n养卡提额收费\n贷款中介收费\n先交手续费贷款\n解冻费贷款"));
+                "贷款代办\n无抵押贷款\n低息贷款\n快速放款\n套现\n信用卡代还\n"
+                + "网贷口子\n贷款口子\n强制下款\n无视征信\n"
+                + "先交手续费贷款\n解冻费贷款\n"
+                + "下款\n秒批\n养卡\n代还\n垫还\n黑户\n白户\n征信洗白\n逾期修复\n不看征信\n不查征信\n"
+                + "快速下款\n当天放款\n免息贷款\n贷款中介\n无视黑白"));
         CATEGORIES.add(new Category("brush", "刷单",
-                "兼职刷单\n刷单返利\n刷单赚钱\n点赞赚钱\n做任务赚钱\n垫付返利\n日赚\n"
-                + "刷单兼职\n淘宝刷单\n抖音点赞赚钱\n关注赚钱\n做单返佣\n垫付做单\n连单任务\n"
-                + "试玩赚钱\n挂机赚钱\n手机兼职日结\n宝妈兼职赚钱\n学生兼职刷单"));
+                "点赞赚钱\n做任务赚钱\n垫付返利\n日赚\n"
+                + "关注赚钱\n做单返佣\n垫付做单\n"
+                + "试玩赚钱\n挂机赚钱\n"
+                + "刷单\n返佣\n做单\n连单\n卡单\n补单\n刷好评\n刷销量\n刷信誉\n点赞任务\n关注任务\n"
+                + "试玩任务\n任务返利\n首单返利\n宝妈兼职\n手机兼职\n在家兼职\n居家兼职\n躺赚"));
         CATEGORIES.add(new Category("crypto", "加密货币杀猪盘",
-                "USDT\n数字货币\n币圈投资\n杀猪盘\n高收益\n投资理财\n专业导师\n带单盈利\n量化交易\n合约带单\n稳赚\n内部消息\n"
-                + "币圈带单\n合约跟单\n现货带单\n老师带单\n导师带单\n投资群带单\n内部渠道投资\n保本高收益\n"
-                + "年化收益百分之\n挖矿收益日结\n云挖矿赚钱\n质押挖矿返利\n搬砖套利赚钱\nOTC低价出U\n低价出U\n"
-                + "收U出U\n承兑商招募\n跑分U\n洗U通道"));
+                "币圈投资\n杀猪盘\n带单盈利\n合约带单\n稳赚\n"
+                + "内部渠道投资\n保本高收益\n"
+                + "承兑\n跑分U\n"
+                + "带单\n喊单\n荐币\n出U\n收U\n买U\n卖U\nU商\n洗U\n冻卡\n云挖矿\n搬砖套利\n"
+                + "质押返利\n挖矿返利\n保本保息\n静态收益\n团队返利\n直推奖励\n注册送币"));
     }
+
+    /**
+     * Preset search bots seeded into the whitelist: their result pages are
+     * full of other people's spam links/keywords, so keyword rules kept
+     * hiding their replies and they looked unresponsive. Usernames are
+     * resolved to IDs at runtime (never hardcode unverified IDs); the one
+     * numeric seed is the SOSO bot from the user's own screenshot.
+     * Seeding is tombstoned per username: removing a preset bot from the
+     * whitelist sticks and it is not re-seeded.
+     */
+    public static final String[] PRESET_SEARCH_BOT_USERNAMES = {
+            "soso", "kuai", "smss", "antseekbot", "haisou", "cjyq", "shsou",
+            "zwsy", "nisou", "syjq", "jpsy", "cjsy", "supersuo"
+    };
+    private static final long PRESET_SOSO_ID = 7387311095L;
+    private static final int KEYWORD_PRESET_VERSION = 2;
+    /** Generic words removed from defaults in v2; purged from stored lists once. */
+    private static final String[] REMOVED_GENERIC_WORDS = {
+            "USDT", "数字货币", "投资理财", "量化交易", "内部消息", "专业导师",
+            "高收益", "年化收益百分之", "安全验证", "上门服务", "原声视频"
+    };
 
     public static final class Hit {
         public String categoryId = "";
@@ -206,6 +243,13 @@ public final class HuanghunBlockHelper {
         CompiledWords excludeWordsCache;
         String excludeWordsSource;
         volatile MatchSnapshot matchSnapshot;
+        // Preset search-bot seeding: username -> resolved id (0 = tombstone
+        // placeholder before resolution finishes is not stored; only
+        // resolved ids are kept, and presence means "already seeded", so a
+        // user removal from the whitelist is not undone).
+        final Map<String, Long> seededPresets = new HashMap<>();
+        int keywordPresetVersion;
+        volatile boolean presetSeedingStarted;
     }
 
     /** Pre-parsed word list with lowercase/normalized forms computed once. */
@@ -378,8 +422,26 @@ public final class HuanghunBlockHelper {
             SLOT_UIDS.set(account, 0);
             SLOT_STATES.set(account, state);
             SLOT_UIDS.set(account, uid);
+            maybeStartPresetSeeding(account, state);
         }
         return state;
+    }
+
+    private static void maybeStartPresetSeeding(int account, State state) {
+        if (state.presetSeedingStarted) {
+            return;
+        }
+        synchronized (state) {
+            if (state.presetSeedingStarted) {
+                return;
+            }
+            state.presetSeedingStarted = true;
+            if (!state.seededPresets.containsKey("soso")) {
+                state.blacklist.remove(PRESET_SOSO_ID);
+                state.whitelist.add(PRESET_SOSO_ID);
+            }
+        }
+        AndroidUtilities.runOnUIThread(() -> seedPresetSearchBot(account, state, 0));
     }
 
     private static State load(int account, String key) {
@@ -398,6 +460,20 @@ public final class HuanghunBlockHelper {
             // category rules are the only word rules now.
             state.excludeWords = json.optString("excludeWords", "");
             state.whitelistContacts = json.optBoolean("whitelistContacts", true);
+            state.keywordPresetVersion = json.optInt("keywordPresetVersion", 0);
+            JSONObject seeded = json.optJSONObject("seededPresets");
+            if (seeded != null) {
+                JSONArray names = seeded.names();
+                if (names != null) {
+                    for (int i = 0; i < names.length(); i++) {
+                        String name = names.optString(i);
+                        long id = seeded.optLong(name);
+                        if (!TextUtils.isEmpty(name) && id != 0) {
+                            state.seededPresets.put(name, id);
+                        }
+                    }
+                }
+            }
             readLongSet(json.optJSONArray("blacklist"), state.blacklist);
             readLongSet(json.optJSONArray("whitelist"), state.whitelist);
             readLongSet(json.optJSONArray("hiddenDialogs"), state.hiddenDialogs);
@@ -417,6 +493,34 @@ public final class HuanghunBlockHelper {
                             ? item.optString("words", null) : null;
                     state.categories.put(category.id, categoryState);
                 }
+            }
+            if (state.keywordPresetVersion < KEYWORD_PRESET_VERSION) {
+                // One-time keyword preset upgrade: stored custom word lists
+                // shadow the built-in defaults entirely, so without this
+                // merge existing users would never see the shorter/expanded
+                // v2 words. New defaults are merged in, removed generic
+                // words (USDT etc.) are purged, user-added words are kept.
+                for (Category category : CATEGORIES) {
+                    CategoryState categoryState = state.categories.get(category.id);
+                    if (categoryState == null || categoryState.words == null) {
+                        continue;
+                    }
+                    LinkedHashSet<String> merged = new LinkedHashSet<>();
+                    for (String word : categoryState.words.split("\\n")) {
+                        String trimmed = word.trim();
+                        if (!trimmed.isEmpty()) {
+                            merged.add(trimmed);
+                        }
+                    }
+                    for (String removed : REMOVED_GENERIC_WORDS) {
+                        merged.remove(removed);
+                    }
+                    for (String word : category.defaultWords.split("\\n")) {
+                        merged.add(word.trim());
+                    }
+                    categoryState.words = TextUtils.join("\n", merged);
+                }
+                state.keywordPresetVersion = KEYWORD_PRESET_VERSION;
             }
             JSONArray records = json.optJSONArray("records");
             if (records != null) {
@@ -582,6 +686,8 @@ public final class HuanghunBlockHelper {
         Map<String, CategoryState> categories;
         ArrayList<Record> records;
         Map<Long, long[]> unreadOffsets;
+        Map<String, Long> seededPresets;
+        int keywordPresetVersion;
         long generation;
     }
 
@@ -593,6 +699,8 @@ public final class HuanghunBlockHelper {
         snap.disposition = state.disposition;
         snap.excludeWords = state.excludeWords;
         snap.whitelistContacts = state.whitelistContacts;
+        snap.seededPresets = new HashMap<>(state.seededPresets);
+        snap.keywordPresetVersion = state.keywordPresetVersion;
         snap.blacklist = new LinkedHashSet<>(state.blacklist);
         snap.whitelist = new LinkedHashSet<>(state.whitelist);
         snap.hiddenDialogs = new LinkedHashSet<>(state.hiddenDialogs);
@@ -632,6 +740,12 @@ public final class HuanghunBlockHelper {
             json.put("disposition", state.disposition);
             json.put("excludeWords", state.excludeWords);
             json.put("whitelistContacts", state.whitelistContacts);
+            json.put("keywordPresetVersion", state.keywordPresetVersion);
+            JSONObject seeded = new JSONObject();
+            for (Map.Entry<String, Long> entry : state.seededPresets.entrySet()) {
+                seeded.put(entry.getKey(), entry.getValue().longValue());
+            }
+            json.put("seededPresets", seeded);
             json.put("blacklist", writeLongSet(state.blacklist));
             json.put("whitelist", writeLongSet(state.whitelist));
             json.put("hiddenDialogs", writeLongSet(state.hiddenDialogs));
@@ -1167,6 +1281,209 @@ public final class HuanghunBlockHelper {
             save(account, state);
         }
         notifyChanged(account);
+    }
+
+    /**
+     * Batch list change: one save + one notify for many peers (username
+     * resolution and preset seeding add several at once; per-peer saves
+     * each trigger a full sortDialogs). Positive ids are users, negative
+     * ids are groups/channels; routing follows the sign.
+     */
+    public static void addAllToWhitelist(int account, java.util.Collection<Long> peerIds) {
+        if (peerIds == null || peerIds.isEmpty()) {
+            return;
+        }
+        State state = state(account);
+        synchronized (state) {
+            for (Long peerId : peerIds) {
+                if (peerId == null || peerId == 0) {
+                    continue;
+                }
+                if (peerId > 0) {
+                    state.blacklist.remove(peerId);
+                    state.whitelist.add(peerId);
+                } else {
+                    state.hiddenDialogs.remove(peerId);
+                    state.dialogWhitelist.add(peerId);
+                }
+            }
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    /** Batch counterpart of addToBlacklist/hideDialog, routed by sign. */
+    public static void addAllToBlacklist(int account, java.util.Collection<Long> peerIds) {
+        if (peerIds == null || peerIds.isEmpty()) {
+            return;
+        }
+        State state = state(account);
+        synchronized (state) {
+            for (Long peerId : peerIds) {
+                if (peerId == null || peerId == 0) {
+                    continue;
+                }
+                if (peerId > 0) {
+                    state.whitelist.remove(peerId);
+                    state.blacklist.add(peerId);
+                } else {
+                    state.dialogWhitelist.remove(peerId);
+                    state.hiddenDialogs.add(peerId);
+                }
+            }
+            save(account, state);
+        }
+        notifyChanged(account);
+    }
+
+    public static boolean isPresetSearchBot(int account, long userId) {
+        State state = state(account);
+        synchronized (state) {
+            return state.seededPresets.containsValue(userId) || userId == PRESET_SOSO_ID;
+        }
+    }
+
+    /**
+     * Seed preset search bots into this account's whitelist. Safe to call
+     * often: an AtomicBoolean-style guard on the state makes repeat calls
+     * no-ops, usernames already seeded (or removed by the user) are never
+     * re-resolved, and resolution is serialized with a delay so thirteen
+     * resolves do not trip FLOOD_WAIT. Resolution failures are not
+     * tombstoned; the next process start retries them.
+     */
+    public static void ensurePresetSearchBots(int account) {
+        long uid = 0;
+        try {
+            uid = UserConfig.getInstance(account).getClientUserId();
+        } catch (Throwable ignored) {
+        }
+        if (uid == 0) {
+            return;
+        }
+        maybeStartPresetSeeding(account, state(account));
+    }
+
+    private static void seedPresetSearchBot(int account, State state, int index) {
+        if (!state.key.equals(accountKey(account))) {
+            // Slot switched to another user mid-seeding; do not resolve on
+            // the wrong account or write into the old user's state.
+            state.presetSeedingStarted = false;
+            return;
+        }
+        if (index >= PRESET_SEARCH_BOT_USERNAMES.length) {
+            synchronized (state) {
+                save(account, state);
+            }
+            notifyChanged(account);
+            return;
+        }
+        String username = PRESET_SEARCH_BOT_USERNAMES[index];
+        synchronized (state) {
+            if (state.seededPresets.containsKey(username)) {
+                AndroidUtilities.runOnUIThread(
+                        () -> seedPresetSearchBot(account, state, index + 1));
+                return;
+            }
+        }
+        try {
+            MessagesController.getInstance(account).getUserNameResolver().resolve(username, peerId -> {
+                if (peerId != null && peerId != 0 && peerId != Long.MAX_VALUE) {
+                    synchronized (state) {
+                        state.seededPresets.put(username, peerId);
+                        if (peerId > 0) {
+                            state.blacklist.remove(peerId);
+                            state.whitelist.add(peerId);
+                        } else {
+                            state.hiddenDialogs.remove(peerId);
+                            state.dialogWhitelist.add(peerId);
+                        }
+                    }
+                }
+                AndroidUtilities.runOnUIThread(
+                        () -> seedPresetSearchBot(account, state, index + 1), 350);
+            });
+        } catch (Throwable error) {
+            FileLog.e(error);
+            AndroidUtilities.runOnUIThread(
+                    () -> seedPresetSearchBot(account, state, index + 1), 350);
+        }
+    }
+
+    /** Re-seed preset search bots the user removed (settings entry). */
+    public static void restorePresetSearchBots(int account) {
+        State state = state(account);
+        synchronized (state) {
+            state.seededPresets.clear();
+            state.presetSeedingStarted = false;
+        }
+        ensurePresetSearchBots(account);
+    }
+
+    // ------------------------------------------- block-hint prompt state
+    // Stored as independent keys in the same per-account preferences file;
+    // saveSnapshotJson only writes state_v1, so these survive state saves.
+
+    public static boolean isBlockHintNever(int account, long dialogId) {
+        return preferences(account).getBoolean("block_hint_never_" + dialogId, false);
+    }
+
+    public static void setBlockHintNever(int account, long dialogId) {
+        preferences(account).edit().putBoolean("block_hint_never_" + dialogId, true).apply();
+    }
+
+    public static long blockHintLastShown(int account, long dialogId) {
+        return preferences(account).getLong("block_hint_last_shown_" + dialogId, 0);
+    }
+
+    public static void markBlockHintShown(int account, long dialogId, long messageId) {
+        preferences(account).edit()
+                .putLong("block_hint_last_shown_" + dialogId, System.currentTimeMillis())
+                .putLong("block_hint_last_msg_" + dialogId, messageId)
+                .apply();
+    }
+
+    public static long blockHintLastMessageId(int account, long dialogId) {
+        return preferences(account).getLong("block_hint_last_msg_" + dialogId, 0);
+    }
+
+    /** Clear every "此聊天不再提醒" and cooldown for this account. */
+    public static void clearBlockHintMutes(int account) {
+        SharedPreferences prefs = preferences(account);
+        SharedPreferences.Editor editor = prefs.edit();
+        for (String key : prefs.getAll().keySet()) {
+            if (key.startsWith("block_hint_")) {
+                editor.remove(key);
+            }
+        }
+        editor.apply();
+    }
+
+    /** Most recent hit record for a private dialog, O(1) via recordIndex. */
+    public static Record latestRecordForDialog(int account, long dialogId) {
+        State state = state(account);
+        synchronized (state) {
+            if (dialogId > 0) {
+                return state.recordIndex.get(dialogId + ":" + dialogId);
+            }
+            Record latest = null;
+            for (Record record : state.records) {
+                if (record.dialogId == dialogId
+                        && (latest == null || record.lastHitAt > latest.lastHitAt)) {
+                    latest = record;
+                }
+            }
+            return latest;
+        }
+    }
+
+    public static boolean isBlacklisted(int account, long userId) {
+        return userId > 0 && state(account).listsSnap.blacklist.contains(userId);
+    }
+
+    public static boolean isWhitelisted(int account, long peerId) {
+        ListsSnapshot lists = state(account).listsSnap;
+        return peerId > 0 ? lists.whitelist.contains(peerId)
+                : lists.dialogWhitelist.contains(peerId);
     }
 
     // ------------------------------------------------------------ records

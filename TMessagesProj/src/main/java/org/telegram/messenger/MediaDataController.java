@@ -114,6 +114,7 @@ import java.util.regex.Pattern;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.EntitiesHelper;
 import tw.nekomimi.nekogram.helpers.HuanghunBlockHelper;
+import tw.nekomimi.nekogram.helpers.HuanghunCustomEmojiHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 @SuppressWarnings("unchecked")
@@ -3233,6 +3234,26 @@ public class MediaDataController extends BaseController {
             }
             if (res != null) {
                 try {
+                    if (type == TYPE_EMOJIPACKS) {
+                        // Locally added Premium emoji packs the server did
+                        // not record must survive every list reload.
+                        ArrayList<TLRPC.TL_messages_stickerSet> localPacks =
+                                HuanghunCustomEmojiHelper.loadLocalEmojiPacks(currentAccount);
+                        for (int a = localPacks.size() - 1; a >= 0; a--) {
+                            TLRPC.TL_messages_stickerSet localPack = localPacks.get(a);
+                            boolean present = false;
+                            for (int b = 0; b < res.size(); b++) {
+                                if (res.get(b) != null && res.get(b).set != null
+                                        && res.get(b).set.id == localPack.set.id) {
+                                    present = true;
+                                    break;
+                                }
+                            }
+                            if (!present) {
+                                res.add(0, localPack);
+                            }
+                        }
+                    }
                     ArrayList<TLRPC.TL_messages_stickerSet> stickerSetsNew = new ArrayList<>();
                     LongSparseArray<TLRPC.TL_messages_stickerSet> stickerSetsByIdNew = new LongSparseArray<>();
                     HashMap<String, TLRPC.TL_messages_stickerSet> stickerSetsByNameNew = new HashMap<>();
@@ -3430,6 +3451,29 @@ public class MediaDataController extends BaseController {
 
         stickerSet.archived = toggle == 1;
 
+        if (type == TYPE_EMOJIPACKS) {
+            if (toggle == 2 && messages_stickerSet != null) {
+                HuanghunCustomEmojiHelper.rememberLocalEmojiPack(
+                        currentAccount, messages_stickerSet);
+            } else if (toggle == 2) {
+                // Added from a covered preview: fetch the full set so it
+                // can be remembered locally like the preview path.
+                TLRPC.TL_inputStickerSetID input = new TLRPC.TL_inputStickerSetID();
+                input.id = stickerSet.id;
+                input.access_hash = stickerSet.access_hash;
+                getStickerSet(input, null, false, set -> {
+                    if (set != null) {
+                        HuanghunCustomEmojiHelper.rememberLocalEmojiPack(
+                                currentAccount, set);
+                        loadStickers(TYPE_EMOJIPACKS, false, true);
+                    }
+                });
+            } else if (toggle != 2) {
+                HuanghunCustomEmojiHelper.forgetLocalEmojiPack(
+                        currentAccount, stickerSet.id);
+            }
+        }
+
         int currentIndex = 0;
         for (int a = 0; a < stickerSets[type].size(); a++) {
             TLRPC.TL_messages_stickerSet set = stickerSets[type].get(a);
@@ -3482,6 +3526,10 @@ public class MediaDataController extends BaseController {
                     stickerSetsByName.put(stickerSet.short_name.toLowerCase(), messages_stickerSet);
                 }
                 removingStickerSetsUndos.remove(stickerSet.id);
+                if (type == TYPE_EMOJIPACKS && messages_stickerSet != null) {
+                    HuanghunCustomEmojiHelper.rememberLocalEmojiPack(
+                            currentAccount, messages_stickerSet);
+                }
 
                 loadHash[type] = calcStickersHash(stickerSets[type]);
                 putStickersToCache(type, stickerSets[type], loadDate[type], loadHash[type]);
@@ -3569,6 +3617,10 @@ public class MediaDataController extends BaseController {
                 installedStickerSetsById.put(sets.get(i).set.id, sets.get(i));
                 stickerSetsByName.put(sets.get(i).set.short_name, sets.get(i));
                 removingStickerSetsUndos.remove(sets.get(i).set.id);
+                if (type == TYPE_EMOJIPACKS) {
+                    HuanghunCustomEmojiHelper.rememberLocalEmojiPack(
+                            currentAccount, sets.get(i));
+                }
             }
 
             putStickersToCache(type, stickerSets[type], loadDate[type], loadHash[type] = calcStickersHash(stickerSets[type]));
@@ -3579,6 +3631,10 @@ public class MediaDataController extends BaseController {
             }
             undoDone[0] = true;
             for (int i = 0; i < sets.size(); ++i) {
+                if (type == TYPE_EMOJIPACKS) {
+                    HuanghunCustomEmojiHelper.forgetLocalEmojiPack(
+                            currentAccount, sets.get(i).set.id);
+                }
                 toggleStickerSetInternal(context, 0, fragment, null, true, sets.get(i), sets.get(i).set, null, type, false);
             }
         });

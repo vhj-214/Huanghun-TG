@@ -135,6 +135,7 @@ import tw.nekomimi.nekogram.filters.ReactionFilter;
 import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.LocalMessageOverrideHelper;
 import xyz.nextalone.nagram.helper.LocalMessageReactionHelper;
+import tw.nekomimi.nekogram.helpers.HuanghunCustomEmojiHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.helpers.NoForwardsHelper;
 import tw.nekomimi.nekogram.syntaxhighlight.SyntaxHighlight;
@@ -2012,6 +2013,7 @@ public class MessageObject {
         messageOwner = message;
         LocalMessageOverrideHelper.apply(messageOwner, accountNum);
         LocalMessageReactionHelper.apply(messageOwner, accountNum);
+        HuanghunCustomEmojiHelper.apply(messageOwner, accountNum);
         replyMessageObject = replyToMessage;
         eventId = eid;
         wasUnread = !messageOwner.out && messageOwner.unread;
