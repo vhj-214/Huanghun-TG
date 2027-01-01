@@ -6461,6 +6461,19 @@ public class MediaDataController extends BaseController {
             LongSparseArray<ArrayList<Integer>> dialogReplyMessagesIds = new LongSparseArray<>();
             LongSparseArray<ArrayList<MessageObject>> messagesWithUnknownStories = null;
             Timer.Task t2 = Timer.start(logLogger, "loadReplyMessagesForMessages: filling replies from the same array");
+            // Index by real id first: the nested scan was O(m^2) on large
+            // catch-up batches (one dialog can hold thousands of backlog
+            // messages), and this runs twice per batch.
+            HashMap<Integer, MessageObject> messagesByRealId = null;
+            if (messages.size() > 64) {
+                messagesByRealId = new HashMap<>(messages.size() * 2);
+                for (int a = 0; a < messages.size(); a++) {
+                    MessageObject candidate = messages.get(a);
+                    if (candidate != null) {
+                        messagesByRealId.putIfAbsent(candidate.getRealId(), candidate);
+                    }
+                }
+            }
             for (int a = 0; a < messages.size(); a++) {
                 MessageObject messageObject = messages.get(a);
                 if (messageObject == null) {
@@ -6471,6 +6484,24 @@ public class MediaDataController extends BaseController {
                         continue;
                     }
                     int reply_to_id = messageObject.messageOwner.reply_to.reply_to_msg_id;
+                    MessageObject indexedReply = messagesByRealId != null
+                            ? messagesByRealId.get(reply_to_id) : null;
+                    if (indexedReply != null && indexedReply != messageObject) {
+                        messageObject.replyMessageObject = indexedReply;
+                        messageObject.applyTimestampsHighlightForReplyMsg();
+                        if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage) {
+                            messageObject.generatePinMessageText(null, null);
+                        } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGameScore) {
+                            messageObject.generateGameMessageText(null);
+                        } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionPaymentSent) {
+                            messageObject.generatePaymentSentMessageText(null, false);
+                        } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionPaymentSentMe) {
+                            messageObject.generatePaymentSentMessageText(null, true);
+                        } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestedPostApproval) {
+                            messageObject.generateSuggestionApprovalMessageText();
+                        }
+                        continue;
+                    }
                     for (int j = 0; j < messages.size(); ++j) {
                         if (a == j) continue;
                         if (messages.get(j) != null && messages.get(j).getRealId() == reply_to_id) {

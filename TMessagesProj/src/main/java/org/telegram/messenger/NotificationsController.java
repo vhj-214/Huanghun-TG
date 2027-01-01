@@ -1028,8 +1028,11 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     public void processNewMessages(ArrayList<MessageObject> messageObjects, boolean isLast, boolean isFcm, CountDownLatch countDownLatch) {
-        // Run the Huanghun non-contact keyword filter before any notification content is built.
-        HuanghunExtensionHelper.filterIncomingMessages(currentAccount, messageObjects);
+        // The Huanghun keyword filter runs inside the notificationsQueue
+        // runnable below, before any notification content is built. It used
+        // to run here on the caller's thread (the UI thread for difference
+        // batches), scanning every backlog message of an offline catch-up
+        // on the main thread slice after slice.
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("NotificationsController: processNewMessages msgs.size()=" + (messageObjects == null ? "null" : messageObjects.size()) + " isLast=" + isLast + " isFcm=" + isFcm + ")");
         }
@@ -1037,7 +1040,8 @@ public class NotificationsController extends BaseController implements Notificat
         if (messageObjects != null) {
             for (int i = 0; i < messageObjects.size(); ++i) {
                 final MessageObject messageObject = messageObjects.get(i);
-                if (messageObject != null && messageObject.messageOwner != null&& !messageObject.isOutOwner() && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionConferenceCall) {
+                if (messageObject != null && messageObject.messageOwner != null&& !messageObject.isOutOwner() && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionConferenceCall
+                        && !HuanghunBlockHelper.isHiddenMessage(currentAccount, messageObject)) {
                     final TLRPC.TL_messageActionConferenceCall action = (TLRPC.TL_messageActionConferenceCall) messageObject.messageOwner.action;
                     if (!action.active && !action.missed && (getConnectionsManager().getCurrentTime() - messageObject.messageOwner.date) < getMessagesController().callRingTimeout / 1000L) {
                         final HashSet<Long> ids = new HashSet<>();
@@ -1069,6 +1073,12 @@ public class NotificationsController extends BaseController implements Notificat
 
         ArrayList<MessageObject> popupArrayAdd = new ArrayList<>(0);
         notificationsQueue.postRunnable(() -> {
+            // Huanghun non-contact keyword filter: records hits, applies
+            // dispositions and drops hidden messages before notifications
+            // are built, same order as before but off the UI thread. If
+            // everything is hidden the loop below is a no-op and the latch
+            // still counts down at the end of this runnable.
+            HuanghunExtensionHelper.filterIncomingMessages(currentAccount, messageObjects);
             boolean added = false;
             boolean edited = false;
             boolean storiesUpdated = false;

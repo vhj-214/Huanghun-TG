@@ -313,8 +313,8 @@ public final class HuanghunBlockHelper {
     // on every verdict/bind even on cache hit.
     private static final Map<Long, long[]> DIALOG_SCORE_TTL = new ConcurrentHashMap<>();
 
-    // Incoming-hit batching. processIncoming runs on the UI thread (via
-    // NotificationsController.processNewMessages), and during login sync a
+    // Incoming-hit batching. processIncoming runs on the notifications
+    // queue (via NotificationsController.processNewMessages), and during login sync a
     // difference batch can contain many hits at once. Saving the whole
     // state JSON and firing notifyChanged (dialogsNeedReload + a full
     // sortDialogs over every dialog) once per hit made the cost
@@ -2072,8 +2072,14 @@ public final class HuanghunBlockHelper {
         ttlKey = mixKey(ttlKey, state.key.hashCode());
         long[] ttl = DIALOG_SCORE_TTL.get(ttlKey);
         long nowMs = System.currentTimeMillis();
-        if (ttl != null && ttl[1] > nowMs && ttl[2] == state.settingsVersion
-                && ttl[3] == recordRevision(state, dialogId)) {
+        // Rate-limit recomputation per dialog: during an offline catch-up
+        // every hit bumps the record revision, which used to invalidate
+        // this cache on the next verdict/sort and re-run the full record
+        // scan + word match up to ~12 times per spammed group. A score at
+        // most 2s stale only delays a whole-group hide by that much.
+        if (ttl != null && ttl[2] == state.settingsVersion
+                && (ttl[1] > nowMs && ttl[3] == recordRevision(state, dialogId)
+                || nowMs - (ttl[1] - 30000) < 2000)) {
             best.score = (int) ttl[0];
             return best;
         }
@@ -2500,11 +2506,15 @@ public final class HuanghunBlockHelper {
             }
         }
         if (blockSender) {
-            try {
-                MessagesController.getInstance(account).blockPeer(senderId);
-            } catch (Throwable error) {
-                FileLog.e(error);
-            }
+            // processIncoming may run on the notifications queue now;
+            // blockPeer touches UI-observed state, keep it on the UI thread.
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    MessagesController.getInstance(account).blockPeer(senderId);
+                } catch (Throwable error) {
+                    FileLog.e(error);
+                }
+            });
         }
         if (deleteMessage) {
             final int messageId = message.getId();

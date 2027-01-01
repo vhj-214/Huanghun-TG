@@ -384,6 +384,29 @@ public class MessagesController extends BaseController implements NotificationCe
     private boolean loadingUnreadDialogs;
     private boolean migratingDialogs;
     public boolean gettingDifference;
+    // Offline catch-up coalescing: during getDifference / channel
+    // difference / a queued-updates drain, every dialog with a new top
+    // message used to run a full sortDialogs on the UI thread, so a large
+    // account paid K full sorts (K = changed dialogs) plus K list reloads
+    // before the list settled. Batch scopes and the burst window below
+    // collapse that to one sort per batch / per window; the final sort and
+    // reload are always delivered, only intermediate ones are merged.
+    private volatile int dialogsUpdateBatchDepth;
+    private boolean dialogsUpdateBatchSortPending;
+    private long lastInterfaceSortTime;
+    private long lastDialogsReloadTime;
+    private boolean coalescedDialogsRefreshScheduled;
+    private boolean coalescedDialogsSortNeeded;
+    private final Runnable coalescedDialogsRefreshRunnable = () -> {
+        coalescedDialogsRefreshScheduled = false;
+        if (coalescedDialogsSortNeeded) {
+            coalescedDialogsSortNeeded = false;
+            lastInterfaceSortTime = SystemClock.uptimeMillis();
+            sortDialogs(null);
+        }
+        lastDialogsReloadTime = SystemClock.uptimeMillis();
+        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+    };
     private boolean getDifferenceFirstSync = true;
     public boolean updatingState;
     public boolean firstGettingTask;
@@ -17340,12 +17363,17 @@ public class MessagesController extends BaseController implements NotificationCe
                                 }
 
                                 AndroidUtilities.runOnUIThread(() -> {
-                                    for (int a = 0; a < messages.size(); a++) {
-                                        long key = messages.keyAt(a);
-                                        ArrayList<MessageObject> value = messages.valueAt(a);
-                                        updateInterfaceWithMessages(key, value, 0);
+                                    beginDialogsUpdateBatch();
+                                    try {
+                                        for (int a = 0; a < messages.size(); a++) {
+                                            long key = messages.keyAt(a);
+                                            ArrayList<MessageObject> value = messages.valueAt(a);
+                                            updateInterfaceWithMessages(key, value, 0);
+                                        }
+                                    } finally {
+                                        endDialogsUpdateBatch();
                                     }
-                                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                                    postDialogsNeedReloadCoalesced();
                                 });
                                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                                     if (!pushMessages.isEmpty()) {
@@ -17630,7 +17658,9 @@ public class MessagesController extends BaseController implements NotificationCe
                                         getMediaDataController().loadReplyMessagesForMessages(arr, dialogId, 0, 0, () -> {
                                             AndroidUtilities.runOnUIThread(() -> {
                                                 updateInterfaceWithMessages(dialogId, arr, 0);
-                                                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                                                // Per-dialog callbacks during catch-up:
+                                                // merge sort+reload instead of K full ones.
+                                                postDialogsNeedReloadCoalesced();
                                             });
                                         }, 0, null);
                                     }
@@ -21526,13 +21556,21 @@ public class MessagesController extends BaseController implements NotificationCe
 
             boolean updateDialogs = false;
             if (messagesFinal != null) {
+                // One sort for the whole batch instead of one per changed
+                // dialog; after an offline period this loop is the queued
+                // updates drain and can hold hundreds of dialogs.
                 boolean sorted = false;
-                for (int a = 0, size = messagesFinal.size(); a < size; a++) {
-                    long key = messagesFinal.keyAt(a);
-                    ArrayList<MessageObject> value = messagesFinal.valueAt(a);
-                    if (updateInterfaceWithMessages(key, value, 0)) {
-                        sorted = true;
+                beginDialogsUpdateBatch();
+                try {
+                    for (int a = 0, size = messagesFinal.size(); a < size; a++) {
+                        long key = messagesFinal.keyAt(a);
+                        ArrayList<MessageObject> value = messagesFinal.valueAt(a);
+                        if (updateInterfaceWithMessages(key, value, 0)) {
+                            sorted = true;
+                        }
                     }
+                } finally {
+                    endDialogsUpdateBatch();
                 }
                 boolean applied = applyFoldersUpdates(folderUpdatesFinal);
                 if (applied || !sorted && forceDialogsUpdate) {
@@ -21635,7 +21673,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
 
             if (updateDialogs) {
-                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                postDialogsNeedReloadCoalesced();
             }
 
             if (printChangedArg) {
@@ -22526,6 +22564,86 @@ public class MessagesController extends BaseController implements NotificationCe
         return false;
     }
 
+    /**
+     * Opens a scope where per-dialog top-message updates only mark the
+     * dialogs list dirty; {@link #endDialogsUpdateBatch()} then runs a
+     * single sortDialogs. For synchronous loops over many dialogs
+     * (queued updates drain, channel difference). UI thread only.
+     */
+    public void beginDialogsUpdateBatch() {
+        dialogsUpdateBatchDepth++;
+    }
+
+    public void endDialogsUpdateBatch() {
+        if (--dialogsUpdateBatchDepth <= 0) {
+            dialogsUpdateBatchDepth = 0;
+            if (dialogsUpdateBatchSortPending) {
+                dialogsUpdateBatchSortPending = false;
+                if (gettingDifference || gettingDifferenceChannels.size() > 0) {
+                    // More slices/channels are still landing; merge this
+                    // batch's sort into the coalesced refresh instead of
+                    // paying one full sort per slice/channel.
+                    scheduleCoalescedDialogsRefresh();
+                } else {
+                    lastInterfaceSortTime = SystemClock.uptimeMillis();
+                    sortDialogs(null);
+                }
+            }
+        }
+    }
+
+    private void scheduleCoalescedDialogsRefresh() {
+        scheduleCoalescedDialogsRefresh(true);
+    }
+
+    private void scheduleCoalescedDialogsRefresh(boolean sortNeeded) {
+        if (sortNeeded) {
+            coalescedDialogsSortNeeded = true;
+        }
+        if (coalescedDialogsRefreshScheduled) {
+            return;
+        }
+        coalescedDialogsRefreshScheduled = true;
+        AndroidUtilities.runOnUIThread(coalescedDialogsRefreshRunnable, 150);
+    }
+
+    /**
+     * Sort after a dialog's top message changed. A lone message sorts
+     * immediately as before; bursts (offline catch-up slices arriving as
+     * separate per-dialog callbacks, channel differences, group spam)
+     * merge into one sort + reload per 150ms window.
+     */
+    private void sortDialogsAfterInterfaceUpdate() {
+        if (dialogsUpdateBatchDepth > 0) {
+            dialogsUpdateBatchSortPending = true;
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (gettingDifference || gettingDifferenceChannels.size() > 0
+                || now - lastInterfaceSortTime < 150) {
+            scheduleCoalescedDialogsRefresh();
+            return;
+        }
+        lastInterfaceSortTime = now;
+        sortDialogs(null);
+    }
+
+    /**
+     * dialogsNeedReload for catch-up callbacks: while a difference is in
+     * flight, intermediate reloads merge into the coalesced refresh
+     * (which sorts first); otherwise posted immediately as before.
+     */
+    public void postDialogsNeedReloadCoalesced() {
+        long now = SystemClock.uptimeMillis();
+        if (gettingDifference || coalescedDialogsRefreshScheduled
+                || now - lastDialogsReloadTime < 150) {
+            scheduleCoalescedDialogsRefresh(false);
+            return;
+        }
+        lastDialogsReloadTime = now;
+        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+    }
+
     public boolean updateInterfaceWithMessages(long dialogId, ArrayList<MessageObject> messages, int mode) {
         if (messages == null || messages.isEmpty()) {
             return false;
@@ -22745,7 +22863,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
 
         if (changed) {
-            sortDialogs(null);
+            sortDialogsAfterInterfaceUpdate();
         }
 
         if (updateRating) {

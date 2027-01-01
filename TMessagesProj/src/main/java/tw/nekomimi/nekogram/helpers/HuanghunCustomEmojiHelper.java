@@ -50,6 +50,14 @@ public final class HuanghunCustomEmojiHelper {
     // once a dialog's records are loaded.
     private static final java.util.concurrent.ConcurrentHashMap<String, JSONArray>
             RECORDS_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    // Text -> records index per dialog key, built lazily from
+    // RECORDS_CACHE and dropped by storeRecord (the only writer).
+    // Without it, every message constructed in a dialog with records
+    // linearly scanned up to 500 records comparing text, so a backlog
+    // in such a private chat cost O(messages x records).
+    private static final java.util.concurrent.ConcurrentHashMap<String,
+            java.util.HashMap<String, java.util.ArrayList<JSONObject>>>
+            RECORDS_BY_TEXT = new java.util.concurrent.ConcurrentHashMap<>();
 
     private HuanghunCustomEmojiHelper() {
     }
@@ -386,6 +394,7 @@ public final class HuanghunCustomEmojiHelper {
                 if (existing != null && id.equals(existing.optString("id", ""))) {
                     RECORD_KEYS.add(key);
                     RECORDS_CACHE.put(key, records);
+                    RECORDS_BY_TEXT.remove(key);
                     return false;
                 }
             }
@@ -404,6 +413,7 @@ public final class HuanghunCustomEmojiHelper {
             prefs.edit().putString(key, records.toString()).commit();
             RECORD_KEYS.add(key);
             RECORDS_CACHE.put(key, records);
+            RECORDS_BY_TEXT.remove(key);
             return true;
         } catch (Throwable e) {
             FileLog.e(e);
@@ -444,14 +454,27 @@ public final class HuanghunCustomEmojiHelper {
                 records = new JSONArray(raw);
                 RECORDS_CACHE.put(key, records);
             }
+            java.util.HashMap<String, java.util.ArrayList<JSONObject>> byText =
+                    RECORDS_BY_TEXT.get(key);
+            if (byText == null) {
+                byText = new java.util.HashMap<>();
+                for (int i = 0; i < records.length(); i++) {
+                    JSONObject record = records.optJSONObject(i);
+                    if (record != null) {
+                        byText.computeIfAbsent(record.optString("text", ""),
+                                k -> new java.util.ArrayList<>()).add(record);
+                    }
+                }
+                RECORDS_BY_TEXT.put(key, byText);
+            }
+            java.util.ArrayList<JSONObject> candidates = byText.get(message.message);
+            if (candidates == null) {
+                return false;
+            }
             JSONObject best = null;
             int bestDelta = Integer.MAX_VALUE;
-            for (int i = 0; i < records.length(); i++) {
-                JSONObject record = records.optJSONObject(i);
-                if (record == null
-                        || !message.message.equals(record.optString("text", ""))) {
-                    continue;
-                }
+            for (int i = 0; i < candidates.size(); i++) {
+                JSONObject record = candidates.get(i);
                 int delta = Math.abs(message.date - record.optInt("date"));
                 // Tie goes to the later record: an edit that only swaps
                 // the emoji keeps text+date, newest must win.
