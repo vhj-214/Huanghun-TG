@@ -147,6 +147,11 @@ public final class HuanghunBlockHelper {
             "soso", "kuai", "smss", "antseekbot", "haisou", "cjyq", "shsou",
             "zwsy", "nisou", "syjq", "jpsy", "cjsy", "supersuo"
     };
+    /** Display names parallel to {@link #PRESET_SEARCH_BOT_USERNAMES}. */
+    public static final String[] PRESET_SEARCH_BOT_NAMES = {
+            "SOSO搜搜", "快搜", "神马", "蚂蚁", "海搜", "超级引擎", "瞬搜",
+            "中文索引", "你搜", "索引机器", "精品索引", "超级索引", "超级搜索"
+    };
     private static final long PRESET_SOSO_ID = 7387311095L;
     private static final int KEYWORD_PRESET_VERSION = 2;
     /** Generic words removed from defaults in v2; purged from stored lists once. */
@@ -1373,6 +1378,40 @@ public final class HuanghunBlockHelper {
     }
 
     /**
+     * Username a preset search bot was seeded from, or null. The seeded
+     * map is persisted, so this still resolves after a restart when the
+     * bot's user object is no longer in the in-memory user cache (the
+     * whitelist used to degrade to a bare numeric ID then).
+     */
+    public static String presetSearchBotUsername(int account, long userId) {
+        if (userId == PRESET_SOSO_ID) {
+            return "soso";
+        }
+        State state = state(account);
+        synchronized (state) {
+            for (Map.Entry<String, Long> entry : state.seededPresets.entrySet()) {
+                if (entry.getValue() != null && entry.getValue() == userId) {
+                    return entry.getKey();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Display name for a preset search bot username, or null. */
+    public static String presetSearchBotName(String username) {
+        if (username == null) {
+            return null;
+        }
+        for (int i = 0; i < PRESET_SEARCH_BOT_USERNAMES.length; i++) {
+            if (PRESET_SEARCH_BOT_USERNAMES[i].equalsIgnoreCase(username)) {
+                return PRESET_SEARCH_BOT_NAMES[i];
+            }
+        }
+        return null;
+    }
+
+    /**
      * Seed preset search bots into this account's whitelist. Safe to call
      * often: an AtomicBoolean-style guard on the state makes repeat calls
      * no-ops, usernames already seeded (or removed by the user) are never
@@ -1460,22 +1499,10 @@ public final class HuanghunBlockHelper {
         preferences(account).edit().putBoolean("block_hint_never_" + dialogId, true).apply();
     }
 
-    public static long blockHintLastShown(int account, long dialogId) {
-        return preferences(account).getLong("block_hint_last_shown_" + dialogId, 0);
-    }
+    // No cooldown / last-shown state: the hint returns on every entry
+    // until the user resolves it (whitelist, blocking off, or never).
 
-    public static void markBlockHintShown(int account, long dialogId, long messageId) {
-        preferences(account).edit()
-                .putLong("block_hint_last_shown_" + dialogId, System.currentTimeMillis())
-                .putLong("block_hint_last_msg_" + dialogId, messageId)
-                .apply();
-    }
-
-    public static long blockHintLastMessageId(int account, long dialogId) {
-        return preferences(account).getLong("block_hint_last_msg_" + dialogId, 0);
-    }
-
-    /** Clear every "此聊天不再提醒" and cooldown for this account. */
+    /** Clear every "此聊天不再提醒" (and legacy cooldown keys). */
     public static void clearBlockHintMutes(int account) {
         SharedPreferences prefs = preferences(account);
         SharedPreferences.Editor editor = prefs.edit();

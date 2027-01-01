@@ -673,6 +673,11 @@ public abstract class BaseFragment {
     @CallSuper
     public void onResume() {
         isPaused = false;
+        // A previous visit may have exhausted the wallpaper retries while
+        // the wallpaper was still loading; re-entering the same fragment
+        // instance must get a fresh retry budget instead of keeping the
+        // opaque fallback background for the whole visit.
+        wallpaperApplyAttempt = 0;
         applySettingsGlassWallpaper();
         if (actionBar != null) {
             actionBar.onResume();
@@ -731,14 +736,35 @@ public abstract class BaseFragment {
         // background until it is ready, including on unusually slow devices.
         final Drawable cachedWallpaper = Theme.getCachedWallpaperNonBlocking();
         if (cachedWallpaper == null) {
-            if (wallpaperApplyAttempt < 4) {
+            // Wallpaper still loading (cold start, reconnect backlog, theme
+            // queue busy): install the translucent section renderer and
+            // clear opaque cell fills right away so the page does not sit
+            // as solid beige/gray with white cards while waiting, then keep
+            // retrying well past the old 4 x 220ms budget, which slow
+            // wallpaper loads regularly outlived. The didSetNewWallpapper
+            // observer above remains the primary wake-up; this retry only
+            // covers wallpaper becoming available without that notification.
+            applyTransparentSettingsSections(fragmentView);
+            clearOpaqueSettingsFills(fragmentView);
+            if (wallpaperApplyAttempt == 0) {
+                // If the startup wallpaper load never ran or failed, nothing
+                // would ever post didSetNewWallpapper and the retry below
+                // would poll a permanently empty cache. Kick the async load
+                // once per resume; it is a no-op once a wallpaper exists.
+                try {
+                    Theme.loadWallpaper(true);
+                } catch (Throwable error) {
+                    FileLog.e(error);
+                }
+            }
+            if (wallpaperApplyAttempt < 40) {
                 wallpaperApplyAttempt++;
                 final View retryTarget = fragmentView;
                 retryTarget.postDelayed(() -> {
                     if (fragmentView == retryTarget && !isPaused && !isFinished) {
                         applySettingsGlassWallpaper();
                     }
-                }, 220);
+                }, 250);
             }
             return;
         }

@@ -302,14 +302,24 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
 
         fragmentView = new FrameLayout(context);
         FrameLayout frameLayout = (FrameLayout) fragmentView;
-        android.graphics.drawable.Drawable settingsWallpaper = Theme.getCachedWallpaper();
+        // Huanghun: never fall back to the opaque beige/gray theme surface
+        // when the wallpaper has not finished loading yet. That fallback is
+        // what intermittently turned this page solid off-white on entry
+        // (wallpaper cache empty under reconnect/theme-queue load, then the
+        // gray root and white section cards stayed for the whole visit).
+        // Keep the root transparent so the window wallpaper fallback shows
+        // through; BaseFragment.applySettingsGlassWallpaper() installs the
+        // wallpaper viewport and translucent sections on resume and retries
+        // until the wallpaper is ready. Non-blocking read: entering this
+        // page must not wait on the theme worker either.
+        android.graphics.drawable.Drawable settingsWallpaper = Theme.getCachedWallpaperNonBlocking();
         if (settingsWallpaper != null) {
             frameLayout.setBackground(settingsWallpaper);
-            actionBar.setBackgroundColor(Color.TRANSPARENT);
-            actionBar.setCastShadows(false);
         } else {
-            frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+            frameLayout.setBackgroundColor(Color.TRANSPARENT);
         }
+        actionBar.setBackgroundColor(Color.TRANSPARENT);
+        actionBar.setCastShadows(false);
 
         listView = new RecyclerListView(context);
         listView.setBackgroundColor(Color.TRANSPARENT);
@@ -1456,7 +1466,10 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
 
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{TextSettingsCell.class, HeaderCell.class, TextCheckCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
-        themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundGray));
+        // Huanghun: no FLAG_BACKGROUND gray description for the root. The
+        // root is wallpaper-backed (see createView/BaseFragment); a theme
+        // refresh running before the glass wallpaper is registered would
+        // repaint it opaque beige/gray and it would stay that way.
 
 //        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));

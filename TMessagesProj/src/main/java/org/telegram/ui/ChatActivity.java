@@ -533,6 +533,10 @@ public class ChatActivity extends BaseFragment implements
     private Runnable huanghunBlockHintTimer;
     private boolean huanghunBlockHintPending;
     private boolean huanghunBlockHintShowing;
+    // Shown at most once per entry into this chat. Reset in onPause, so
+    // accidentally dismissing the sheet only silences it until the user
+    // leaves and re-enters; it never suppresses the next entry.
+    private boolean huanghunBlockHintShownThisEntry;
     private long huanghunBlockHintMessageId;
 
     private long chatInviterId;
@@ -24183,6 +24187,11 @@ public class ChatActivity extends BaseFragment implements
     // prior blocking evidence for this bot (blacklist / hit record /
     // official block) -> prompt. A merely slow or dead bot never prompts.
     // Scope is private bot chats only; groups would spam the sheet.
+    // The prompt returns on every entry while the blocking evidence
+    // stands: dismissing it by accident changes nothing. It stops only
+    // when the user taps 此聊天不再提醒, turns message blocking off, or
+    // whitelists the bot (all three make huanghunBlockHintEligible false).
+    // There is deliberately no time cooldown and no same-message dedupe.
 
     private boolean huanghunBlockHintEligible() {
         if (dialog_id <= 0 || currentUser == null || !currentUser.bot
@@ -24198,8 +24207,9 @@ public class ChatActivity extends BaseFragment implements
         if (HuanghunBlockHelper.isBlockHintNever(currentAccount, dialog_id)) {
             return false;
         }
-        long lastShown = HuanghunBlockHelper.blockHintLastShown(currentAccount, dialog_id);
-        return System.currentTimeMillis() - lastShown > 24L * 60 * 60 * 1000;
+        // Once per entry only; onPause resets this so the next entry
+        // prompts again unless the user actually resolved it above.
+        return !huanghunBlockHintShownThisEntry;
     }
 
     private void checkHuanghunBlockHint(ArrayList<MessageObject> arr) {
@@ -24223,9 +24233,7 @@ public class ChatActivity extends BaseFragment implements
             }
             if (HuanghunBlockHelper.isHiddenMessage(currentAccount, message)) {
                 cancelHuanghunBlockHintTimer();
-                if (message.getId() != HuanghunBlockHelper.blockHintLastMessageId(currentAccount, dialog_id)) {
-                    maybeShowHuanghunBlockHint(message.getId());
-                }
+                maybeShowHuanghunBlockHint(message.getId());
                 return;
             }
             // A visible reply arrived: the bot is responsive.
@@ -24238,7 +24246,17 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void checkHuanghunBlockHintHistory() {
-        if (!huanghunBlockHintEligible() || messages == null) {
+        if (!huanghunBlockHintEligible()) {
+            return;
+        }
+        // Blacklist / official block is standing evidence on its own:
+        // prompt on every entry even if history has not loaded yet or
+        // the newest message is the user's own.
+        if (userBlocked || HuanghunBlockHelper.isBlacklisted(currentAccount, dialog_id)) {
+            maybeShowHuanghunBlockHint(0);
+            return;
+        }
+        if (messages == null) {
             return;
         }
         int scanned = 0;
@@ -24251,8 +24269,7 @@ public class ChatActivity extends BaseFragment implements
             if (message.isOutOwner() || message.getId() <= 0) {
                 continue;
             }
-            if (HuanghunBlockHelper.isHiddenMessage(currentAccount, message)
-                    && message.getId() != HuanghunBlockHelper.blockHintLastMessageId(currentAccount, dialog_id)) {
+            if (HuanghunBlockHelper.isHiddenMessage(currentAccount, message)) {
                 maybeShowHuanghunBlockHint(message.getId());
             }
             return;
@@ -24293,7 +24310,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         huanghunBlockHintShowing = true;
-        HuanghunBlockHelper.markBlockHintShown(currentAccount, dialog_id, messageId);
+        huanghunBlockHintShownThisEntry = true;
         String botName = currentUser != null
                 ? UserObject.getUserName(currentUser) : "此机器人";
         String reason;
@@ -24311,38 +24328,130 @@ public class ChatActivity extends BaseFragment implements
         } else {
             reason = "「" + botName + "」的回复可能被消息屏蔽隐藏了，所以看起来像没有响应。";
         }
-        String title = reason + "\n\n关闭消息屏蔽，或把此机器人加入白名单后重新发送，"
-                + "即可恢复正常。白名单只豁免这一个机器人，不影响其他屏蔽规则。";
-        BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity(), false, themeDelegate);
-        builder.setTitle(title);
-        builder.setTitleMultipleLines(true);
-        builder.setItems(new CharSequence[]{
+        // Custom view instead of BottomSheet title+items: the stock title is
+        // capped at 5 lines with END ellipsize, which truncated this
+        // explanation mid-sentence, and the stock item rows are bare text
+        // with no button affordance. Here the full text always shows and
+        // each action is a distinct button with a one-line consequence.
+        String username = currentUser != null ? UserObject.getPublicUsername(currentUser) : null;
+        String info = reason
+                + "\n\n机器人：" + botName
+                + (username != null && !username.isEmpty() ? "（@" + username + "）" : "")
+                + "\nID：" + dialog_id
+                + "\n\n处理办法：关闭消息屏蔽，或把此机器人加入白名单后重新发送，"
+                + "即可恢复正常。白名单只豁免这一个机器人，不影响其他屏蔽规则；"
+                + "关闭屏蔽则全部规则暂停，其他广告也会显示出来。"
+                + "\n\n随手关掉此提示不会解除屏蔽，下次进入仍会提醒；只有加入白名单、"
+                + "关闭屏蔽或点「此聊天不再提醒」后才不再弹出。";
+        Context context = getParentActivity();
+        LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(14),
+                AndroidUtilities.dp(16), AndroidUtilities.dp(16));
+
+        TextView heading = new TextView(context);
+        heading.setText("机器人没有响应？");
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        heading.setTypeface(AndroidUtilities.bold());
+        heading.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, themeDelegate));
+        root.addView(heading, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        TextView infoView = new TextView(context);
+        infoView.setText(info);
+        infoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        infoView.setLineSpacing(AndroidUtilities.dp(3), 1f);
+        infoView.setTextColor(Theme.getColor(Theme.key_dialogTextGray2, themeDelegate));
+        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        infoParams.topMargin = AndroidUtilities.dp(10);
+        infoParams.bottomMargin = AndroidUtilities.dp(6);
+        root.addView(infoView, infoParams);
+
+        String[] buttonTitles = {
                 "跳转消息屏蔽",
                 "关闭屏蔽",
-                "为此添加白名单",
+                "为此添加白名单【作者推荐⭐】",
                 "此聊天不再提醒"
-        }, (dialog, which) -> {
-            if (which == 0) {
-                presentFragment(new NekoExtensionsActivity(NekoExtensionsActivity.Section.BLOCK));
-            } else if (which == 1) {
-                HuanghunBlockHelper.setMasterEnabled(currentAccount, false);
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
-                        "已关闭消息屏蔽，重新发送即可").show();
-            } else if (which == 2) {
-                HuanghunBlockHelper.addToWhitelist(currentAccount, dialog_id);
-                if (userBlocked) {
-                    getMessagesController().unblockPeer(dialog_id);
+        };
+        String[] buttonSubtitles = {
+                "查看名单、分类规则和屏蔽记录",
+                "全部规则暂停，其他广告也会显示",
+                "只豁免这一个机器人，重新发送即可恢复",
+                "屏蔽保持不变，只不再弹出此提示"
+        };
+        int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, themeDelegate);
+        final BottomSheet[] sheetHolder = new BottomSheet[1];
+        for (int i = 0; i < buttonTitles.length; i++) {
+            final int which = i;
+            boolean recommended = which == 2;
+            LinearLayout button = new LinearLayout(context);
+            button.setOrientation(LinearLayout.VERTICAL);
+            button.setGravity(Gravity.CENTER_VERTICAL);
+            button.setMinimumHeight(AndroidUtilities.dp(56));
+            button.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(10),
+                    AndroidUtilities.dp(14), AndroidUtilities.dp(10));
+            button.setClickable(true);
+            button.setFocusable(true);
+            button.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
+                    AndroidUtilities.dp(12),
+                    recommended ? accent
+                            : Theme.getColor(Theme.key_windowBackgroundGray, themeDelegate),
+                    Theme.getColor(Theme.key_listSelector, themeDelegate)));
+
+            TextView buttonTitle = new TextView(context);
+            buttonTitle.setText(buttonTitles[which]);
+            buttonTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            buttonTitle.setTypeface(AndroidUtilities.bold());
+            buttonTitle.setTextColor(recommended ? Color.WHITE
+                    : Theme.getColor(Theme.key_dialogTextBlack, themeDelegate));
+            button.addView(buttonTitle, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+            TextView buttonSubtitle = new TextView(context);
+            buttonSubtitle.setText(buttonSubtitles[which]);
+            buttonSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            buttonSubtitle.setTextColor(recommended ? Color.argb(220, 255, 255, 255)
+                    : Theme.getColor(Theme.key_dialogTextGray2, themeDelegate));
+            LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            subtitleParams.topMargin = AndroidUtilities.dp(2);
+            button.addView(buttonSubtitle, subtitleParams);
+
+            button.setOnClickListener(v -> {
+                if (sheetHolder[0] != null) {
+                    sheetHolder[0].dismiss();
                 }
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
-                        "已加入白名单，重新发送即可").show();
-            } else if (which == 3) {
-                HuanghunBlockHelper.setBlockHintNever(currentAccount, dialog_id);
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
-                        "此聊天不再提醒，可在屏蔽箱恢复").show();
-            }
-        });
+                if (which == 0) {
+                    presentFragment(new NekoExtensionsActivity(NekoExtensionsActivity.Section.BLOCK));
+                } else if (which == 1) {
+                    HuanghunBlockHelper.setMasterEnabled(currentAccount, false);
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                            "已关闭消息屏蔽，重新发送即可").show();
+                } else if (which == 2) {
+                    HuanghunBlockHelper.addToWhitelist(currentAccount, dialog_id);
+                    if (userBlocked) {
+                        getMessagesController().unblockPeer(dialog_id);
+                    }
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                            "已加入白名单，重新发送即可").show();
+                } else if (which == 3) {
+                    HuanghunBlockHelper.setBlockHintNever(currentAccount, dialog_id);
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
+                            "此聊天不再提醒，可在屏蔽箱恢复").show();
+                }
+            });
+            LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            buttonParams.topMargin = AndroidUtilities.dp(8);
+            root.addView(button, buttonParams);
+        }
+
+        BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity(), false, themeDelegate);
+        builder.setCustomView(root);
         builder.setOnPreDismissListener(dialog -> huanghunBlockHintShowing = false);
-        showDialog(builder.create());
+        sheetHolder[0] = builder.create();
+        showDialog(sheetHolder[0]);
     }
 
     private void didReceivedNotification2(int id, int account, final Object... args) {
@@ -32837,6 +32946,10 @@ public class ChatActivity extends BaseFragment implements
     public void onPause() {
         super.onPause();
         cancelHuanghunBlockHintTimer();
+        // Leaving the chat re-arms the block hint: if it was dismissed
+        // without resolving (whitelist / blocking off / never remind),
+        // the next entry shows it again.
+        huanghunBlockHintShownThisEntry = false;
         scrolling = false;
         if (scrimPopupWindow != null) {
             scrimPopupWindow.setPauseNotifications(false);

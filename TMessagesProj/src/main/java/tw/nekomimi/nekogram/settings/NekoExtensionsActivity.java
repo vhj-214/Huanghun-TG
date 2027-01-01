@@ -1210,14 +1210,35 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
     }
 
     private String blockUserLabel(long userId) {
+        String presetUsername = HuanghunBlockHelper.presetSearchBotUsername(currentAccount, userId);
         try {
             TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(userId);
             if (user != null) {
                 String name = UserObject.getUserName(user);
-                String username = TextUtils.isEmpty(user.username) ? "" : " @" + user.username;
-                return name + username + "（ID " + userId + "）";
+                if (TextUtils.isEmpty(name) || name.equals(getString(R.string.HiddenName))) {
+                    String presetName = HuanghunBlockHelper.presetSearchBotName(presetUsername);
+                    if (!TextUtils.isEmpty(presetName)) {
+                        name = presetName;
+                    }
+                }
+                String username = UserObject.getPublicUsername(user);
+                if (TextUtils.isEmpty(username)) {
+                    username = presetUsername;
+                }
+                String usernamePart = TextUtils.isEmpty(username)
+                        || name.contains("@" + username) ? "" : " @" + username;
+                return name + usernamePart + "（ID " + userId + "）";
             }
         } catch (Throwable ignored) {
+        }
+        // User object not in the in-memory cache (common after a restart
+        // for bots never chatted with): preset bots still show their
+        // name and username from the persisted seeding record instead
+        // of degrading to a bare numeric ID.
+        if (!TextUtils.isEmpty(presetUsername)) {
+            String presetName = HuanghunBlockHelper.presetSearchBotName(presetUsername);
+            return (TextUtils.isEmpty(presetName) ? "搜索机器人" : presetName)
+                    + " @" + presetUsername + "（ID " + userId + "）";
         }
         return "用户 ID " + userId;
     }
@@ -1396,15 +1417,143 @@ public class NekoExtensionsActivity extends BaseNekoSettingsActivity implements 
                 return;
             }
             long userId = ids.get(which - 1);
-            showBlockItems(blockUserLabel(userId), new String[]{"移出白名单", "改为加入本地黑名单"}, action -> {
-                if (action == 0) {
-                    HuanghunBlockHelper.removeFromWhitelist(currentAccount, userId);
-                } else {
-                    HuanghunBlockHelper.addToBlacklist(currentAccount, userId);
-                }
-                notifyBlockRows();
-            });
+            showBlockWhitelistDetail(userId);
         });
+    }
+
+    /**
+     * Full detail for one whitelist entry: name, username, ID, t.me link,
+     * kind, source and exemption state, plus the remove / move-to-blacklist
+     * actions. Shown immediately from what is known locally (preset bots
+     * resolve name+username from the persisted seeding record), then
+     * refreshed in place once the user object / full profile loads, so
+     * about/bot description and common-group count fill in when available.
+     */
+    private void showBlockWhitelistDetail(long userId) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(context, resourceProvider)
+                .setTitle(blockUserLabel(userId))
+                .setMessage(blockWhitelistDetailText(userId))
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .setNeutralButton("改为加入本地黑名单", (d, which) -> {
+                    HuanghunBlockHelper.addToBlacklist(currentAccount, userId);
+                    notifyBlockRows();
+                })
+                .setPositiveButton("移出白名单", (d, which) -> {
+                    HuanghunBlockHelper.removeFromWhitelist(currentAccount, userId);
+                    notifyBlockRows();
+                })
+                .create();
+        showDialog(dialog);
+        refreshBlockWhitelistDetail(userId, dialog);
+    }
+
+    private void refreshBlockWhitelistDetail(long userId, AlertDialog dialog) {
+        try {
+            MessagesController controller = MessagesController.getInstance(currentAccount);
+            TLRPC.User user = controller.getUser(userId);
+            if (user != null) {
+                controller.loadFullUser(user, getClassGuid(), false, full ->
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (dialog.isShowing()) {
+                                dialog.setMessage(blockWhitelistDetailText(userId, full));
+                            }
+                        }));
+                return;
+            }
+            String presetUsername = HuanghunBlockHelper.presetSearchBotUsername(currentAccount, userId);
+            if (!TextUtils.isEmpty(presetUsername)) {
+                // Resolving puts the user object back into the cache and
+                // storage; then the full profile can load for the bio.
+                controller.getUserNameResolver().resolve(presetUsername, peerId -> {
+                    if (!dialog.isShowing()) {
+                        return;
+                    }
+                    dialog.setMessage(blockWhitelistDetailText(userId));
+                    TLRPC.User resolved = controller.getUser(userId);
+                    if (resolved != null) {
+                        controller.loadFullUser(resolved, getClassGuid(), false, full ->
+                                AndroidUtilities.runOnUIThread(() -> {
+                                    if (dialog.isShowing()) {
+                                        dialog.setMessage(blockWhitelistDetailText(userId, full));
+                                    }
+                                }));
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private String blockWhitelistDetailText(long userId) {
+        return blockWhitelistDetailText(userId, null);
+    }
+
+    private String blockWhitelistDetailText(long userId, TLRPC.UserFull loadedFull) {
+        String presetUsername = HuanghunBlockHelper.presetSearchBotUsername(currentAccount, userId);
+        boolean preset = presetUsername != null
+                || HuanghunBlockHelper.isPresetSearchBot(currentAccount, userId);
+        TLRPC.User user = null;
+        TLRPC.UserFull full = null;
+        try {
+            MessagesController controller = MessagesController.getInstance(currentAccount);
+            user = controller.getUser(userId);
+            full = loadedFull != null ? loadedFull : controller.getUserFull(userId);
+        } catch (Throwable ignored) {
+        }
+        String name = user != null ? UserObject.getUserName(user) : null;
+        if (TextUtils.isEmpty(name) || name.equals(getString(R.string.HiddenName))) {
+            name = HuanghunBlockHelper.presetSearchBotName(presetUsername);
+        }
+        String username = user != null ? UserObject.getPublicUsername(user) : null;
+        if (TextUtils.isEmpty(username)) {
+            username = presetUsername;
+        }
+        StringBuilder text = new StringBuilder();
+        text.append("名称：").append(TextUtils.isEmpty(name) ? "未知（本机未加载到资料）" : name);
+        text.append("\n用户名：").append(TextUtils.isEmpty(username)
+                ? "无公开用户名" : "@" + username);
+        text.append("\nID：").append(userId);
+        if (!TextUtils.isEmpty(username)) {
+            text.append("\n链接：https://t.me/").append(username);
+        }
+        text.append("\n类型：").append(preset ? "预置搜索机器人"
+                : user == null ? "未知（本机未加载到资料）"
+                : user.bot ? "机器人" : "普通用户");
+        if (user != null && (user.verified || user.premium || user.contact)) {
+            text.append("\n标记：");
+            boolean first = true;
+            if (user.verified) {
+                text.append("官方认证");
+                first = false;
+            }
+            if (user.premium) {
+                text.append(first ? "" : "、").append("Premium");
+                first = false;
+            }
+            if (user.contact) {
+                text.append(first ? "" : "、").append("联系人");
+            }
+        }
+        text.append("\n来源：").append(preset ? "预置搜索机器人白名单" : "手动添加");
+        text.append("\n状态：白名单（完全豁免，分类规则不会隐藏其消息）");
+        if (full != null) {
+            String about = !TextUtils.isEmpty(full.about) ? full.about
+                    : full.bot_info != null ? full.bot_info.description : null;
+            if (!TextUtils.isEmpty(about)) {
+                text.append("\n简介：").append(about.trim());
+            }
+            if (full.common_chats_count > 0) {
+                text.append("\n共同群组：").append(full.common_chats_count).append(" 个");
+            }
+            text.append("\n官方拉黑：").append(full.blocked ? "是" : "否");
+        } else if (user == null && TextUtils.isEmpty(presetUsername)) {
+            text.append("\n资料：本机未加载到该用户资料，打开与对方的聊天后可显示完整信息");
+        }
+        return text.toString();
     }
 
     private void showBlockBlacklistDialog() {
