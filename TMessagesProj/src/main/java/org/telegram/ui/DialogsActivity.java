@@ -11968,10 +11968,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 filter = HuanghunSpecialAttentionHelper.getFilter(currentAccount);
             }
             for (TLRPC.Dialog dialog : messagesController.getAllDialogs()) {
-                if (HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id)) {
-                    continue;
-                }
-                if (markedDialogs.contains(dialog.id) && matchesSpecialAttentionFilter(dialog.id, filter, messagesController)) {
+                if (markedDialogs.contains(dialog.id)
+                        && !HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id)
+                        && matchesSpecialAttentionFilter(dialog.id, filter, messagesController)) {
                     filteredDialogs.add(dialog);
                 }
             }

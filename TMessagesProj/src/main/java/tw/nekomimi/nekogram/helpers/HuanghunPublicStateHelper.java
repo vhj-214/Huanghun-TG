@@ -47,6 +47,12 @@ public final class HuanghunPublicStateHelper {
     private static final Runnable POLL_RUNNABLE = new Runnable() {
         @Override public void run() {
             if (watchedUid > 0 && watchedAccount >= 0) {
+                // Background: nobody is looking, skip this tick's two
+                // requests (interval unchanged; foreground resumes).
+                if (ApplicationLoader.mainInterfacePaused) {
+                    POLL_HANDLER.postDelayed(this, POLL_MS);
+                    return;
+                }
                 fetchInternal(watchedAccount, watchedUid, true);
                 // Own state carries gift records merged in by senders;
                 // polling only the peer hid incoming records in chat.
@@ -112,7 +118,8 @@ public final class HuanghunPublicStateHelper {
         public final ArrayList<JSONObject> giftRecords = new ArrayList<>();
     }
 
-    private static final HashMap<Long, State> CACHE = new HashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, State> CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private static final HashMap<Long, Long> LAST_FETCH_MS = new HashMap<>();
     private static final HashSet<Long> IN_FLIGHT = new HashSet<>();
     // uid -> earliest retry time after an error/empty response. Without
@@ -128,7 +135,7 @@ public final class HuanghunPublicStateHelper {
     // every 30s (fetchNow forces) loses nothing.
     private static final HashMap<Long, Long> LAST_LOCAL_REFRESH_MS = new HashMap<>();
     private static final long LOCAL_REFRESH_THROTTLE_MS = 30_000L;
-    private static boolean diskLoaded;
+    private static volatile boolean diskLoaded;
 
     private HuanghunPublicStateHelper() {
     }
@@ -137,11 +144,20 @@ public final class HuanghunPublicStateHelper {
         return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    private static synchronized void ensureDiskLoaded() {
+    private static void ensureDiskLoaded() {
         if (diskLoaded || ApplicationLoader.applicationContext == null) {
             return;
         }
-        diskLoaded = true;
+        synchronized (HuanghunPublicStateHelper.class) {
+            if (diskLoaded) {
+                return;
+            }
+            diskLoaded = true;
+            loadDiskCacheLocked();
+        }
+    }
+
+    private static void loadDiskCacheLocked() {
         try {
             for (java.util.Map.Entry<String, ?> entry : prefs().getAll().entrySet()) {
                 if (!(entry.getValue() instanceof String)) {
@@ -162,7 +178,7 @@ public final class HuanghunPublicStateHelper {
     }
 
     /** Cached state for a user, or null when never fetched. Never blocks. */
-    public static synchronized State getCached(long uid) {
+    public static State getCached(long uid) {
         if (uid <= 0) {
             return null;
         }
@@ -842,8 +858,21 @@ public final class HuanghunPublicStateHelper {
         }
     }
 
+    private static long lastRefreshAllMs;
+
     /** Refreshes the display cache for every logged-in account. */
     public static void refreshAllLocalAccounts() {
+        // Foreground-only caller: rebuilding + reparsing + rewriting
+        // every account's mirror on each app switch was a main-thread
+        // hitch. Local changes publish immediately through their own
+        // paths, so a 30s floor here loses nothing.
+        long now = System.currentTimeMillis();
+        synchronized (HuanghunPublicStateHelper.class) {
+            if (now - lastRefreshAllMs < LOCAL_REFRESH_THROTTLE_MS) {
+                return;
+            }
+            lastRefreshAllMs = now;
+        }
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             refreshLocalAccount(account);
         }

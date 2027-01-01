@@ -651,8 +651,18 @@ public class TopicsController extends BaseController {
     }
 
     private final static int[] countsTmp = new int[5];
+    // Short memo: one row update calls this at least twice and every
+    // call walks all topics with a prefs read per topic for mute state.
+    private long forumUnreadMemoChatId;
+    private long forumUnreadMemoAtMs;
+    private final int[] forumUnreadMemo = new int[5];
 
     public int[] getForumUnreadCount(long chatId) {
+        long nowMs = System.currentTimeMillis();
+        if (chatId == forumUnreadMemoChatId && nowMs - forumUnreadMemoAtMs < 100) {
+            System.arraycopy(forumUnreadMemo, 0, countsTmp, 0, countsTmp.length);
+            return countsTmp;
+        }
         ArrayList<TLRPC.TL_forumTopic> topics = topicsByChatId.get(chatId);
         Arrays.fill(countsTmp, 0);
         if (topics != null) {
@@ -668,6 +678,9 @@ public class TopicsController extends BaseController {
 
             }
         }
+        forumUnreadMemoChatId = chatId;
+        forumUnreadMemoAtMs = nowMs;
+        System.arraycopy(countsTmp, 0, forumUnreadMemo, 0, countsTmp.length);
         return countsTmp;
     }
 

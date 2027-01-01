@@ -1469,6 +1469,12 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         };
 
         public void add(long dialog_id) {
+            // Preloading is disabled (preloadIsAvilable() == false) and
+            // start() never consumes the pool, so adding only grew an
+            // ArrayList that every top-row bind linearly scanned.
+            if (!preloadIsAvilable()) {
+                return;
+            }
             if (isReady(dialog_id) || preloadedErrorMap.contains(dialog_id) || loadingDialogs.contains(dialog_id) || preloadDialogsPool.contains(dialog_id)) {
                 return;
             }

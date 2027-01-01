@@ -30,9 +30,13 @@ public final class HuanghunSignInScheduler {
             if (alarm == null) return;
             PendingIntent pending = pendingIntent(context, account);
             alarm.cancel(pending);
-            if (!HuanghunSignInHelper.isEnabled(account) || HuanghunSignInHelper.getTasks(account).isEmpty()) return;
+            java.util.List<HuanghunSignInHelper.Task> tasks =
+                    HuanghunSignInHelper.isEnabled(account)
+                            ? HuanghunSignInHelper.getTasks(account)
+                            : java.util.Collections.emptyList();
+            if (tasks.isEmpty()) return;
             long trigger = HuanghunSignInHelper.nextTriggerMillis("00:01", System.currentTimeMillis());
-            for (HuanghunSignInHelper.Task task : HuanghunSignInHelper.getTasks(account)) {
+            for (HuanghunSignInHelper.Task task : tasks) {
                 trigger = Math.min(trigger, HuanghunSignInHelper.nextTriggerMillis(task.time, System.currentTimeMillis()));
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) {

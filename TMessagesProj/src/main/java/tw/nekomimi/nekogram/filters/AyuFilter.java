@@ -219,11 +219,6 @@ public class AyuFilter {
             return false;
         }
 
-        var text = getMessageText(msg, group);
-        if (TextUtils.isEmpty(text)) {
-            return false;
-        }
-
         if (filterModels == null) {
             getRegexFilters();
         }
@@ -236,6 +231,10 @@ public class AyuFilter {
             return false;
         }
 
+        // Cache lookup before extracting the full message text: this is
+        // called several times per row bind, and text extraction (plain
+        // text build + emoji scan + inline keyboard) was paid even on
+        // cache hits.
         LruCache<Integer, Boolean> dialogCache = filteredCache.computeIfAbsent(dialogId, k -> new LruCache<>(PER_DIALOG_CACHE_LIMIT));
         Boolean result;
 
@@ -245,6 +244,11 @@ public class AyuFilter {
 
         if (result != null) {
             return result;
+        }
+
+        var text = getMessageText(msg, group);
+        if (TextUtils.isEmpty(text)) {
+            return false;
         }
 
         result = isFilteredInternal(text, dialogId);

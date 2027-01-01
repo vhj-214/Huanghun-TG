@@ -999,8 +999,14 @@ public final class HuanghunPetOverlay extends View {
         scheduleTick();
     }
 
+    private long lastChimeMinute = -1;
+
     private void maybeHourlyChime() {
         if (!hourlyChimeEnabled) return;
+        // tick() runs every 80ms; only build a Calendar once a minute.
+        long minute = System.currentTimeMillis() / 60000L;
+        if (minute == lastChimeMinute) return;
+        lastChimeMinute = minute;
         Calendar calendar = Calendar.getInstance();
         if (calendar.get(Calendar.MINUTE) != 0) return;
         int hour = calendar.get(Calendar.HOUR_OF_DAY);

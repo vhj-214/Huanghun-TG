@@ -123,6 +123,16 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     private final Context mContext;
     private Runnable searchRunnable;
     private Runnable searchRunnable2;
+    private Runnable missingDialogsSortRunnable;
+
+    private void scheduleMissingDialogsSort() {
+        if (missingDialogsSortRunnable == null) {
+            missingDialogsSortRunnable = () ->
+                    MessagesController.getInstance(currentAccount).sortDialogs(null);
+        }
+        AndroidUtilities.cancelRunOnUIThread(missingDialogsSortRunnable);
+        AndroidUtilities.runOnUIThread(missingDialogsSortRunnable, 50);
+    }
     private int searchHashtagRequest = -1;
     private Runnable searchHashtagRunnable;
     private ArrayList<Object> searchResult = new ArrayList<>();
@@ -1179,7 +1189,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                                 }
                                 MessagesController.getInstance(currentAccount).dialogs_dict.put(finalDialogId, newDialog);
                                 MessagesController.getInstance(currentAccount).getAllDialogs().add(newDialog);
-                                MessagesController.getInstance(currentAccount).sortDialogs(null);
+                                // One full sort per missing search result
+                                // (K results = K sorts on the UI thread);
+                                // coalesce the burst into one sort.
+                                scheduleMissingDialogsSort();
                             }
                         });
                     }

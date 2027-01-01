@@ -3595,10 +3595,25 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         if (ChatObject.isMonoForum(localChat)) {
                             newMentionCount = 0;
                         }
-                        if (dialog != null && (unreadCount != newCount || markUnread != dialog.unread_mark || mentionCount != newMentionCount || reactionMentionCount != newReactionCout)) {
+                        // Same Huanghun adjustment as the mask==0 path:
+                        // comparing raw counts here made every mask update
+                        // look like an unread change (full rebuild) and
+                        // briefly showed the unadjusted badge.
+                        boolean newMarkUnread = dialog != null && dialog.unread_mark;
+                        if (dialog != null) {
+                            boolean huanghunHidden = HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id);
+                            newCount = HuanghunBlockHelper.adjustUnread(currentAccount, dialog, newCount, huanghunHidden);
+                            if (huanghunHidden) {
+                                newMentionCount = 0;
+                                newReactionCout = 0;
+                                newPollVotesCount = 0;
+                                newMarkUnread = false;
+                            }
+                        }
+                        if (dialog != null && (unreadCount != newCount || markUnread != newMarkUnread || mentionCount != newMentionCount || reactionMentionCount != newReactionCout || pollVotesMentionCount != newPollVotesCount)) {
                             unreadCount = newCount;
                             mentionCount = newMentionCount;
-                            markUnread = dialog.unread_mark;
+                            markUnread = newMarkUnread;
                             reactionMentionCount = newReactionCout;
                             pollVotesMentionCount = newPollVotesCount;
                             continueUpdate = true;

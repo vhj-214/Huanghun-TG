@@ -15,7 +15,38 @@ public final class LocalMessageReactionHelper {
     private static final String REACTION_PREFIX = "localMessageReaction_";
     private static final String CUSTOM_PREFIX = "custom:";
 
+    // Same gate as LocalMessageOverrideHelper: apply() is per-message.
+    private static final java.util.Set<Long> REACTION_DIALOGS =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile boolean reactionDialogsLoaded;
+
     private LocalMessageReactionHelper() {
+    }
+
+    private static boolean hasReactionDialog(long dialogId) {
+        if (!reactionDialogsLoaded) {
+            synchronized (LocalMessageReactionHelper.class) {
+                if (!reactionDialogsLoaded) {
+                    for (String key : NaConfig.getPreferences().getAll().keySet()) {
+                        if (!key.startsWith(REACTION_PREFIX) || key.endsWith("_fallback")) {
+                            continue;
+                        }
+                        String rest = key.substring(REACTION_PREFIX.length());
+                        int first = rest.indexOf('_');
+                        int last = rest.lastIndexOf('_');
+                        if (first > 0 && last > first) {
+                            try {
+                                REACTION_DIALOGS.add(Long.parseLong(
+                                        rest.substring(first + 1, last)));
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                    }
+                    reactionDialogsLoaded = true;
+                }
+            }
+        }
+        return REACTION_DIALOGS.contains(dialogId);
     }
 
     private static String key(int account, long dialogId, int messageId) {
@@ -43,6 +74,7 @@ public final class LocalMessageReactionHelper {
             editor.remove(fallbackKey(account, dialogId, messageId));
         }
         editor.apply();
+        REACTION_DIALOGS.add(dialogId);
     }
 
     public static String encodeEmoji(String emoji) {
@@ -67,7 +99,7 @@ public final class LocalMessageReactionHelper {
         } catch (Exception ignored) {
             return;
         }
-        if (dialogId == 0) {
+        if (dialogId == 0 || !hasReactionDialog(dialogId)) {
             return;
         }
         String stored = NaConfig.getPreferences().getString(key(account, dialogId, message.id), null);

@@ -323,13 +323,22 @@ public final class HuanghunBlockHelper {
     // the save is deferred and flushed once at the end, and the UI
     // notification is coalesced/throttled (see scheduleNotifyChanged).
     private static final Object BATCH_LOCK = new Object();
-    private static final Map<Integer, Integer> BATCH_DEPTHS = new HashMap<>();
+    // Lock-free batch depth: listContains() runs on every block verdict
+    // (sortDialogs x N, every row bind, search/news per message) and the
+    // old synchronized HashMap lookup made each miss pay a lock + boxing.
+    private static final java.util.concurrent.atomic.AtomicIntegerArray BATCH_DEPTHS =
+            new java.util.concurrent.atomic.AtomicIntegerArray(128);
     // account -> accumulated listsChanged flag for the deferred save
     private static final Map<Integer, Integer> PENDING_SAVES = new HashMap<>();
     private static final Map<Integer, State> PENDING_SAVE_STATES = new HashMap<>();
     // account -> scheduled coalesced notifyChanged runnable
     private static final Map<Integer, Runnable> PENDING_NOTIFIES = new HashMap<>();
+    private static final Map<Integer, Long> PENDING_NOTIFY_DEADLINES = new HashMap<>();
     private static final long NOTIFY_COALESCE_MS = 1500L;
+    // Unread-offset-only changes (already-blacklisted sender spamming a
+    // visible group) only move a badge number; a full sort + reload +
+    // chat rebind every 1.5s for that was a steady jank source.
+    private static final long NOTIFY_OFFSET_COALESCE_MS = 5000L;
     private static final long SAVE_DEBOUNCE_MS = 2000L;
     private static final Map<String, Runnable> PENDING_SAVES_RUNNABLE = new HashMap<>();
 
@@ -617,10 +626,8 @@ public final class HuanghunBlockHelper {
     }
 
     private static boolean inIncomingBatch(int account) {
-        synchronized (BATCH_LOCK) {
-            Integer depth = BATCH_DEPTHS.get(account);
-            return depth != null && depth > 0;
-        }
+        return account >= 0 && account < BATCH_DEPTHS.length()
+                && BATCH_DEPTHS.get(account) > 0;
     }
 
     /**
@@ -831,8 +838,7 @@ public final class HuanghunBlockHelper {
      */
     private static void saveAfterIncoming(int account, State state, int listsChangedMask) {
         synchronized (BATCH_LOCK) {
-            Integer depth = BATCH_DEPTHS.get(account);
-            if (depth != null && depth > 0) {
+            if (inIncomingBatch(account)) {
                 // Defer to the end of the incoming batch: one full-state
                 // serialization per batch instead of one per hit. The
                 // listVersion bump is deferred with it; verdicts computed
@@ -883,9 +889,8 @@ public final class HuanghunBlockHelper {
     }
 
     private static void beginIncomingBatch(int account) {
-        synchronized (BATCH_LOCK) {
-            Integer depth = BATCH_DEPTHS.get(account);
-            BATCH_DEPTHS.put(account, depth == null ? 1 : depth + 1);
+        if (account >= 0 && account < BATCH_DEPTHS.length()) {
+            BATCH_DEPTHS.incrementAndGet(account);
         }
     }
 
@@ -893,13 +898,16 @@ public final class HuanghunBlockHelper {
         Integer listsChanged;
         State pendingState;
         synchronized (BATCH_LOCK) {
-            Integer depth = BATCH_DEPTHS.get(account);
-            if (depth == null || depth <= 1) {
-                BATCH_DEPTHS.remove(account);
+            int depth = account >= 0 && account < BATCH_DEPTHS.length()
+                    ? BATCH_DEPTHS.get(account) : 0;
+            if (depth <= 1) {
+                if (depth == 1) {
+                    BATCH_DEPTHS.set(account, 0);
+                }
                 listsChanged = PENDING_SAVES.remove(account);
                 pendingState = PENDING_SAVE_STATES.remove(account);
             } else {
-                BATCH_DEPTHS.put(account, depth - 1);
+                BATCH_DEPTHS.decrementAndGet(account);
                 return;
             }
         }
@@ -922,20 +930,33 @@ public final class HuanghunBlockHelper {
      * {@link #notifyChanged(int)}.
      */
     private static void scheduleNotifyChanged(int account) {
+        scheduleNotifyChanged(account, NOTIFY_COALESCE_MS);
+    }
+
+    private static void scheduleNotifyChanged(int account, long delayMs) {
         Runnable runnable;
+        Runnable superseded = null;
+        long deadline = System.currentTimeMillis() + delayMs;
         synchronized (BATCH_LOCK) {
-            if (PENDING_NOTIFIES.containsKey(account)) {
+            Long pendingDeadline = PENDING_NOTIFY_DEADLINES.get(account);
+            if (pendingDeadline != null && pendingDeadline <= deadline) {
                 return;
             }
+            superseded = PENDING_NOTIFIES.remove(account);
             runnable = () -> {
                 synchronized (BATCH_LOCK) {
                     PENDING_NOTIFIES.remove(account);
+                    PENDING_NOTIFY_DEADLINES.remove(account);
                 }
                 notifyChanged(account);
             };
             PENDING_NOTIFIES.put(account, runnable);
+            PENDING_NOTIFY_DEADLINES.put(account, deadline);
         }
-        AndroidUtilities.runOnUIThread(runnable, NOTIFY_COALESCE_MS);
+        if (superseded != null) {
+            AndroidUtilities.cancelRunOnUIThread(superseded);
+        }
+        AndroidUtilities.runOnUIThread(runnable, delayMs);
     }
 
     public static void notifyChanged(int account) {
@@ -949,6 +970,7 @@ public final class HuanghunBlockHelper {
         Runnable pending;
         synchronized (BATCH_LOCK) {
             pending = PENDING_NOTIFIES.remove(account);
+            PENDING_NOTIFY_DEADLINES.remove(account);
         }
         if (pending != null) {
             AndroidUtilities.cancelRunOnUIThread(pending);
@@ -2342,6 +2364,7 @@ public final class HuanghunBlockHelper {
         boolean changed = false;
         int listsChangedMask = 0;
         boolean notifyNeeded = false;
+        boolean offsetOnlyNotify = false;
         boolean deleteMessage = false;
         boolean blockSender = false;
         synchronized (state) {
@@ -2358,6 +2381,7 @@ public final class HuanghunBlockHelper {
                     offset.set(1, message.getId());
                     changed = true;
                     notifyNeeded = true; // badge offset changed
+                    offsetOnlyNotify = true;
                 }
             }
             if (hit != null) {
@@ -2387,6 +2411,7 @@ public final class HuanghunBlockHelper {
                         state.dialogRecordRevisions.merge(dropped.dialogId, 1L, Long::sum);
                     }
                     notifyNeeded = true;
+                    offsetOnlyNotify = false;
                 }
                 // Name/kind/join-date resolution (the last one linearly
                 // scans the group's participant list) only needs to run
@@ -2468,6 +2493,7 @@ public final class HuanghunBlockHelper {
             }
             if (listsChangedMask != 0) {
                 notifyNeeded = true;
+                offsetOnlyNotify = false;
             }
             if (changed) {
                 saveAfterIncoming(account, state, listsChangedMask);
@@ -2498,7 +2524,8 @@ public final class HuanghunBlockHelper {
             // shows. Repeat hits from an already-blacklisted sender used
             // to trigger a full dialogs reload + sortDialogs every
             // coalesce window for no visible change.
-            scheduleNotifyChanged(account);
+            scheduleNotifyChanged(account, offsetOnlyNotify
+                    ? NOTIFY_OFFSET_COALESCE_MS : NOTIFY_COALESCE_MS);
         }
         return true;
     }

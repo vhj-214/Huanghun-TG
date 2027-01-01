@@ -2928,8 +2928,10 @@ public class MessagesStorage extends BaseController {
             ArrayList<TLRPC.User> encUsers = new ArrayList<>();
             ArrayList<TLRPC.Chat> chats = new ArrayList<>();
             ArrayList<Long> usersToLoad = new ArrayList<>();
+            HashSet<Long> usersToLoadSet = new HashSet<>();
             HashSet<Long> chatsToLoad = new HashSet<>();
             ArrayList<Integer> encryptedToLoad = new ArrayList<>();
+            HashSet<Integer> encryptedToLoadSet = new HashSet<>();
             LongSparseIntArray dialogsByFolders = new LongSparseIntArray();
 
             LongSparseIntArray forumUnreadCount = new LongSparseIntArray();
@@ -2980,11 +2982,11 @@ public class MessagesStorage extends BaseController {
                 dialogsByFolders.put(did, folderId);
                 if (DialogObject.isEncryptedDialog(did)) {
                     int encryptedChatId = DialogObject.getEncryptedChatId(did);
-                    if (!encryptedToLoad.contains(encryptedChatId)) {
+                    if (encryptedToLoadSet.add(encryptedChatId)) {
                         encryptedToLoad.add(encryptedChatId);
                     }
                 } else if (DialogObject.isUserDialog(did)) {
-                    if (!usersToLoad.contains(did)) {
+                    if (usersToLoadSet.add(did)) {
                         usersToLoad.add(did);
                     }
                 } else {

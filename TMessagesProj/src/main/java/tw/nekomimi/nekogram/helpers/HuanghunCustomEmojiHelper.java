@@ -40,19 +40,30 @@ public final class HuanghunCustomEmojiHelper {
     // the server stamps the recipient copy within a few seconds of it.
     private static final int MATCH_DATE_WINDOW_SEC = 300;
 
-    private static final java.util.HashSet<String> RECORD_KEYS =
-            new java.util.HashSet<>();
-    private static boolean recordKeysLoaded;
+    private static final java.util.Set<String> RECORD_KEYS =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile boolean recordKeysLoaded;
+    // Parsed records per dialog key. apply() runs in every MessageObject
+    // constructor; re-parsing up to 500 JSON records per message made
+    // history loads O(messages x records). storeRecord is the only
+    // writer and refreshes this cache, so apply() never re-reads prefs
+    // once a dialog's records are loaded.
+    private static final java.util.concurrent.ConcurrentHashMap<String, JSONArray>
+            RECORDS_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
     private HuanghunCustomEmojiHelper() {
     }
 
-    private static synchronized boolean hasRecords(String key) {
+    private static boolean hasRecords(String key) {
         if (!recordKeysLoaded) {
-            recordKeysLoaded = true;
-            for (String existing : prefs().getAll().keySet()) {
-                if (!existing.startsWith("pack")) {
-                    RECORD_KEYS.add(existing);
+            synchronized (HuanghunCustomEmojiHelper.class) {
+                if (!recordKeysLoaded) {
+                    for (String existing : prefs().getAll().keySet()) {
+                        if (!existing.startsWith("pack")) {
+                            RECORD_KEYS.add(existing);
+                        }
+                    }
+                    recordKeysLoaded = true;
                 }
             }
         }
@@ -373,9 +384,8 @@ public final class HuanghunCustomEmojiHelper {
             for (int i = 0; i < records.length(); i++) {
                 JSONObject existing = records.optJSONObject(i);
                 if (existing != null && id.equals(existing.optString("id", ""))) {
-                    synchronized (HuanghunCustomEmojiHelper.class) {
-                        RECORD_KEYS.add(key);
-                    }
+                    RECORD_KEYS.add(key);
+                    RECORDS_CACHE.put(key, records);
                     return false;
                 }
             }
@@ -392,9 +402,8 @@ public final class HuanghunCustomEmojiHelper {
             // record must be durable too or process death loses it
             // while the seen mark blocks any re-store.
             prefs.edit().putString(key, records.toString()).commit();
-            synchronized (HuanghunCustomEmojiHelper.class) {
-                RECORD_KEYS.add(key);
-            }
+            RECORD_KEYS.add(key);
+            RECORDS_CACHE.put(key, records);
             return true;
         } catch (Throwable e) {
             FileLog.e(e);
@@ -426,11 +435,15 @@ public final class HuanghunCustomEmojiHelper {
             if (!hasRecords(key)) {
                 return false;
             }
-            String raw = prefs().getString(key, null);
-            if (TextUtils.isEmpty(raw)) {
-                return false;
+            JSONArray records = RECORDS_CACHE.get(key);
+            if (records == null) {
+                String raw = prefs().getString(key, null);
+                if (TextUtils.isEmpty(raw)) {
+                    return false;
+                }
+                records = new JSONArray(raw);
+                RECORDS_CACHE.put(key, records);
             }
-            JSONArray records = new JSONArray(raw);
             JSONObject best = null;
             int bestDelta = Integer.MAX_VALUE;
             for (int i = 0; i < records.length(); i++) {

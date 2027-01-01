@@ -1360,10 +1360,19 @@ public class MessagesController extends BaseController implements NotificationCe
 
         /** ignoreRead: skip the exclude_read check (a read dialog kept in the list while it is open) */
         public boolean includesDialog(AccountInstance accountInstance, long dialogId, TLRPC.Dialog d, boolean ignoreRead) {
-            if (neverShow.contains(dialogId)) {
+            return includesDialog(accountInstance, dialogId, d, ignoreRead, null, null);
+        }
+
+        // alwaysSet/neverSet: optional HashSet snapshots of alwaysShow/
+        // neverShow for bulk scans. The lists are ArrayList<Long>, so a
+        // chatlist folder with hundreds of pinned dialogs made every
+        // sortDialogs pay dialogs x list-size linear comparisons.
+        public boolean includesDialog(AccountInstance accountInstance, long dialogId, TLRPC.Dialog d, boolean ignoreRead,
+                                      java.util.Set<Long> alwaysSet, java.util.Set<Long> neverSet) {
+            if (neverSet != null ? neverSet.contains(dialogId) : neverShow.contains(dialogId)) {
                 return false;
             }
-            if (alwaysShow.contains(dialogId)) {
+            if (alwaysSet != null ? alwaysSet.contains(dialogId) : alwaysShow.contains(dialogId)) {
                 return true;
             }
             if (d == null) {
@@ -23041,6 +23050,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 ArrayList<TLRPC.Dialog> dialogsForward = sortingDialogFilter.dialogsForward;
                 dialogs.clear();
                 dialogsForward.clear();
+                java.util.HashSet<Long> alwaysSet = sortingDialogFilter.alwaysShow.isEmpty()
+                        ? null : new java.util.HashSet<>(sortingDialogFilter.alwaysShow);
+                java.util.HashSet<Long> neverSet = sortingDialogFilter.neverShow.isEmpty()
+                        ? null : new java.util.HashSet<>(sortingDialogFilter.neverShow);
                 try {
                     Collections.sort(allDialogs, dialogDateComparator);
                 } catch (Exception e) {
@@ -23064,8 +23077,8 @@ public class MessagesController extends BaseController implements NotificationCe
                                 dialogId = encryptedChat.user_id;
                             }
                         }
-                        if (sortingDialogFilter.includesDialog(getAccountInstance(), dialogId, d)
-                                && !HuanghunBlockHelper.isHiddenDialog(currentAccount, d.id)) {
+                        if (!huanghunHiddenDialogs.contains(d.id)
+                                && sortingDialogFilter.includesDialog(getAccountInstance(), dialogId, d, false, alwaysSet, neverSet)) {
                             if (canAddToForward(d)) {
                                 dialogsForward.add(d);
                             }
