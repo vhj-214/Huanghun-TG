@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import tw.nekomimi.nekogram.NekoConfig;
@@ -226,7 +227,66 @@ public class AyuFilter {
             getChatFilterEntries();
         }
 
-        long dialogId = msg.getDialogId();
+        return isFilteredCached(msg.getDialogId(), msg.getId(),
+                () -> getMessageText(msg, group));
+    }
+
+    /** Storage-path verdict on the raw TL message, no MessageObject build. */
+    public static boolean isFiltered(TLRPC.Message message) {
+        if (!NaConfig.INSTANCE.getRegexFiltersEnabled().Bool()) {
+            return false;
+        }
+        if (message == null || message.out) {
+            return false;
+        }
+        if (filterModels == null) {
+            getRegexFilters();
+        }
+        if (chatFilterEntries == null) {
+            getChatFilterEntries();
+        }
+        return isFilteredCached(MessageObject.getDialogId(message), message.id,
+                () -> getMessageText(message));
+    }
+
+    private static CharSequence getMessageText(TLRPC.Message message) {
+        CharSequence messageText = null;
+        boolean restricted = message.restriction_reason != null
+                && !message.restriction_reason.isEmpty();
+        if (!restricted) {
+            if (message.media instanceof TLRPC.TL_messageMediaPoll) {
+                TLRPC.Poll poll = ((TLRPC.TL_messageMediaPoll) message.media).poll;
+                if (poll != null && poll.question != null) {
+                    StringBuilder pollText = new StringBuilder(poll.question.text);
+                    if (poll.answers != null) {
+                        for (TLRPC.PollAnswer answer : poll.answers) {
+                            pollText.append("\n\uD83D\uDD18 ");
+                            pollText.append(answer.text.text);
+                        }
+                    }
+                    messageText = pollText;
+                }
+            } else if (!TextUtils.isEmpty(message.voiceTranscription)) {
+                messageText = message.voiceTranscription;
+            } else {
+                messageText = message.message;
+            }
+            if (TextUtils.isEmpty(messageText) || Emoji.fullyConsistsOfEmojis(messageText)) {
+                messageText = null;
+            }
+        }
+        CharSequence buttonsText = getInlineKeyboardText(message);
+        if (TextUtils.isEmpty(messageText)) {
+            return buttonsText;
+        }
+        if (TextUtils.isEmpty(buttonsText)) {
+            return messageText;
+        }
+        return new StringBuilder(messageText).append('\n').append(buttonsText);
+    }
+
+    private static boolean isFilteredCached(long dialogId, int messageId,
+                                            Supplier<CharSequence> textSupplier) {
         if (isDialogExcluded(dialogId)) {
             return false;
         }
@@ -239,27 +299,20 @@ public class AyuFilter {
         Boolean result;
 
         synchronized (dialogCache) {
-            result = dialogCache.get(msg.getId());
+            result = dialogCache.get(messageId);
         }
 
         if (result != null) {
             return result;
         }
 
-        var text = getMessageText(msg, group);
-        if (TextUtils.isEmpty(text)) {
-            return false;
-        }
-
-        result = isFilteredInternal(text, dialogId);
+        var text = textSupplier.get();
+        // Cache the empty-text verdict too: media backlog otherwise
+        // re-extracts text on every repeated verdict for the same message.
+        result = !TextUtils.isEmpty(text) && isFilteredInternal(text, dialogId);
 
         synchronized (dialogCache) {
-            dialogCache.put(msg.getId(), result);
-            if (group != null && group.messages != null && !group.messages.isEmpty()) {
-                for (var m : group.messages) {
-                    dialogCache.put(m.getId(), result);
-                }
-            }
+            dialogCache.put(messageId, result);
         }
 
         return result;

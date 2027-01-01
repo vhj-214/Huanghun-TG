@@ -58,6 +58,41 @@ public final class HuanghunCustomEmojiHelper {
     private static final java.util.concurrent.ConcurrentHashMap<String,
             java.util.HashMap<String, java.util.ArrayList<JSONObject>>>
             RECORDS_BY_TEXT = new java.util.concurrent.ConcurrentHashMap<>();
+    // Batch store (public-state catch-up): many records landing at once
+    // each paid a full JSONArray parse + serialize + synchronous commit
+    // on the UI thread. Inside a batch, records mutate the cached array
+    // and endBatch writes every dirty dialog in one commit. Callers must
+    // only mark records seen after endBatch, preserving durability order.
+    private static int batchDepth;
+    private static final java.util.HashSet<String> batchDirtyKeys =
+            new java.util.HashSet<>();
+
+    public static synchronized void beginBatch() {
+        batchDepth++;
+    }
+
+    public static synchronized void endBatch() {
+        if (--batchDepth > 0) {
+            return;
+        }
+        batchDepth = 0;
+        if (batchDirtyKeys.isEmpty()) {
+            return;
+        }
+        try {
+            SharedPreferences.Editor editor = prefs().edit();
+            for (String key : batchDirtyKeys) {
+                JSONArray records = RECORDS_CACHE.get(key);
+                if (records != null) {
+                    editor.putString(key, records.toString());
+                }
+            }
+            editor.commit();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        batchDirtyKeys.clear();
+    }
 
     private HuanghunCustomEmojiHelper() {
     }
@@ -382,11 +417,13 @@ public final class HuanghunCustomEmojiHelper {
             }
             String key = targetUid + "_" + dialogId;
             SharedPreferences prefs = prefs();
-            JSONArray records;
-            try {
-                records = new JSONArray(prefs.getString(key, "[]"));
-            } catch (Throwable e) {
-                records = new JSONArray();
+            JSONArray records = RECORDS_CACHE.get(key);
+            if (records == null) {
+                try {
+                    records = new JSONArray(prefs.getString(key, "[]"));
+                } catch (Throwable e) {
+                    records = new JSONArray();
+                }
             }
             String id = record.optString("id", "");
             for (int i = 0; i < records.length(); i++) {
@@ -409,8 +446,16 @@ public final class HuanghunCustomEmojiHelper {
             }
             // commit: the seen mark in the caller is durable, so this
             // record must be durable too or process death loses it
-            // while the seen mark blocks any re-store.
-            prefs.edit().putString(key, records.toString()).commit();
+            // while the seen mark blocks any re-store. Inside a batch the
+            // single endBatch commit provides the same guarantee, as long
+            // as the caller marks seen only after endBatch.
+            synchronized (HuanghunCustomEmojiHelper.class) {
+                if (batchDepth > 0) {
+                    batchDirtyKeys.add(key);
+                } else {
+                    prefs.edit().putString(key, records.toString()).commit();
+                }
+            }
             RECORD_KEYS.add(key);
             RECORDS_CACHE.put(key, records);
             RECORDS_BY_TEXT.remove(key);

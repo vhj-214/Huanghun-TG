@@ -6502,6 +6502,14 @@ public class MediaDataController extends BaseController {
                         }
                         continue;
                     }
+                    if (messagesByRealId != null) {
+                        // Index built: a miss means the replied-to message is
+                        // not in this batch (the common catch-up case). The
+                        // linear scan below would re-walk the whole batch
+                        // per such reply for nothing; the missing-reply
+                        // gathering pass below loads it from storage.
+                        continue;
+                    }
                     for (int j = 0; j < messages.size(); ++j) {
                         if (a == j) continue;
                         if (messages.get(j) != null && messages.get(j).getRealId() == reply_to_id) {

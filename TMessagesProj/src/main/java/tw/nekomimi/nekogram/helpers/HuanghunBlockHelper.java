@@ -1841,21 +1841,25 @@ public final class HuanghunBlockHelper {
         if (message == null || message.messageOwner == null || message.isOutOwner()) {
             return null;
         }
+        return evaluateHit(account, message.getFromChatId(), message.getDialogId(),
+                messageText(message));
+    }
+
+    // Raw-field verdict for the storage path: building a full MessageObject
+    // per backlog message just to judge it was a top catch-up cost.
+    private static Hit evaluateHit(int account, long senderId, long dialogId, String text) {
         State state = state(account);
         if (!state.masterEnabled) {
             return null;
         }
-        long senderId = message.getFromChatId();
         long selfId = UserConfig.getInstance(account).getClientUserId();
         if (senderId == selfId) {
             return null;
         }
         // Fast prechecks first: empty text and whitelist never reach matching.
-        String text = messageText(message);
         if (TextUtils.isEmpty(text)) {
             return null;
         }
-        long dialogId = message.getDialogId();
         if (senderId > 0 && state.listsSnap.whitelist.contains(senderId)) {
             return null;
         }
@@ -1944,16 +1948,19 @@ public final class HuanghunBlockHelper {
      * must not invalidate this cache.
      */
     private static Hit keywordHit(int account, MessageObject message) {
+        return keywordHit(account, message.getFromChatId(), message.getDialogId(),
+                message.getId(), messageText(message));
+    }
+
+    private static Hit keywordHit(int account, long senderId, long dialogId,
+                                  int messageId, String text) {
         State state = state(account);
-        String text = messageText(message);
         if (TextUtils.isEmpty(text)) {
             return null;
         }
         // Exemptions are not cached: evaluateHit returns null for them,
         // and caching that would keep messages visible after the user
         // removes the exemption (list changes do not bust this cache).
-        long senderId = message.getFromChatId();
-        long dialogId = message.getDialogId();
         if ((senderId > 0 && state.listsSnap.whitelist.contains(senderId))
                 || (dialogId < 0 && state.listsSnap.dialogWhitelist.contains(dialogId))) {
             return null;
@@ -1967,16 +1974,16 @@ public final class HuanghunBlockHelper {
         long cacheKey = System.identityHashCode(state);
         cacheKey = mixKey(cacheKey, state.key.hashCode());
         cacheKey = mixKey(cacheKey, state.settingsVersion);
-        cacheKey = mixKey(cacheKey, message.getDialogId());
-        cacheKey = mixKey(cacheKey, message.getId());
-        cacheKey = mixKey(cacheKey, message.getFromChatId());
+        cacheKey = mixKey(cacheKey, dialogId);
+        cacheKey = mixKey(cacheKey, messageId);
+        cacheKey = mixKey(cacheKey, senderId);
         cacheKey = mixKey(cacheKey, text.hashCode());
         cacheKey = mixKey(cacheKey, text.length());
         Hit cached = HIT_CACHE.get(cacheKey);
         if (cached != null) {
             return cached == NO_HIT ? null : cached;
         }
-        Hit hit = evaluateHit(account, message);
+        Hit hit = evaluateHit(account, senderId, dialogId, text);
         trimCache(HIT_CACHE, 16000);
         HIT_CACHE.put(cacheKey, hit == null ? NO_HIT : hit);
         return hit;
@@ -1986,12 +1993,26 @@ public final class HuanghunBlockHelper {
         if (message == null || message.messageOwner == null || message.isOutOwner()) {
             return false;
         }
+        return isHiddenMessage(account, message.getFromChatId(), message.getDialogId(),
+                message.getId(), messageText(message));
+    }
+
+    /** Storage-path verdict on the raw TL message, no MessageObject build. */
+    public static boolean isHiddenMessage(int account, TLRPC.Message message) {
+        if (message == null || message.out) {
+            return false;
+        }
+        return isHiddenMessage(account, MessageObject.getFromChatId(message),
+                MessageObject.getDialogId(message), message.id,
+                message.message == null ? "" : message.message);
+    }
+
+    private static boolean isHiddenMessage(int account, long senderId, long dialogId,
+                                           int messageId, String text) {
         State state = state(account);
         if (!state.masterEnabled) {
             return false;
         }
-        long senderId = message.getFromChatId();
-        long dialogId = message.getDialogId();
         // Live list checks against lock-free snapshots. Group whitelist
         // wins over every message-level rule (local blacklist,
         // official-block mirroring, keyword hit).
@@ -2018,7 +2039,7 @@ public final class HuanghunBlockHelper {
         if (dialogId < 0 && autoCategoryDialog(account, dialogId, state) != null) {
             return true;
         }
-        return keywordHit(account, message) != null;
+        return keywordHit(account, senderId, dialogId, messageId, text) != null;
     }
 
     /**

@@ -36,6 +36,11 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
     private final Paint paintStrokeBottom = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private boolean renderNodeInvalidated;
+    private boolean colorsApplied;
+    private int appliedBackgroundColor;
+    private int appliedShadowColor;
+    private int appliedStrokeColorTop;
+    private int appliedStrokeColorBottom;
 
     public BlurredBackgroundDrawableRenderNode(BlurredBackgroundSource source) {
         this.renderNode = new RenderNode("BlurredNode");
@@ -258,6 +263,21 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
     @Override
     public void updateColors() {
         super.updateColors();
+
+        // Called on every dialog-row bind: unchanged colors must not force
+        // a RenderNode re-record per row per reload during catch-up.
+        if (colorsApplied
+                && appliedBackgroundColor == backgroundColor
+                && appliedShadowColor == shadowColor
+                && appliedStrokeColorTop == strokeColorTop
+                && appliedStrokeColorBottom == strokeColorBottom) {
+            return;
+        }
+        colorsApplied = true;
+        appliedBackgroundColor = backgroundColor;
+        appliedShadowColor = shadowColor;
+        appliedStrokeColorTop = strokeColorTop;
+        appliedStrokeColorBottom = strokeColorBottom;
 
         paintShadow.setShadowLayer(shadowLayerRadius, shadowLayerDx, shadowLayerDy, shadowColor);
         paintStrokeTop.setColor(strokeColorTop);

@@ -1095,7 +1095,14 @@ public class MessageHelper extends BaseController {
         if (message == null) {
             return false;
         }
-        return isBlockedOrFiltered(new MessageObject(currentAccount, message, false, false));
+        // Raw-field verdict: storage calls this per backlog message while
+        // catching up, and a full MessageObject construction (text layout,
+        // thumbs, captions, reply recursion) per message backed up the
+        // whole storage queue behind it.
+        long fromId = MessageObject.getFromChatId(message);
+        boolean blocked = isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId);
+        return blocked || AyuFilter.isFiltered(message)
+                || HuanghunBlockHelper.isHiddenMessage(currentAccount, message);
     }
 
     public boolean isBlockedOrFiltered(MessageObject message) {

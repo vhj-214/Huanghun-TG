@@ -285,6 +285,11 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     private class ItemInternal extends AdapterWithDiffUtils.Item {
 
         TLRPC.Dialog dialog;
+        // Content snapshot taken at construction: old/new ItemInternals share
+        // the same mutable Dialog/MessageObject, so DiffUtil cannot compare
+        // fields directly. Comparing this fingerprint lets unchanged rows
+        // skip rebind instead of every reload rebinding all visible rows.
+        long contentFingerprint;
         TLRPC.RecentMeUrl recentMeUrl;
         TLRPC.TL_contact contact;
         boolean isForumCell;
@@ -373,8 +378,75 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     pinned = dialog.pinned;
                 }
                 isFolder = dialog.isFolder;
-                isForumCell = MessagesController.getInstance(currentAccount).isForum(dialog.id);
+                MessagesController controller = MessagesController.getInstance(currentAccount);
+                isForumCell = controller.isForum(dialog.id);
+                contentFingerprint = computeContentFingerprint(controller, dialog);
             }
+        }
+
+        private long computeContentFingerprint(MessagesController controller, TLRPC.Dialog dialog) {
+            long h = dialog.id;
+            h = h * 31 + dialog.top_message;
+            h = h * 31 + dialog.last_message_date;
+            h = h * 31 + dialog.read_inbox_max_id;
+            h = h * 31 + dialog.read_outbox_max_id;
+            h = h * 31 + dialog.unread_count;
+            h = h * 31 + dialog.unread_mentions_count;
+            h = h * 31 + dialog.unread_reactions_count;
+            h = h * 31 + dialog.unread_poll_votes_count;
+            h = h * 31 + dialog.folder_id;
+            h = h * 31 + dialog.pinnedNum;
+            h = h * 31 + dialog.flags;
+            h = h * 31 + (dialog.unread_mark ? 1 : 0);
+            h = h * 31 + (pinned ? 1 : 0);
+            if (dialog.notify_settings != null) {
+                h = h * 31 + dialog.notify_settings.mute_until;
+                h = h * 31 + (dialog.notify_settings.silent ? 1 : 0);
+            }
+            if (dialog.draft instanceof TLRPC.TL_draftMessage) {
+                TLRPC.TL_draftMessage draft = (TLRPC.TL_draftMessage) dialog.draft;
+                h = h * 31 + draft.date;
+                h = h * 31 + (draft.message != null ? draft.message.hashCode() : 0);
+            }
+            // Top message group: preview text / edit / media changes.
+            java.util.ArrayList<org.telegram.messenger.MessageObject> group =
+                    controller.dialogMessage.get(dialog.id);
+            if (group != null) {
+                h = h * 31 + group.size();
+                for (int i = 0; i < group.size(); i++) {
+                    org.telegram.messenger.MessageObject m = group.get(i);
+                    if (m == null || m.messageOwner == null) {
+                        continue;
+                    }
+                    h = h * 31 + m.messageOwner.id;
+                    h = h * 31 + m.messageOwner.date;
+                    h = h * 31 + m.messageOwner.edit_date;
+                    h = h * 31 + (m.messageOwner.message != null
+                            ? m.messageOwner.message.hashCode() : 0);
+                    h = h * 31 + (m.messageOwner.out ? 1 : 0);
+                    h = h * 31 + (m.messageOwner.unread ? 1 : 0);
+                }
+            }
+            // Title / avatar changes.
+            if (dialog.id > 0) {
+                TLRPC.User user = controller.getUser(dialog.id);
+                if (user != null) {
+                    h = h * 31 + (user.first_name != null ? user.first_name.hashCode() : 0);
+                    h = h * 31 + (user.last_name != null ? user.last_name.hashCode() : 0);
+                    h = h * 31 + (user.photo != null ? (int) user.photo.photo_id : 0);
+                    h = h * 31 + (user.premium ? 1 : 0);
+                    h = h * 31 + (user.verified ? 1 : 0);
+                }
+            } else if (dialog.id < 0) {
+                TLRPC.Chat chat = controller.getChat(-dialog.id);
+                if (chat != null) {
+                    h = h * 31 + (chat.title != null ? chat.title.hashCode() : 0);
+                    h = h * 31 + (chat.photo != null ? (int) chat.photo.photo_id : 0);
+                    h = h * 31 + chat.participants_count;
+                    h = h * 31 + (chat.verified ? 1 : 0);
+                }
+            }
+            return h;
         }
 
         public ItemInternal(int viewTypeMeUrl, TLRPC.RecentMeUrl recentMeUrl) {
@@ -616,10 +688,15 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 if (oldItem.viewType != newItem.viewType) {
                     return false;
                 }
-                // Dialog and message state is held in mutable objects shared by
-                // the old and new snapshots, so field comparisons here can miss
-                // updates. Rebind matching dialog rows to refresh previews and badges.
-                return oldItem.viewType != VIEW_TYPE_DIALOG;
+                if (oldItem.viewType != VIEW_TYPE_DIALOG) {
+                    return true;
+                }
+                // Fingerprints were snapshotted at construction (the Dialog
+                // objects themselves are shared/mutable). Typing and online
+                // status still refresh via updateInterfaces visible-row
+                // updates, and full reloads (theme/folder switch) go through
+                // notifyDataSetChanged, so unchanged rows can skip rebind.
+                return oldItem.contentFingerprint == newItem.contentFingerprint;
             }
         };
         if (Math.max(oldSnapshot.size(), newItems.size()) < 50 || !ALLOW_UPDATE_IN_BACKGROUND) {

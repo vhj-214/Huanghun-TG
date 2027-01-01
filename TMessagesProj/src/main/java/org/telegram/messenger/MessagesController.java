@@ -397,8 +397,10 @@ public class MessagesController extends BaseController implements NotificationCe
     private long lastDialogsReloadTime;
     private boolean coalescedDialogsRefreshScheduled;
     private boolean coalescedDialogsSortNeeded;
+    private long coalescedDialogsFirstScheduledTime;
     private final Runnable coalescedDialogsRefreshRunnable = () -> {
         coalescedDialogsRefreshScheduled = false;
+        coalescedDialogsFirstScheduledTime = 0;
         if (coalescedDialogsSortNeeded) {
             coalescedDialogsSortNeeded = false;
             lastInterfaceSortTime = SystemClock.uptimeMillis();
@@ -21574,13 +21576,13 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 boolean applied = applyFoldersUpdates(folderUpdatesFinal);
                 if (applied || !sorted && forceDialogsUpdate) {
-                    sortDialogs(null);
+                    sortDialogsAfterInterfaceUpdate();
                 }
                 updateDialogs = true;
             } else {
                 boolean applied = applyFoldersUpdates(folderUpdatesFinal);
                 if (forceDialogsUpdate || applied) {
-                    sortDialogs(null);
+                    sortDialogsAfterInterfaceUpdate();
                     updateDialogs = true;
                 }
             }
@@ -22579,10 +22581,13 @@ public class MessagesController extends BaseController implements NotificationCe
             dialogsUpdateBatchDepth = 0;
             if (dialogsUpdateBatchSortPending) {
                 dialogsUpdateBatchSortPending = false;
-                if (gettingDifference || gettingDifferenceChannels.size() > 0) {
-                    // More slices/channels are still landing; merge this
-                    // batch's sort into the coalesced refresh instead of
-                    // paying one full sort per slice/channel.
+                if (gettingDifference || gettingDifferenceChannels.size() > 0
+                        || SystemClock.uptimeMillis() - lastInterfaceSortTime < 500) {
+                    // More slices/channels/batches are still landing (the
+                    // queued-updates drain runs after gettingDifference was
+                    // already cleared, so the time window is what merges
+                    // it): fold this batch's sort into the coalesced
+                    // refresh instead of one full sort per batch.
                     scheduleCoalescedDialogsRefresh();
                 } else {
                     lastInterfaceSortTime = SystemClock.uptimeMillis();
@@ -22600,11 +22605,21 @@ public class MessagesController extends BaseController implements NotificationCe
         if (sortNeeded) {
             coalescedDialogsSortNeeded = true;
         }
+        long now = SystemClock.uptimeMillis();
         if (coalescedDialogsRefreshScheduled) {
+            // Trailing debounce: keep pushing the flush out while catch-up
+            // batches keep landing, but never starve the list for more
+            // than ~1.2s. A fixed 150ms window paid a full sort+reload
+            // every 150ms for the whole catch-up.
+            if (now - coalescedDialogsFirstScheduledTime < 1200) {
+                AndroidUtilities.cancelRunOnUIThread(coalescedDialogsRefreshRunnable);
+                AndroidUtilities.runOnUIThread(coalescedDialogsRefreshRunnable, 300);
+            }
             return;
         }
         coalescedDialogsRefreshScheduled = true;
-        AndroidUtilities.runOnUIThread(coalescedDialogsRefreshRunnable, 150);
+        coalescedDialogsFirstScheduledTime = now;
+        AndroidUtilities.runOnUIThread(coalescedDialogsRefreshRunnable, 300);
     }
 
     /**
@@ -22635,8 +22650,9 @@ public class MessagesController extends BaseController implements NotificationCe
      */
     public void postDialogsNeedReloadCoalesced() {
         long now = SystemClock.uptimeMillis();
-        if (gettingDifference || coalescedDialogsRefreshScheduled
-                || now - lastDialogsReloadTime < 150) {
+        if (gettingDifference || gettingDifferenceChannels.size() > 0
+                || coalescedDialogsRefreshScheduled
+                || now - lastDialogsReloadTime < 300) {
             scheduleCoalescedDialogsRefresh(false);
             return;
         }
@@ -24535,10 +24551,17 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public boolean richEditorAvailable() {
         if (BuildVars.DEBUG_VERSION) return true;
+        // Huanghun: local Premium (on by default) unlocks the rich editor
+        // even when the server config says "disabled", same as News.
+        if (NekoConfig.localPremium.Bool()) return true;
         return !TextUtils.equals("disabled", config.richMessagePosting.get());
     }
 
     public boolean richEditorAllowed() {
+        // Huanghun: local Premium counts as Premium for rich posting and
+        // wins over the server value, so sending is not downgraded to a
+        // plain message or blocked by the conversion sheet.
+        if (NekoConfig.localPremium.Bool()) return true;
         switch (config.richMessagePosting.get()) {
             case "premium":
                 return getUserConfig().isPremiumOrLocal();

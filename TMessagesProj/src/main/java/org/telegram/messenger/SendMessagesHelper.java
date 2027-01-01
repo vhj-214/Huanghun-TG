@@ -107,6 +107,7 @@ import org.telegram.ui.Components.Reactions.ReactionsUtils;
 import org.telegram.ui.ContentPreviewViewer;
 import org.telegram.ui.PaymentFormActivity;
 import org.telegram.ui.Stories.MessageMediaStoryFull;
+import org.telegram.ui.iv.RichMessageConvert;
 import org.telegram.ui.TwoStepVerificationActivity;
 import org.telegram.ui.TwoStepVerificationSetupActivity;
 
@@ -8303,6 +8304,98 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         return maxDelayedMessage;
     }
 
+    // Huanghun: local Premium lets the rich editor send, but the server may
+    // still reject rich_message for a non-Premium account. On such a
+    // rejection, strip the formatting and resend as plain text (split at
+    // the plain-message length limit) instead of leaving a failed message.
+    private boolean tryRichPlainFallback(final TLObject req, final MessageObject msgObj, final String originalPath, DelayedMessage parentMessage, boolean check, DelayedMessage delayedMessage, Object parentObject, HashMap<String, String> params, boolean scheduled, TLRPC.TL_error error) {
+        if (!(req instanceof TLRPC.TL_messages_sendMessage) || msgObj == null || msgObj.messageOwner == null || msgObj.messageOwner.rich_message == null || error == null || error.text == null) {
+            return false;
+        }
+        final TLRPC.TL_messages_sendMessage sendReq = (TLRPC.TL_messages_sendMessage) req;
+        if (sendReq.rich_message == null) {
+            return false;
+        }
+        final String text = error.text.toUpperCase();
+        // Errors plain text would hit too, or where resending is unsafe:
+        // keep the original failure instead of masking it.
+        if (error.code == 420 || text.contains("FLOOD") || text.contains("SLOWMODE")
+                || text.contains("ALLOW_PAYMENT") || text.contains("PEER_ID_INVALID")
+                || text.contains("CHAT_WRITE_FORBIDDEN") || text.contains("CHAT_ADMIN_REQUIRED")
+                || text.contains("CHANNEL_PRIVATE") || text.contains("USER_IS_BLOCKED")
+                || text.contains("YOU_BLOCKED_USER") || text.contains("INPUT_USER_DEACTIVATED")
+                || text.contains("AUTH_KEY") || text.contains("SESSION")
+                || text.contains("NETWORK") || text.contains("TIMEOUT") || text.contains("CONNECTION")) {
+            return false;
+        }
+        final CharSequence converted = RichMessageConvert.toCharSequence(msgObj.messageOwner.rich_message);
+        final String plain = converted == null ? "" : converted.toString().trim();
+        if (plain.isEmpty()) {
+            return false;
+        }
+        int limit = getMessagesController().maxMessageLength;
+        if (limit <= 0) {
+            limit = 4096;
+        }
+        final ArrayList<String> chunks = new ArrayList<>();
+        int start = 0;
+        while (start < plain.length()) {
+            int end = Math.min(plain.length(), start + limit);
+            if (end < plain.length()) {
+                int split = Math.max(plain.lastIndexOf('\n', end - 1), plain.lastIndexOf(' ', end - 1));
+                if (split > start) {
+                    end = split;
+                } else if (Character.isHighSurrogate(plain.charAt(end - 1))) {
+                    end--;
+                }
+            }
+            final String chunk = plain.substring(start, end).trim();
+            if (!chunk.isEmpty()) {
+                chunks.add(chunk);
+            }
+            start = end;
+            while (start < plain.length() && (plain.charAt(start) == '\n' || plain.charAt(start) == ' ')) {
+                start++;
+            }
+        }
+        if (chunks.isEmpty()) {
+            return false;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            final TLRPC.Message owner = msgObj.messageOwner;
+            owner.message = chunks.get(0);
+            owner.rich_message = null;
+            owner.entities = new ArrayList<>();
+            owner.flags &= ~TLRPC.MESSAGE_FLAG_HAS_ENTITIES;
+            owner.send_state = MessageObject.MESSAGE_SEND_STATE_SENDING;
+            msgObj.messageText = chunks.get(0);
+            msgObj.richLayout = null;
+            msgObj.setType();
+            msgObj.generateLayout(null);
+            final ArrayList<TLRPC.Message> arr = new ArrayList<>();
+            arr.add(owner);
+            getMessagesStorage().putMessages(arr, false, true, false, 0, scheduled ? 1 : 0, 0);
+            final ArrayList<MessageObject> objects = new ArrayList<>();
+            objects.add(msgObj);
+            getNotificationCenter().postNotificationName(NotificationCenter.replaceMessagesObjects, msgObj.getDialogId(), objects);
+
+            sendReq.message = chunks.get(0);
+            sendReq.rich_message = null;
+            sendReq.entities = new ArrayList<>();
+            sendReq.flags &= ~8;
+            sendReq.no_webpage = true;
+            performSendMessageRequest(sendReq, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled);
+
+            for (int i = 1; i < chunks.size(); i++) {
+                final SendMessageParams extra = SendMessageParams.of(chunks.get(i), msgObj.getDialogId(), null, null, null, false, null, null, null, !sendReq.silent, sendReq.schedule_date, sendReq.schedule_repeat_period, null, false);
+                extra.payStars = sendReq.allow_paid_stars;
+                extra.ephemeralReceiverBotId = sendReq.ephemeralReceiverBotId;
+                sendMessage(extra);
+            }
+        });
+        return true;
+    }
+
     protected void performSendMessageRequest(final TLObject req, final MessageObject msgObj, final String originalPath, DelayedMessage parentMessage, boolean check, DelayedMessage delayedMessage, Object parentObject, HashMap<String, String> params, boolean scheduled) {
         if (req instanceof TLRPC.TL_messages_addPollAnswer) {
             TLRPC.TL_messages_addPollAnswer r = (TLRPC.TL_messages_addPollAnswer) req;
@@ -8425,6 +8518,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     });
                     return;
                 }
+            }
+            if (error != null && tryRichPlainFallback(req, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled, error)) {
+                return;
             }
             if (error != null && req instanceof TLRPC.TL_messages_sendMedia && ((TLRPC.TL_messages_sendMedia) req).media instanceof TLRPC.TL_inputMediaStakeDice) {
                 if ("GAME_HASH_INVALID".equalsIgnoreCase(error.text)) {

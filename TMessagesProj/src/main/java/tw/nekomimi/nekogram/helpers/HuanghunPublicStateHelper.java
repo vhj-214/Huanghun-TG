@@ -572,6 +572,14 @@ public final class HuanghunPublicStateHelper {
             boolean emojiHeal = !seen.getBoolean(targetUid + ":emojiHealV2", false);
             boolean emojiHealOk = true;
             java.util.HashSet<Long> emojiSenders = new java.util.HashSet<>();
+            // Catch-up can land many records at once; per-record synchronous
+            // commits on the UI thread froze re-entry. Emoji stores batch
+            // into one commit, seen marks commit every 20 records and at
+            // the end (after the emoji batch flush, preserving order).
+            SharedPreferences.Editor seenEditor = seen.edit();
+            int seenPending = 0;
+            HuanghunCustomEmojiHelper.beginBatch();
+            try {
             for (JSONObject r : state.giftRecords) {
                 String id = r.optString("id", "");
                 long senderId = r.optLong("senderId", 0L);
@@ -679,7 +687,8 @@ public final class HuanghunPublicStateHelper {
                             .storeIncomingRecord(targetUid, r);
                     if (stored) {
                         emojiSenders.add(senderId);
-                        seen.edit().putBoolean(targetUid + ":" + id, true).commit();
+                        seenEditor.putBoolean(targetUid + ":" + id, true);
+                        seenPending++;
                     } else if (!seen.getBoolean(targetUid + ":" + id, false)) {
                         emojiHealOk = false;
                     } else {
@@ -696,15 +705,29 @@ public final class HuanghunPublicStateHelper {
                                 .createIncomingLocalServiceMessage(
                                         senderId, action, r.optInt("date", 0));
                 if (inserted != null) {
-                    // commit, not apply: the inserted chat record is
-                    // already stored, so its seen mark must survive
-                    // process death or the record is inserted twice.
-                    seen.edit().putBoolean(targetUid + ":" + id, true).commit();
+                    // Seen marks commit in batches below (and at the end):
+                    // the inserted chat record is already stored, so its
+                    // seen mark must survive process death or the record
+                    // is inserted twice. Batching bounds that window to
+                    // at most 20 records during a large catch-up.
+                    seenEditor.putBoolean(targetUid + ":" + id, true);
+                    seenPending++;
+                }
+                if (seenPending >= 20) {
+                    HuanghunCustomEmojiHelper.endBatch();
+                    seenEditor.commit();
+                    seenEditor = seen.edit();
+                    seenPending = 0;
+                    HuanghunCustomEmojiHelper.beginBatch();
                 }
             }
-            if (emojiHeal && emojiHealOk) {
-                seen.edit().putBoolean(targetUid + ":emojiHealV2", true).commit();
+            } finally {
+                HuanghunCustomEmojiHelper.endBatch();
             }
+            if (emojiHeal && emojiHealOk) {
+                seenEditor.putBoolean(targetUid + ":emojiHealV2", true);
+            }
+            seenEditor.commit();
             // The Telegram message almost always renders before its
             // custom-emoji record lands; tell the open chat to rebuild
             // the affected rows instead of waiting for re-entry.
