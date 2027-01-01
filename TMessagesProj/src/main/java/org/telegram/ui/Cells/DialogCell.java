@@ -3400,8 +3400,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             mentionCount = 0;
                         }
                         // Huanghun blocking: hidden dialogs show no unread;
-                        // a hidden member does not raise the group badge.
-                        boolean huanghunHidden = HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id);
+                        // a hidden member does not raise the group badge, and
+                        // a blocked non-contact row stays visible badge-free.
+                        boolean huanghunHidden = HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id)
+                                || HuanghunBlockHelper.isBlockedPrivateDialog(currentAccount, dialog.id);
                         unreadCount = HuanghunBlockHelper.adjustUnread(currentAccount, dialog, unreadCount, huanghunHidden);
                         if (huanghunHidden) {
                             mentionCount = 0;
@@ -3601,7 +3603,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         // briefly showed the unadjusted badge.
                         boolean newMarkUnread = dialog != null && dialog.unread_mark;
                         if (dialog != null) {
-                            boolean huanghunHidden = HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id);
+                            boolean huanghunHidden = HuanghunBlockHelper.isHiddenDialog(currentAccount, dialog.id)
+                                    || HuanghunBlockHelper.isBlockedPrivateDialog(currentAccount, dialog.id);
                             newCount = HuanghunBlockHelper.adjustUnread(currentAccount, dialog, newCount, huanghunHidden);
                             if (huanghunHidden) {
                                 newMentionCount = 0;

@@ -24186,7 +24186,10 @@ public class ChatActivity extends BaseFragment implements
     // (C) user sent a message, 9s pass with no visible reply AND there is
     // prior blocking evidence for this bot (blacklist / hit record /
     // official block) -> prompt. A merely slow or dead bot never prompts.
-    // Scope is private bot chats only; groups would spam the sheet.
+    // Scope is private bot chats and private non-contact chats (whose
+    // dialog row now stays in the chat list while their messages are
+    // hidden, so opening the chat is where the user decides); groups
+    // would spam the sheet and contacts keep their old behaviour.
     // The prompt returns on every entry while the blocking evidence
     // stands: dismissing it by accident changes nothing. It stops only
     // when the user taps 此聊天不再提醒, turns message blocking off, or
@@ -24194,8 +24197,12 @@ public class ChatActivity extends BaseFragment implements
     // There is deliberately no time cooldown and no same-message dedupe.
 
     private boolean huanghunBlockHintEligible() {
-        if (dialog_id <= 0 || currentUser == null || !currentUser.bot
+        if (dialog_id <= 0 || currentUser == null || UserObject.isUserSelf(currentUser)
                 || chatMode != 0 || currentEncryptedChat != null) {
+            return false;
+        }
+        if (!currentUser.bot
+                && HuanghunBlockHelper.isContactUser(currentAccount, dialog_id)) {
             return false;
         }
         if (!HuanghunBlockHelper.isMasterEnabled(currentAccount) && !userBlocked) {
@@ -24311,22 +24318,30 @@ public class ChatActivity extends BaseFragment implements
         }
         huanghunBlockHintShowing = true;
         huanghunBlockHintShownThisEntry = true;
+        boolean isBot = currentUser != null && currentUser.bot;
         String botName = currentUser != null
-                ? UserObject.getUserName(currentUser) : "此机器人";
+                ? UserObject.getUserName(currentUser) : (isBot ? "此机器人" : "此用户");
         String reason;
         HuanghunBlockHelper.Record record =
                 HuanghunBlockHelper.latestRecordForDialog(currentAccount, dialog_id);
         if (HuanghunBlockHelper.isBlacklisted(currentAccount, dialog_id)) {
-            reason = "「" + botName + "」已在消息屏蔽的本地黑名单中，它发来的消息会被全部隐藏，"
-                    + "所以看起来像没有响应。";
+            reason = "「" + botName + "」已在消息屏蔽的本地黑名单中，"
+                    + (isBot ? "它" : "对方") + "发来的消息会被全部隐藏"
+                    + (isBot ? "，所以看起来像没有响应。" : "，聊天入口保留在列表里方便你找到并处理。");
         } else if (userBlocked) {
-            reason = "「" + botName + "」已被官方拉黑，它无法回复你，看起来像没有响应。";
+            reason = "「" + botName + "」已被官方拉黑，"
+                    + (isBot ? "它无法回复你，看起来像没有响应。" : "对方发来的消息不会显示。");
         } else if (record != null && record.categoryName != null && !record.categoryName.isEmpty()) {
-            reason = "「" + botName + "」的回复命中了消息屏蔽的" + record.categoryName
-                    + "规则（关键词「" + record.keyword + "」）被隐藏了，所以看起来像没有响应。"
-                    + "搜索类机器人的结果里常带别人的广告链接，容易被误伤。";
+            reason = "「" + botName + "」的" + (isBot ? "回复" : "消息")
+                    + "命中了消息屏蔽的" + record.categoryName
+                    + "规则（关键词「" + record.keyword + "」）被隐藏了"
+                    + (isBot ? "，所以看起来像没有响应。"
+                            + "搜索类机器人的结果里常带别人的广告链接，容易被误伤。"
+                            : "，聊天入口保留在列表里方便你找到并处理。");
         } else {
-            reason = "「" + botName + "」的回复可能被消息屏蔽隐藏了，所以看起来像没有响应。";
+            reason = "「" + botName + "」的" + (isBot ? "回复" : "消息")
+                    + "可能被消息屏蔽隐藏了"
+                    + (isBot ? "，所以看起来像没有响应。" : "。");
         }
         // Custom view instead of BottomSheet title+items: the stock title is
         // capped at 5 lines with END ellipsize, which truncated this
@@ -24335,11 +24350,12 @@ public class ChatActivity extends BaseFragment implements
         // each action is a distinct button with a one-line consequence.
         String username = currentUser != null ? UserObject.getPublicUsername(currentUser) : null;
         String info = reason
-                + "\n\n机器人：" + botName
+                + "\n\n" + (isBot ? "机器人：" : "对方：") + botName
                 + (username != null && !username.isEmpty() ? "（@" + username + "）" : "")
                 + "\nID：" + dialog_id
-                + "\n\n处理办法：关闭消息屏蔽，或把此机器人加入白名单后重新发送，"
-                + "即可恢复正常。白名单只豁免这一个机器人，不影响其他屏蔽规则；"
+                + "\n\n处理办法：关闭消息屏蔽，或把此" + (isBot ? "机器人" : "用户")
+                + "加入白名单" + (isBot ? "后重新发送，即可恢复正常。" : "，其消息即可正常显示。")
+                + "白名单只豁免这一个" + (isBot ? "机器人" : "用户") + "，不影响其他屏蔽规则；"
                 + "关闭屏蔽则全部规则暂停，其他广告也会显示出来。"
                 + "\n\n随手关掉此提示不会解除屏蔽，下次进入仍会提醒；只有加入白名单、"
                 + "关闭屏蔽或点「此聊天不再提醒」后才不再弹出。";
@@ -24350,7 +24366,7 @@ public class ChatActivity extends BaseFragment implements
                 AndroidUtilities.dp(16), AndroidUtilities.dp(16));
 
         TextView heading = new TextView(context);
-        heading.setText("机器人没有响应？");
+        heading.setText(isBot ? "机器人没有响应？" : "消息已被屏蔽");
         heading.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         heading.setTypeface(AndroidUtilities.bold());
         heading.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, themeDelegate));
@@ -24377,7 +24393,7 @@ public class ChatActivity extends BaseFragment implements
         String[] buttonSubtitles = {
                 "查看名单、分类规则和屏蔽记录",
                 "全部规则暂停，其他广告也会显示",
-                "只豁免这一个机器人，重新发送即可恢复",
+                isBot ? "只豁免这一个机器人，重新发送即可恢复" : "只豁免这一个用户，其消息恢复显示",
                 "屏蔽保持不变，只不再弹出此提示"
         };
         int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, themeDelegate);
@@ -24427,14 +24443,14 @@ public class ChatActivity extends BaseFragment implements
                 } else if (which == 1) {
                     HuanghunBlockHelper.setMasterEnabled(currentAccount, false);
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
-                            "已关闭消息屏蔽，重新发送即可").show();
+                            isBot ? "已关闭消息屏蔽，重新发送即可" : "已关闭消息屏蔽").show();
                 } else if (which == 2) {
                     HuanghunBlockHelper.addToWhitelist(currentAccount, dialog_id);
                     if (userBlocked) {
                         getMessagesController().unblockPeer(dialog_id);
                     }
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.done,
-                            "已加入白名单，重新发送即可").show();
+                            isBot ? "已加入白名单，重新发送即可" : "已加入白名单，其消息恢复显示").show();
                 } else if (which == 3) {
                     HuanghunBlockHelper.setBlockHintNever(currentAccount, dialog_id);
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.done,

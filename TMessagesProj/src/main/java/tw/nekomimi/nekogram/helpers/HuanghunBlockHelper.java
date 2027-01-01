@@ -2043,6 +2043,33 @@ public final class HuanghunBlockHelper {
     }
 
     /**
+     * Private dialog whose sender is on the local blacklist (master on,
+     * not whitelisted). Their messages stay hidden everywhere; whether
+     * the dialog row itself leaves the chat list is isHiddenDialog's
+     * separate call (non-contacts stay visible, see below).
+     */
+    public static boolean isBlockedPrivateDialog(int account, long dialogId) {
+        if (dialogId <= 0) {
+            return false;
+        }
+        State state = state(account);
+        if (!state.masterEnabled) {
+            return false;
+        }
+        if (dialogId == UserConfig.getInstance(account).getClientUserId()) {
+            return false;
+        }
+        ListsSnapshot lists = state.listsSnap;
+        return listContains(account, state, lists.blacklist, state.blacklist, dialogId)
+                && !lists.whitelist.contains(dialogId);
+    }
+
+    /** Contact check for UI callers (block hint scope). */
+    public static boolean isContactUser(int account, long userId) {
+        return isContact(account, userId);
+    }
+
+    /**
      * Whole-dialog verdict. A group is never hidden merely because one member
      * is blacklisted or spammed once; see class doc for the conservative rule.
      * Called per dialog in sortDialogs and per dialog-cell bind, so the
@@ -2062,8 +2089,14 @@ public final class HuanghunBlockHelper {
         }
         ListsSnapshot lists = state.listsSnap;
         if (dialogId > 0) {
-            return listContains(account, state, lists.blacklist, state.blacklist, dialogId)
-                    && !lists.whitelist.contains(dialogId);
+            // Non-contact private chats (people and bots) stay in the
+            // chat list even when blacklisted: their messages are still
+            // hidden and raise no badge/preview, but the row remains so
+            // the user can find the sender, open the chat and decide
+            // via the block hint sheet. Only a blacklisted contact's
+            // dialog leaves the list, as before.
+            return isBlockedPrivateDialog(account, dialogId)
+                    && isContact(account, dialogId);
         }
         if (lists.dialogWhitelist.contains(dialogId)) {
             return false;
@@ -2301,7 +2334,11 @@ public final class HuanghunBlockHelper {
         if (dialog == null || unreadCount <= 0) {
             return Math.max(0, unreadCount);
         }
-        if (knownHidden != null ? knownHidden : isHiddenDialog(account, dialog.id)) {
+        // Blocked private dialogs raise no badge even when the row stays
+        // visible (non-contact): the messages are hidden, so their unread
+        // must not count. knownHidden covers the group/channel verdict.
+        if (isBlockedPrivateDialog(account, dialog.id)
+                || (knownHidden != null ? knownHidden : isHiddenDialog(account, dialog.id))) {
             return 0;
         }
         State state = state(account);
